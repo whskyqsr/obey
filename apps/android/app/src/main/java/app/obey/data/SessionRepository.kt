@@ -28,6 +28,8 @@ data class Session(
     val myMember: Member? get() = relationship?.members?.firstOrNull { it.userId == userId }
     val myRole: Role? get() = myMember?.role
     val partners: List<Member> get() = relationship?.members?.filter { it.userId != userId }.orEmpty()
+    /** Ended dynamics, most recently ended first; opened from Settings or the start screen, read-only. */
+    val past: List<Relationship> get() = me.relationships.filter { it.ended }.sortedByDescending { it.endedAt }
 
     /** An ended dynamic stays readable, but nothing in it can change. */
     val readOnly: Boolean get() = relationship?.ended == true
@@ -74,10 +76,7 @@ class SessionRepository @Inject constructor(
                 // No signal: open with what we knew last time, so Today still works.
                 offline.me() ?: throw e
             }
-            val selectedId = settings.selectedRelationshipId.first()
-            // An ended dynamic is still there to look back on, but a live one opens first.
-            val rel = me.relationships.firstOrNull { it.id == selectedId } ?: me.relationships.firstOrNull { !it.ended } ?: me.relationships.firstOrNull()
-            _state.value = SessionState.Ready(Session(me, rel))
+            _state.value = SessionState.Ready(Session(me, pick(me, settings.selectedRelationshipId.first())))
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
@@ -85,16 +84,37 @@ class SessionRepository @Inject constructor(
         }
     }
 
+    /** An ended dynamic opened to look back on; only until it's closed or the app starts again, never saved. */
+    private var pastId: String? = null
+
+    /**
+     * The app only ever opens into a live dynamic. An ended one shows when it was opened on purpose ([pastId]); with
+     * no live dynamic and none opened, it's null and the start screen shows, listing the ended ones.
+     */
+    private fun pick(me: app.obey.api.Me, selectedId: String?): Relationship? {
+        val live = me.relationships.filter { !it.ended }
+        return me.relationships.firstOrNull { it.id == pastId && it.ended } ?: live.firstOrNull { it.id == selectedId } ?: live.firstOrNull()
+    }
+
     suspend fun select(relationshipId: String) {
-        settings.setSelectedRelationshipId(relationshipId)
-        _state.update { s ->
-            if (s is SessionState.Ready) {
-                val rel = s.session.me.relationships.firstOrNull { it.id == relationshipId }
-                SessionState.Ready(s.session.copy(relationship = rel))
-            } else s
+        val ended = (_state.value as? SessionState.Ready)?.session?.me?.relationships?.firstOrNull { it.id == relationshipId }?.ended == true
+        if (ended) {
+            pastId = relationshipId
+        } else {
+            pastId = null
+            settings.setSelectedRelationshipId(relationshipId)
         }
+        val selectedId = settings.selectedRelationshipId.first()
+        _state.update { s -> if (s is SessionState.Ready) SessionState.Ready(s.session.copy(relationship = pick(s.session.me, selectedId))) else s }
         // The widgets follow the dynamic that's open.
-        app.obey.widget.Widgets.refresh(context)
+        if (!ended) app.obey.widget.Widgets.refresh(context)
+    }
+
+    /** Back from an ended dynamic to the live one, or to starting one. */
+    suspend fun closePast() {
+        pastId = null
+        val selectedId = settings.selectedRelationshipId.first()
+        _state.update { s -> if (s is SessionState.Ready) SessionState.Ready(s.session.copy(relationship = pick(s.session.me, selectedId))) else s }
     }
 
     /** Called after creating/joining/updating a relationship. */
@@ -105,6 +125,7 @@ class SessionRepository @Inject constructor(
 
     /** On sign-out: forget the session and everything kept for offline use. */
     suspend fun clear() {
+        pastId = null
         _state.value = SessionState.Loading
         offline.clear()
         app.obey.widget.Widgets.update(context)

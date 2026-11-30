@@ -7,8 +7,9 @@ import { errorMessage } from "../api/client";
 import type { WeekStart } from "../api/types";
 import { getSession, signOut } from "../auth/session";
 import { Avatar, squareJpeg } from "../components/Avatar";
-import { Button, Dialog, Icon, SegmentedButtons, SubHeader, Switch, TextField, cx, useSnackbar } from "../components/ui";
-import { useRel } from "../lib/relationship";
+import { Button, Dialog, Empty, Icon, SegmentedButtons, SubHeader, Switch, TextField, cx, useSnackbar } from "../components/ui";
+import { pastDynamics, useRel } from "../lib/relationship";
+import { PastDynamicList } from "../components/PastDynamics";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useBack } from "../lib/useBack";
 import { fmtClock } from "../lib/dates";
@@ -29,6 +30,7 @@ export const SETTINGS_SECTIONS = [
   { id: "notifications", label: "Notifications" },
   { id: "look", label: "Look and privacy" },
   { id: "features", label: "Features" },
+  { id: "past", label: "Past dynamics" },
 ] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["id"];
 
@@ -91,7 +93,7 @@ function WideSettings({ section }: { section: SettingsSection }) {
       <nav className="w-64 shrink-0">
         <h1 className="mb-6 font-serif text-[64px] leading-none tracking-[-0.01em] text-on-surface">Settings</h1>
         <ul className="flex flex-col gap-0.5">
-          {SETTINGS_SECTIONS.map((s) => (
+          {SETTINGS_SECTIONS.filter((s) => s.id !== "past" || pastDynamics(me).length > 0).map((s) => (
             <li key={s.id}>
               <button
                 type="button"
@@ -144,6 +146,7 @@ function SettingsList() {
   const session = getSession();
   const lock = useLockConfig(session?.uid ?? "");
   const [confirmReveal, setConfirmReveal] = useState(false);
+  const past = pastDynamics(me);
   const types = NOTIFY_TYPES.filter((t) => !t.feature || features[t.feature]);
   const muted = new Set(me.user.mutedNotifications ?? []);
   const heard = types.filter((t) => !muted.has(t.key)).length;
@@ -158,6 +161,7 @@ function SettingsList() {
           <ValueRow label="Name, photo, email" value={me.user.displayName} to="/settings/you" />
           <ValueRow label="Week starts on" value={me.user.weekStart === "mon" ? "Monday" : "Sunday"} to="/settings/you" />
           <LimitsRow />
+          {past.length > 0 && <ValueRow label="Past dynamics" value={past.length} to="/settings/past" />}
         </Rows>
 
         <Eyebrow>Notifications</Eyebrow>
@@ -238,7 +242,27 @@ function SectionBody({ section }: { section: SettingsSection }) {
       return <LookSection />;
     case "features":
       return <FeaturesSection />;
+    case "past":
+      return <PastSection />;
   }
+}
+
+/** Dynamics that ended, kept to look back on. Opening one shows it read-only until it's closed. */
+function PastSection() {
+  const { me, select } = useRel();
+  const navigate = useNavigate();
+  const past = pastDynamics(me);
+  if (!past.length) return <Empty icon="inventory_2" title="No past dynamics" />;
+  return (
+    <PastDynamicList
+      me={me}
+      past={past}
+      onOpen={(id) => {
+        select(id);
+        void navigate({ to: "/" });
+      }}
+    />
+  );
 }
 
 function YouSection() {

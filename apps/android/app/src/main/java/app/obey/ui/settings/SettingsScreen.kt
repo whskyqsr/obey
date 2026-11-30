@@ -108,7 +108,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
     val session = (sessionState as? SessionState.Ready)?.session
 
     // Each group opens as its own page, as in the mockups; the list shows each setting's value.
-    var page by rememberSaveable { mutableStateOf<String?>(null) } // "you" | "notifications" | "privacy" | "features"
+    var page by rememberSaveable { mutableStateOf<String?>(null) } // "you" | "notifications" | "privacy" | "features" | "past"
     androidx.activity.compose.BackHandler(page != null) { page = null }
     val lockVm: app.obey.lock.AppLockViewModel = hiltViewModel()
     val lockOn by lockVm.on.collectAsStateWithLifecycle()
@@ -121,6 +121,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                     "notifications" -> "Notifications"
                     "privacy" -> "Privacy"
                     "features" -> "Features"
+                    "past" -> "Past dynamics"
                     else -> "Settings"
                 },
                 navigation = { if (page == null) BackLink("Us", onBack) else BackLink("Settings") { page = null } },
@@ -137,6 +138,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                         ValueRow("Name, photo, email", user.displayName) { page = "you" }
                         ValueRow("Week starts on", if (session.weekStart == java.time.DayOfWeek.MONDAY) "Monday" else "Sunday") { page = "you" }
                         ValueRow("Your limits", limits?.let { "${it.rated} of ${it.items.size}" }, onClick = onOpenLimits)
+                        if (session.past.isNotEmpty()) ValueRow("Past dynamics", session.past.size.toString()) { page = "past" }
 
                         SectionHeader("Notifications")
                         val (heard, total) = notifyCount(user.mutedNotifications, session.relationship?.features?.points == true)
@@ -250,6 +252,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                         QuietHoursSetting(s.me.user.quietHours, enabled = !busy, onChange = vm::setQuietHours)
                     }
 
+                    "past" -> if (session != null) {
+                        Spacer(Modifier.height(8.dp))
+                        PastDynamicList(session.past, session.userId, vm::loadAvatar, onOpen = vm::selectRelationship)
+                    }
                     "privacy" -> {
                         app.obey.lock.AppLockSetting()
                         Hairline()

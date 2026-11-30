@@ -77,6 +77,8 @@ export const memberships = pgTable(
     locationPausedUntil: ts("location_paused_until"),
     /** This member lets AI apps (over MCP) reach the dynamic. Every member has to, see services/aiAccess.ts. */
     aiAccess: boolean("ai_access").notNull().default(false),
+    /** This member deleted the ended dynamic from their list. Once every member has, the dynamic is deleted for good. */
+    hiddenAt: ts("hidden_at"),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.relationshipId, t.userId] }), index("memberships_user_idx").on(t.userId)],

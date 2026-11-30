@@ -234,6 +234,9 @@ class TodayViewModel @Inject constructor(
     val completed: StateFlow<Occurrence?> = _completed.asStateFlow()
     fun completedShown() { _completed.value = null }
 
+    /** Leaves an ended dynamic opened from Past dynamics. */
+    fun closePast() = action { sessions.closePast() }
+
     /** A count task: [by] 1 for a tap, or [to] to set the count outright. */
     fun count(o: Occurrence, by: Int? = null, to: Int? = null, onMet: ((Occurrence) -> Unit)? = null) = action {
         val r = api.count(o.id, app.obey.api.CountChange(by = by, to = to)).copy(title = o.title)

@@ -52,6 +52,9 @@ fun RelationshipSetupScreen(vm: SettingsViewModel = hiltViewModel()) {
     var code by rememberSaveable { mutableStateOf("") }
     val invite = rememberInviteRole(code, vm::previewInvite)
     val colors = MaterialTheme.colorScheme
+    val sessionState by vm.session.collectAsStateWithLifecycle()
+    val session = (sessionState as? app.obey.data.SessionState.Ready)?.session
+    val past = session?.past.orEmpty()
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Box(Modifier.padding(padding)) {
@@ -66,7 +69,7 @@ fun RelationshipSetupScreen(vm: SettingsViewModel = hiltViewModel()) {
                     TextButton(onClick = vm::signOut, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Sign out", color = colors.onSurfaceVariant) }
                 },
             ) {
-                FirstRunTitle("Welcome.", "Are you starting something new, or joining your partner?")
+                FirstRunTitle(if (past.isNotEmpty()) "Welcome back." else "Welcome.", "Are you starting something new, or joining your partner?")
                 Spacer(Modifier.height(28.dp))
                 ChoiceBox(selected = !joining, onSelect = { joining = false }) {
                     Text("Start a new dynamic", style = MaterialTheme.typography.headlineSmall)
@@ -97,6 +100,11 @@ fun RelationshipSetupScreen(vm: SettingsViewModel = hiltViewModel()) {
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                     if (joining) InviteRole(invite, joinRole) { joinRole = it }
+                }
+                if (session != null && past.isNotEmpty()) {
+                    // With no live dynamic, the ended ones stay here to look back on, read-only.
+                    app.obey.ui.common.SectionHeader("Past dynamics", Modifier.padding(top = 16.dp), horizontalPadding = 0.dp)
+                    app.obey.ui.settings.PastDynamicList(past, session.userId, vm::loadAvatar, onOpen = vm::selectRelationship, edge = 0.dp)
                 }
             }
         }

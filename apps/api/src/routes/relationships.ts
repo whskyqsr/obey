@@ -5,10 +5,10 @@ import type { FastifyInstance } from "fastify";
 import { allFeatures, createInvite, createRelationship, id, joinRelationship, leaveRelationship, registerDevice, updateMe, updateRelationship } from "@obey/contracts";
 import type { Deps } from "../app.js";
 import type { Tx } from "../db/index.js";
-import { blocks, consequences, devices, invites, memberships, relationships, rewards, rules, taskSeries, users } from "../db/schema.js";
+import { blocks, consequences, devices, invites, memberships, notes, relationships, rewards, rules, taskSeries, users } from "../db/schema.js";
 import { HttpError, notFound } from "../errors.js";
 import { membership, requireManager, requireMember } from "../services/access.js";
-import { deleteAccount, endRelationship } from "../services/account.js";
+import { deleteAccount, endRelationship, purgeIfAbandoned } from "../services/account.js";
 import { openSwaps, swapDto } from "../services/roleSwaps.js";
 
 // No 0/O/1/I so codes read cleanly aloud.
@@ -143,7 +143,10 @@ export const relationshipRoutes = (deps: Deps) => async (app: FastifyInstance) =
   const { db } = deps;
 
   app.get("/me", async (req) => {
-    const mine = await db.select().from(memberships).where(eq(memberships.userId, req.user.id));
+    const mine = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.userId, req.user.id), isNull(memberships.hiddenAt)));
     return {
       user: userDto(req.user),
       admin: req.admin,
@@ -368,6 +371,28 @@ export const relationshipRoutes = (deps: Deps) => async (app: FastifyInstance) =
       });
     }
     return (await relationshipDto(db, [req.params.id]))[0];
+  });
+
+  /**
+   * Deletes an ended dynamic from this person's list (Jake, 2026-11-30). It's gone for them at once, with their private
+   * notes in it; the others keep their read-only copy until they delete it too, and then it's deleted for good.
+   */
+  app.delete<{ Params: { id: string } }>("/relationships/:id", async (req, reply) => {
+    const m = await membership(db, req.params.id, req.user.id);
+    if (!m) throw notFound();
+    const [rel] = await db.select({ endedAt: relationships.endedAt }).from(relationships).where(eq(relationships.id, req.params.id));
+    if (!rel?.endedAt) throw new HttpError(409, "only an ended dynamic can be deleted");
+    await db.transaction(async (tx) => {
+      await tx
+        .update(memberships)
+        .set({ hiddenAt: deps.now() })
+        .where(and(eq(memberships.relationshipId, req.params.id), eq(memberships.userId, req.user.id)));
+      await tx
+        .delete(notes)
+        .where(and(eq(notes.relationshipId, req.params.id), eq(notes.authorId, req.user.id), eq(notes.visibility, "private")));
+      await purgeIfAbandoned(tx, req.params.id);
+    });
+    reply.status(204);
   });
 
   const myDevices = async (userId: string) =>

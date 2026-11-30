@@ -45,6 +45,7 @@ export function useNeedsYou() {
     .sort((a, b) => b.check.at.localeCompare(a.check.at));
   const requests = new Set((pending.data ?? []).map((r) => r.groupId ?? r.id)).size;
   const forDom = isDom ? requests + review.length + missed.length + lowMoods.length + redemptions.length : 0;
-  return { review, missed, lowMoods, redemptions, sceneChecks, count: forDom + sceneChecks.length };
+  // An ended dynamic asks nothing of anyone.
+  return { review, missed, lowMoods, redemptions, sceneChecks, count: rel.endedAt ? 0 : forDom + sceneChecks.length };
 }
 

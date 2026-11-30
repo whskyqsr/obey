@@ -6,7 +6,7 @@ import { ApiError, isUnverified } from "./api/client";
 import { getSession, needsVerification, signOut } from "./auth/session";
 import { useSession } from "./auth/useSession";
 import { Button, ErrorBox, Loading } from "./components/ui";
-import { RelationshipProvider } from "./lib/relationship";
+import { RelationshipProvider, pastDynamics } from "./lib/relationship";
 import { pendingInvite } from "./lib/invite";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Onboarding } from "./pages/Onboarding";
@@ -65,9 +65,9 @@ function SignedIn() {
       </div>
     );
   if (invite) return <AcceptInvite code={invite} onDone={() => setInvite(null)} />;
-  if (!me.data.relationships.length) return <Onboarding />;
   return (
-    <RelationshipProvider me={me.data}>
+    // With no live dynamic, start or join one; ended ones stay reachable from there.
+    <RelationshipProvider me={me.data} fallback={(openPast) => <Onboarding past={pastDynamics(me.data!)} me={me.data!} onOpenPast={openPast} />}>
       <RouterProvider router={router} />
     </RelationshipProvider>
   );

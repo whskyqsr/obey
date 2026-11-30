@@ -133,6 +133,14 @@ class SettingsViewModel @Inject constructor(
 
     fun selectRelationship(id: String) = action { sessions.select(id) }
 
+    /** Deletes the ended dynamic in view from your list; it's erased for good once everyone in it has. */
+    fun deleteDynamic() = action {
+        api.deleteRelationship(sessions.requireRelationshipId())
+        sessions.closePast()
+        sessions.refresh()
+        say("Deleted")
+    }
+
     /** Ends the dynamic for everyone in it (it stays read-only); the people in [block] can't pair with you again. */
     fun leave(block: List<String>, blockOnly: Boolean) = action {
         api.leaveRelationship(sessions.requireRelationshipId(), app.obey.api.LeaveInput(block))

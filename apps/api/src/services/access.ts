@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Tx } from "../db/index.js";
 import { memberships, relationships } from "../db/schema.js";
 import { HttpError, forbidden, notFound } from "../errors.js";
@@ -17,7 +17,7 @@ export async function membership(db: Tx, relationshipId: string, userId: string)
   const [m] = await db
     .select()
     .from(memberships)
-    .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, userId)));
+    .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, userId), isNull(memberships.hiddenAt)));
   return m ?? null;
 }
 
@@ -34,7 +34,8 @@ export async function requireMember(db: Tx, relationshipId: string, userId: stri
     })
     .from(memberships)
     .innerJoin(relationships, eq(relationships.id, memberships.relationshipId))
-    .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, userId)));
+    // Someone who deleted an ended dynamic from their list can't open it again.
+    .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, userId), isNull(memberships.hiddenAt)));
   if (!row) throw notFound();
   // A call an AI app makes (over MCP) only reaches a dynamic that allows it, and gets the same 404 as one you're not in.
   const scope = requestScope.getStore();

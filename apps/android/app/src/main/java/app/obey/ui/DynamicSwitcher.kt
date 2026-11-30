@@ -79,12 +79,12 @@ private fun DynamicMark(rel: Relationship, a: SwitcherActions, size: Dp) {
     Avatar(who.userId, who.displayName, who.avatarVersion, a.loadAvatar, size = size)
 }
 
-/** Every dynamic, the current one first and checked, then a way to join or start another. */
+/** Every live dynamic, the current one first and checked, then a way to join or start another. Ended ones are under Settings, Past dynamics. */
 @Composable
 private fun DynamicList(a: SwitcherActions, onPick: () -> Unit) {
     val me = a.session.userId
     val current = a.session.relationship?.id
-    val all = a.session.me.relationships.sortedWith(compareBy({ it.id != current }, { it.ended }))
+    val all = a.session.me.relationships.filter { !it.ended || it.id == current }.sortedBy { it.id != current }
     Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         all.forEach { r ->
             val on = r.id == current
@@ -134,7 +134,7 @@ private fun DynamicList(a: SwitcherActions, onPick: () -> Unit) {
 fun DynamicSwitcher(a: SwitcherActions, onSwitched: () -> Unit) {
     val rel = a.session.relationship ?: return
     val me = a.session.userId
-    val many = a.session.me.relationships.size > 1
+    val many = a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = 12.dp)) {
         Row(
@@ -165,7 +165,7 @@ fun DynamicSwitcher(a: SwitcherActions, onSwitched: () -> Unit) {
 @Composable
 fun DynamicSwitcherCompact(a: SwitcherActions) {
     val rel = a.session.relationship ?: return
-    val many = a.session.me.relationships.size > 1
+    val many = a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(vertical = 8.dp)) {
         Box(Modifier.clip(RoundedCornerShape(16.dp)).clickable { if (many) open = true else a.openDynamic() }.padding(4.dp)) {
@@ -194,7 +194,7 @@ fun DynamicSwitcherCompact(a: SwitcherActions) {
 @Composable
 fun DynamicSwitcherChip(a: SwitcherActions) {
     val rel = a.session.relationship ?: return
-    val many = a.session.me.relationships.size > 1
+    val many = a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(start = 8.dp)) {
         Row(
@@ -222,7 +222,7 @@ fun DynamicSwitcherChip(a: SwitcherActions) {
 @Composable
 fun DynamicSwitcherHero(a: SwitcherActions, modifier: Modifier = Modifier) {
     val rel = a.session.relationship ?: return
-    val many = a.session.me.relationships.size > 1
+    val many = a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
     val title = rel.name ?: rel.members.joinToString(" & ") { it.displayName }.ifEmpty { "Just you" }
     val since = runCatching {

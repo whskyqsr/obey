@@ -393,6 +393,20 @@
       "when": 1795551510269,
       "tag": "0055_limit_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796064884464,
+      "tag": "0056_dismiss_waiting_in_ended",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796065253512,
+      "tag": "0057_membership_hidden",
+      "breakpoints": true
     }
   ]
 }

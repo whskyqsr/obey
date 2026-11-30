@@ -526,7 +526,7 @@ fun TodayScreen(
                 LazyColumn(Modifier.fillMaxSize()) {
                     item(key = "greeting") { Greeting(greeting, summary) }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
-                    if (session?.readOnly == true) item(key = "ended") { EndedBanner(onOpenSettings) }
+                    session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
                     if (session?.relationship?.roleSwap != null) item(key = "role-swap") { app.obey.ui.roles.RoleSwapCard(session) }
                     if (session?.relationship?.members?.any { it.userId != session.userId && it.aiAccess } == true) item(key = "ai-ask") { app.obey.ui.settings.AiAccessAsk(session) }
                     if (session?.readOnly != true) {
@@ -607,7 +607,7 @@ fun TodayScreen(
                             )
                         }
                     }
-                    if (isDom && inbox.isNotEmpty()) item(key = "inbox") { NeedsYouCards(inbox, busy) }
+                    if (isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { NeedsYouCards(inbox, busy) }
                     if (d.overdue.isNotEmpty()) {
                         item(key = "h-over") { SectionHeader("Overdue") }
                         items(d.overdue, key = { "o-" + it.id }) { o -> row(o)() }
@@ -628,7 +628,7 @@ fun TodayScreen(
                     } else {
                         items(restOfToday, key = { "t-" + it.id }) { o -> row(o)() }
                     }
-                    if (!isDom && inbox.isNotEmpty()) item(key = "inbox") { TodayInbox("For you", inbox, busy) }
+                    if (!isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { TodayInbox("For you", inbox, busy) }
                     if (d.later.isNotEmpty()) {
                         item(key = "h-later") { SectionHeader("Later") }
                         items(d.later, key = { "l-" + it.first }) { (day, list) ->

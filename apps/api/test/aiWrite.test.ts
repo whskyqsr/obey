@@ -137,6 +137,7 @@ describe("MCP write tools stay inside what the app allows", () => {
       "POST /relationships/:id/invites",
       "POST /relationships/join",
       "POST /relationships/:id/leave",
+      "DELETE /relationships/:id",
       "POST /relationships/:id/safe-calls",
       "PATCH /me",
       "DELETE /me",
