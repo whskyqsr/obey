@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useCreateRelationship, useJoinRelationship } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import type { Role } from "../api/types";
+import type { Me, Relationship, Role } from "../api/types";
 import { FirstRunPage, FirstRunTitle } from "../components/FirstRun";
 import { InviteRole, useInviteRole } from "../components/InviteRole";
+import { PastDynamicList } from "../components/PastDynamics";
 import { Button, Chip, SegmentedButtons, TextField, cx } from "../components/ui";
 import { parseInvite } from "../lib/invite";
 import { ROLE_LABEL } from "../lib/relationship";
@@ -13,7 +14,20 @@ import { startWelcome } from "../lib/welcome";
 const ROLES: { value: Role; label: string }[] = (["dominant", "submissive", "switch"] as const).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 
 /** Create a relationship or join one with an invite code. */
-export function Onboarding({ onDone, embedded }: { onDone?: (relationshipId: string) => void; embedded?: boolean }) {
+export function Onboarding({
+  onDone,
+  embedded,
+  me,
+  past = [],
+  onOpenPast,
+}: {
+  onDone?: (relationshipId: string) => void;
+  embedded?: boolean;
+  /** Without a live dynamic: the ended ones, to open read-only. */
+  me?: Me;
+  past?: Relationship[];
+  onOpenPast?(id: string): void;
+}) {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -72,11 +86,11 @@ export function Onboarding({ onDone, embedded }: { onDone?: (relationshipId: str
   );
 
   if (embedded) return body;
-  return <FirstRun />;
+  return <FirstRun past={me && onOpenPast && past.length ? { me, list: past, open: onOpenPast } : undefined} />;
 }
 
 /** The very first screen after signing in (mockup 33): start a dynamic, picking a role, or join one with an invite. */
-function FirstRun() {
+function FirstRun({ past }: { past?: { me: Me; list: Relationship[]; open(id: string): void } }) {
   const [mode, setMode] = useState<"create" | "join">("create");
   const [role, setRole] = useState<Role>("dominant");
   const [joinRole, setJoinRole] = useState<Role>("submissive");
@@ -110,7 +124,7 @@ function FirstRun() {
         </>
       }
     >
-      <FirstRunTitle sub="Are you starting something new, or joining your partner?">Welcome.</FirstRunTitle>
+      <FirstRunTitle sub="Are you starting something new, or joining your partner?">{past ? "Welcome back." : "Welcome."}</FirstRunTitle>
       <div className="mt-8 flex flex-col gap-3">
         <section className={box(mode === "create")} onClick={() => setMode("create")} onFocus={() => setMode("create")}>
           <h2 className="font-serif text-[26px] leading-8 text-on-surface">Start a new dynamic</h2>
@@ -139,6 +153,12 @@ function FirstRun() {
           {mode === "join" && <InviteRole code={code} role={joinRole} onRole={setJoinRole} />}
         </section>
       </div>
+      {past && (
+        <>
+          <h2 className="mt-10 pb-1 eyebrow">Past dynamics</h2>
+          <PastDynamicList me={past.me} past={past.list} onOpen={past.open} />
+        </>
+      )}
     </FirstRunPage>
   );
 }

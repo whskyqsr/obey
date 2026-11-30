@@ -324,7 +324,7 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                         }
                     }
                     SectionHeader("Other dynamics")
-                    s.me.relationships.filter { it.id != rel.id }.forEach { r ->
+                    s.me.relationships.filter { it.id != rel.id && !it.ended }.forEach { r ->
                         ListItem(
                             modifier = Modifier.clickable { vm.selectRelationship(r.id) },
                             headlineContent = { Text(r.title(s.userId)) },
@@ -382,6 +382,11 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                             Text(endedLine(rel, s), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    OutlinedButton(
+                        onClick = { dialog = "delete" },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, c.error),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) { Text("Delete", color = c.error) }
                 }
 
                 val today = java.time.LocalDate.now()
@@ -498,6 +503,20 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                 busy = busy,
                 onDismiss = { dialog = null },
                 onConfirm = { block -> vm.leave(block, blockOnly = target != null); dialog = null },
+            )
+        }
+
+        if (dialog == "delete") {
+            // Takes an ended dynamic off your list (Jake, 2026-11-30); the others keep theirs until they delete it too.
+            val names = s.partners.joinToString(" and ") { it.displayName }
+            AlertDialog(
+                onDismissRequest = { dialog = null },
+                title = { Text("Delete this dynamic?") },
+                text = { Text("It goes from your list, with your private notes in it. This can't be undone." + if (names.isNotEmpty()) " $names keeps a copy until they delete it too." else "") },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = { vm.deleteDynamic(); dialog = null }, enabled = !busy) { Text("Delete", color = c.error) }
+                },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { dialog = null }) { Text("Cancel") } },
             )
         }
 
@@ -730,7 +749,7 @@ private fun LeaveDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!ended) {
-                    Text("This ends the dynamic for everyone in it. You each keep a read-only copy of its tasks, notes and history. Open tasks are cancelled and proof photos are deleted.")
+                    Text("This ends the dynamic for everyone in it. You each keep a read-only copy of its tasks, notes and history. Open tasks and requests are cancelled, and proof photos are deleted.")
                 }
                 if (target != null) {
                     Text("${target.displayName} won't be able to pair with you again. They aren't told you blocked them.")

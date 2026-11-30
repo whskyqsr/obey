@@ -21,16 +21,30 @@ interface RelState {
   /** Which optional parts of the app this dynamic uses. */
   features: Features;
   memberName(userId: string | null | undefined): string;
+  /** Opens a dynamic. An ended one opens read-only for now and is never what the app opens into next time. */
   select(id: string): void;
+  /** Leaves an ended dynamic someone opened to look back on, for the live one (or starting another). */
+  closePast(): void;
 }
 
 const RelContext = createContext<RelState | null>(null);
 
-export function RelationshipProvider({ me, children }: { me: Me; children: ReactNode }) {
+/** Ended dynamics, most recently ended first. */
+export function pastDynamics(me: Me): Relationship[] {
+  return me.relationships.filter((r) => r.endedAt).sort((a, b) => b.endedAt!.localeCompare(a.endedAt!));
+}
+
+/**
+ * The dynamic in view. The app only ever opens into a live one: an ended dynamic is opened on purpose from Past
+ * dynamics, read-only, and the app goes back to a live one (or to starting one) next time. With no live dynamic and
+ * none opened, [fallback] shows instead, given a way to open a past one.
+ */
+export function RelationshipProvider({ me, children, fallback }: { me: Me; children: ReactNode; fallback(openPast: (id: string) => void): ReactNode }) {
   const [selected, setSelected] = useState(() => storage.get(KEY));
+  const [past, setPast] = useState<string | null>(null);
   const value = useMemo<RelState | null>(() => {
-    // An ended dynamic is still there to look back on, but a live one opens first.
-    const rel = me.relationships.find((r) => r.id === selected) ?? me.relationships.find((r) => !r.endedAt) ?? me.relationships[0];
+    const live = me.relationships.filter((r) => !r.endedAt);
+    const rel = me.relationships.find((r) => r.id === past && r.endedAt) ?? live.find((r) => r.id === selected) ?? live[0];
     if (!rel) return null;
     const self = rel.members.find((m) => m.userId === me.user.id);
     const solo = !!self && rel.members.length === 1 && !rel.endedAt;
@@ -49,12 +63,17 @@ export function RelationshipProvider({ me, children }: { me: Me; children: React
         return rel.members.find((m) => m.userId === userId)?.displayName ?? "Former member";
       },
       select(id) {
+        if (me.relationships.find((r) => r.id === id)?.endedAt) return setPast(id);
+        setPast(null);
         storage.set(KEY, id);
         setSelected(id);
       },
+      closePast() {
+        setPast(null);
+      },
     };
-  }, [me, selected]);
-  if (!value) return <>{children}</>;
+  }, [me, selected, past]);
+  if (!value) return <>{fallback(setPast)}</>;
   return <RelContext.Provider value={value}>{children}</RelContext.Provider>;
 }
 

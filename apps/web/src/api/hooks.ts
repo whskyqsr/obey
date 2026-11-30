@@ -310,6 +310,15 @@ export function useLeaveRelationship(rel: string) {
   });
 }
 
+/** Deletes an ended dynamic from your list; it's erased for good once everyone in it has. */
+export function useDeleteRelationship(rel: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(`/relationships/${rel}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
 /** `role` is what the person joining becomes; null lets them choose, undefined uses the server's default. */
 export function useCreateInvite(rel: string) {
   return useMutation({ mutationFn: (role?: Role | null) => api<Invite>(`/relationships/${rel}/invites`, { method: "POST", body: role === undefined ? {} : { role } }) });

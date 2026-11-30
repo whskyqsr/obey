@@ -180,23 +180,38 @@ fun LaterDay(day: LocalDate, items: List<Occurrence>, row: @Composable (Occurren
     }
 }
 
-/** At the top of Today in a dynamic that has ended: it's an archive now. */
+/**
+ * At the top of Today in an ended dynamic, which only opens when someone picks it from Past dynamics: when it ended,
+ * opening Your dynamic, and Close back to the live one (or to starting one).
+ */
 @Composable
-fun EndedBanner(onOpen: () -> Unit) {
-    androidx.compose.material3.Surface(
-        onClick = onOpen,
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(androidx.compose.material.icons.Icons.Outlined.Inventory2, null)
+fun EndedBanner(rel: app.obey.api.Relationship, onOpen: () -> Unit, onClose: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.Inventory2, null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
             androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
-            Text("This dynamic has ended. It's kept here read-only.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                "${endedOn(rel)} · read-only",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.weight(1f).clickable(onClick = onOpen).padding(vertical = 12.dp),
+            )
+            androidx.compose.material3.TextButton(onClick = onClose) { Text("Close") }
         }
+        androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
     }
+}
+
+/** "Ended Oct 20, 2026". */
+fun endedOn(rel: app.obey.api.Relationship): String {
+    val on = rel.endedAt?.let {
+        runCatching {
+            java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDate()
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))
+        }.getOrNull()
+    }
+    return if (on != null) "Ended $on" else "Ended"
 }
 
 /** No signal: Today is the copy saved at [savedAt], and anything marked done waits on the phone. */

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useCreateInvite, useLeaveRelationship, useMoods, useUpdateRelationship } from "../api/hooks";
+import { useCreateInvite, useDeleteRelationship, useLeaveRelationship, useMoods, useUpdateRelationship } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { DynamicDate, Features, Invite, Member, Relationship, ReschedulePolicy, Role } from "../api/types";
 import { Avatar } from "../components/Avatar";
@@ -178,6 +178,7 @@ export function DynamicPage() {
   const swap = rel.roleSwap;
   const inSwap = swap && (swap.requestedBy === me.user.id || swap.partnerId === me.user.id);
   const ended = rel.endedAt !== null;
+  const [deleting, setDeleting] = useState(false);
   // The date being edited: an existing one, or a blank new one.
   const [editingDate, setEditingDate] = useState<DynamicDate | null>(null);
   const now = today();
@@ -210,6 +211,12 @@ export function DynamicPage() {
             {endedLine(rel, me.user.id, memberName)}
           </div>
         )}
+        {ended && (
+          <Button variant="outlined" className="mt-4 self-start border-error! text-error" onClick={() => setDeleting(true)}>
+            Delete
+          </Button>
+        )}
+        {deleting && <DeleteDynamicDialog onClose={() => setDeleting(false)} />}
 
         {(isDom || dates.length > 0) && (
           <>
@@ -439,7 +446,7 @@ export function PeoplePage() {
         <Label>Other dynamics</Label>
         <Group>
           {me.relationships
-            .filter((r) => r.id !== rel.id)
+            .filter((r) => r.id !== rel.id && !r.endedAt)
             .map((r) => (
               <Row
                 key={r.id}
@@ -479,6 +486,50 @@ export function PeoplePage() {
       {leaving && <LeaveDialog target={leaving.target} onClose={() => setLeaving(null)} />}
       <InviteSheet open={invite} onClose={() => setInvite(false)} />
     </div>
+  );
+}
+
+/** Takes an ended dynamic off your list (Jake, 2026-11-30); the others keep theirs until they delete it too. */
+function DeleteDynamicDialog({ onClose }: { onClose(): void }) {
+  const { rel, partners, closePast } = useRel();
+  const navigate = useNavigate();
+  const snack = useSnackbar();
+  const del = useDeleteRelationship(rel.id);
+  const names = partners.map((p) => p.displayName).join(" and ");
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Delete this dynamic?"
+      actions={
+        <>
+          <Button variant="text" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            busy={del.isPending}
+            onClick={() =>
+              del.mutate(undefined, {
+                onSuccess: () => {
+                  closePast();
+                  void navigate({ to: "/" });
+                  snack("Deleted");
+                },
+                onError: (e) => snack(errorMessage(e)),
+              })
+            }
+          >
+            Delete
+          </Button>
+        </>
+      }
+    >
+      <p>
+        It goes from your list, with your private notes in it. This can't be undone.
+        {names ? ` ${names} keeps a copy until they delete it too.` : ""}
+      </p>
+    </Dialog>
   );
 }
 
@@ -531,8 +582,8 @@ function LeaveDialog({ target, onClose }: { target: Member | null; onClose(): vo
       <div className="flex flex-col gap-3">
         {!ended && (
           <p>
-            This ends the dynamic for everyone in it. You each keep a read-only copy of its tasks, notes and history. Open tasks are cancelled and proof photos
-            are deleted.
+            This ends the dynamic for everyone in it. You each keep a read-only copy of its tasks, notes and history. Open tasks and requests are cancelled, and
+            proof photos are deleted.
           </p>
         )}
         {target ? (

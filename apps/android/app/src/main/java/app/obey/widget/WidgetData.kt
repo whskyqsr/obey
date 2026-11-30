@@ -117,7 +117,7 @@ object Widgets {
         val tick = settings.widgetTick.first()
         val me = offline.me() ?: return WidgetModel(signedIn = false, names = names, tick = tick, session = null)
         val selected = settings.selectedRelationshipId.first()
-        val rel = me.relationships.firstOrNull { it.id == selected } ?: me.relationships.firstOrNull { !it.ended } ?: me.relationships.firstOrNull()
+        val rel = me.relationships.firstOrNull { it.id == selected && !it.ended } ?: me.relationships.firstOrNull { !it.ended }
         val session = Session(me, rel)
         if (rel == null) return WidgetModel(signedIn = true, names = names, tick = tick, session = session)
 
@@ -219,7 +219,7 @@ object Widgets {
         val deps = context.widgetDeps()
         val me = deps.offline().me() ?: return updateAll(context)
         val selected = deps.settings().selectedRelationshipId.first()
-        val rel = me.relationships.firstOrNull { it.id == selected } ?: me.relationships.firstOrNull { !it.ended } ?: me.relationships.firstOrNull()
+        val rel = me.relationships.firstOrNull { it.id == selected && !it.ended } ?: me.relationships.firstOrNull { !it.ended }
         if (rel != null) {
             withTimeoutOrNull(10_000) { fetchInto(deps, rel.id, deps.offline().today(rel.id)) }
             if (rel.features.points) withTimeoutOrNull(5_000) { fetchPoints(deps, rel.id) }

@@ -29,7 +29,12 @@ self.addEventListener("push", (event) => {
     silent: data.quiet === "1",
     data: { url: data.url || (payload.fcmOptions && payload.fcmOptions.link) || "/" },
   };
-  event.waitUntil(Promise.all([self.registration.showNotification(title, options), markReceived()]));
+  // A dynamic that ended asks nothing of anyone any more, so what it sent earlier goes.
+  const cleared =
+    data.type === "relationship_ended"
+      ? self.registration.getNotifications().then((list) => list.forEach((x) => x.close()))
+      : Promise.resolve();
+  event.waitUntil(Promise.all([cleared.then(() => self.registration.showNotification(title, options)), markReceived()]));
 });
 
 /** Notes when a push last arrived, for the notification check in Settings. The page reads it back from the cache. */

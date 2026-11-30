@@ -107,6 +107,9 @@ interface ObeyApi {
     @POST("relationships/{id}/leave")
     suspend fun leaveRelationship(@Path("id") relationshipId: String, @Body body: LeaveInput): Relationship
 
+    @DELETE("relationships/{id}")
+    suspend fun deleteRelationship(@Path("id") relationshipId: String)
+
     // Tasks
     @GET("relationships/{id}/tasks")
     suspend fun tasks(@Path("id") relationshipId: String): List<Task>

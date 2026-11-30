@@ -124,5 +124,6 @@ describe("app smoke test (dev auth, mocked API)", () => {
     await visit("/settings", "Theme and accent");
     await visit("/settings/look", "Accent");
     await visit("/settings/features", "Limits");
-  });
+    // Walking every page takes 2 to 4 s on a CI runner, too close to Vitest's 5 s default.
+  }, 20_000);
 });

@@ -32,14 +32,15 @@ function subtitle(rel: Relationship, myId: string) {
   return self ? `You're the ${ROLE_LABEL[self.role]}` : "";
 }
 
-/** Every dynamic, the current one checked, and a way to join or start another. */
+/** Every live dynamic, the current one checked, and a way to join or start another. Ended ones are under Settings, Past dynamics. */
 function DynamicList({ onPick }: { onPick(): void }) {
   const { me, rel, select } = useRel();
   const navigate = useNavigate();
   return (
     <ul className="flex flex-col gap-0.5">
-      {[...me.relationships]
-        .sort((a, b) => Number(b.id === rel.id) - Number(a.id === rel.id) || Number(!!a.endedAt) - Number(!!b.endedAt))
+      {me.relationships
+        .filter((r) => !r.endedAt || r.id === rel.id)
+        .sort((a, b) => Number(b.id === rel.id) - Number(a.id === rel.id))
         .map((r) => (
           <li key={r.id}>
             <button
@@ -105,7 +106,7 @@ export function DynamicSwitcher({
   // The rail scrolls, so its popover is placed against the window rather than clipped inside it.
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const many = me.relationships.length > 1;
+  const many = me.relationships.filter((r) => !r.endedAt || r.id === rel.id).length > 1;
   useEffect(() => {
     if (!open) return;
     const click = (e: MouseEvent) => !inline && !ref.current?.contains(e.target as Node) && setOpen(false);

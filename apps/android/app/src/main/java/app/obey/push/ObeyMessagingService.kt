@@ -53,6 +53,8 @@ class ObeyMessagingService : FirebaseMessagingService() {
         // Always the launcher name, so a discreet icon isn't given away by an "Obey" title.
         val title = appIcons.currentLabel()
         val body = message.notification?.body ?: message.data["body"] ?: "You have an update"
+        // A dynamic that ended asks nothing of anyone any more, so what it sent earlier goes.
+        if (message.data["type"] == "relationship_ended") NotificationManagerCompat.from(this).cancelAll()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return

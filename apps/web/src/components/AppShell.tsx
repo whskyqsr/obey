@@ -5,6 +5,7 @@ import { MenuContext, type Menu } from "../lib/menu";
 import { useRel } from "../lib/relationship";
 import { useHistoryTrail } from "../lib/origin";
 import { useNeedsYou } from "../lib/today";
+import { endedOn } from "./PastDynamics";
 import { DynamicSwitcher } from "./DynamicSwitcher";
 import { InviteSheet } from "../pages/Dynamic";
 import { SafeCallBanner, SafeWordSheet } from "./SafeCall";
@@ -230,7 +231,7 @@ export function InviteButton({ onClick, className }: { onClick(): void; classNam
 
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { rel, self, solo } = useRel();
+  const { rel, self, solo, closePast } = useRel();
   const todayBadge = useNeedsYou().count;
   const sections = useSections();
   const tab = tabFor(pathname, sections);
@@ -288,15 +289,24 @@ export function AppShell() {
         <main className={cx(tab ? "pb-32" : "pb-10", "md:pb-10 md:pl-60")}>
           {/* Today brings its own side panel on wide screens, notes and the journal their list beside the open one, and rewards a panel of what's waiting, so they get the full width. */}
           <div className={cx("mx-auto", pathname === "/" ? "max-w-5xl xl:max-w-none" : pathname.startsWith("/notes") || pathname === "/journal" || pathname === "/rewards" ? "max-w-5xl lg:max-w-none" : "max-w-5xl")}>
-            {rel.endedAt && pathname !== "/dynamic" && (
-              <Link
-                to="/dynamic"
-                className="state-layer mx-4 mt-3 flex items-center gap-3 rounded-lg border border-outline-variant px-4 py-3 text-body-medium text-on-surface-variant md:mx-6"
-              >
-                <Icon name="inventory_2" className="shrink-0" />
-                <span className="min-w-0 flex-1">This dynamic has ended. It's kept here read-only.</span>
-                <Icon name="chevron_right" />
-              </Link>
+            {/* An ended dynamic is only ever opened on purpose, from Past dynamics; this is the way back out. */}
+            {rel.endedAt && (
+              <div className="mx-4 flex min-h-12 items-center gap-3 border-b border-outline-variant text-body-medium text-on-surface-variant md:mx-6">
+                <Icon name="inventory_2" size={20} className="shrink-0" />
+                <Link to="/dynamic" className="min-w-0 flex-1 py-3 hover:underline">
+                  {endedOn(rel)} · read-only
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closePast();
+                    void navigate({ to: "/" });
+                  }}
+                  className="state-layer -mr-2 rounded-md px-2 py-1 text-label-large text-primary"
+                >
+                  Close
+                </button>
+              </div>
             )}
             <Outlet />
           </div>

@@ -113,7 +113,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
             <SceneCards />
             {next && <NextUp o={next} />}
             <KitPrompt />
-            {isDom && <TodayInbox />}
+            {isDom && !rel.endedAt && <TodayInbox />}
             {occ.isLoading && <Loading />}
             {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
             {occ.data && (
@@ -162,7 +162,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                     />
                   )}
                 </Section>
-                {!isDom && <TodayInbox />}
+                {!isDom && !rel.endedAt && <TodayInbox />}
                 {groups.later.length > 0 && (
                   <Section title="Later">
                     <div className="flex flex-col gap-2">
