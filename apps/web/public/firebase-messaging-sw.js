@@ -20,7 +20,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body: n.body || data.body || "",
     icon: n.icon || "/icon.svg",
-    badge: "/icon.svg",
+    // A one-colour mark: Chrome draws only the badge's alpha, so the full-colour icon would be a solid square.
+    badge: "/badge.png",
     // Pushes about the same thing (one plan, rule changes) share a tag, so the newest replaces the last.
     tag: data.tag || payload.fcmMessageId || undefined,
     // A safe call stays on screen until it's dealt with.

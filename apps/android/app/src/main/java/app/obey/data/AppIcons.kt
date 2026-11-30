@@ -17,12 +17,14 @@ enum class AppIcon(
     @StringRes val label: Int,
     @DrawableRes val foreground: Int,
     @ColorRes val background: Int,
+    /** The status-bar icon for notifications, so a disguised app isn't given away by the Fealty mark. */
+    @DrawableRes val notification: Int,
 ) {
-    Default("LauncherDefault", R.string.app_name, R.drawable.ic_launcher_foreground, R.color.launcher_background),
-    Notes("LauncherNotes", R.string.disguise_notes, R.drawable.ic_disguise_notes_foreground, R.color.disguise_notes_background),
-    Calendar("LauncherCalendar", R.string.disguise_calendar, R.drawable.ic_disguise_calendar_foreground, R.color.disguise_calendar_background),
-    Weather("LauncherWeather", R.string.disguise_weather, R.drawable.ic_disguise_weather_foreground, R.color.disguise_weather_background),
-    Calculator("LauncherCalculator", R.string.disguise_calculator, R.drawable.ic_disguise_calculator_foreground, R.color.disguise_calculator_background),
+    Default("LauncherDefault", R.string.app_name, R.drawable.ic_launcher_foreground, R.color.launcher_background, R.drawable.ic_notification),
+    Notes("LauncherNotes", R.string.disguise_notes, R.drawable.ic_disguise_notes_foreground, R.color.disguise_notes_background, R.drawable.ic_notification_notes),
+    Calendar("LauncherCalendar", R.string.disguise_calendar, R.drawable.ic_disguise_calendar_foreground, R.color.disguise_calendar_background, R.drawable.ic_notification_calendar),
+    Weather("LauncherWeather", R.string.disguise_weather, R.drawable.ic_disguise_weather_foreground, R.color.disguise_weather_background, R.drawable.ic_notification_weather),
+    Calculator("LauncherCalculator", R.string.disguise_calculator, R.drawable.ic_disguise_calculator_foreground, R.color.disguise_calculator_background, R.drawable.ic_notification_calculator),
 }
 
 @Singleton

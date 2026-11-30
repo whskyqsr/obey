@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Notification small icon: the Links mark simplified for status-bar size, two diamonds drawn as
+  thick outlines. The real mark's fine lines and interlock gaps blur together at 24dp.
+  Android uses only the alpha, so it stays white. Discreet mode swaps in ic_notification_<disguise>.
+  The web badge (apps/web/public/badge.png) is the same drawing.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z" />
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M12,3.22 L16.14,9.46 L12,15.71 L7.86,9.46 Z" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round"
+        android:pathData="M12,8.29 L16.14,14.54 L12,20.77 L7.86,14.54 Z" />
 </vector>
