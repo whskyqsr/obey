@@ -52,6 +52,8 @@ class ObeyMessagingService : FirebaseMessagingService() {
         app.obey.widget.Widgets.refresh(this)
         // Always the launcher name, so a discreet icon isn't given away by an "Obey" title.
         val title = appIcons.currentLabel()
+        // Same for the status-bar icon: the Fealty mark, or the disguise's own glyph.
+        val smallIcon = appIcons.current().notification
         val body = message.notification?.body ?: message.data["body"] ?: "You have an update"
         // A dynamic that ended asks nothing of anyone any more, so what it sent earlier goes.
         if (message.data["type"] == "relationship_ended") NotificationManagerCompat.from(this).cancelAll()
@@ -95,7 +97,7 @@ class ObeyMessagingService : FirebaseMessagingService() {
         val tag = message.data["tag"]
         val notification = NotificationCompat.Builder(this, channel)
             .setSilent(quiet)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(smallIcon)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -118,7 +120,7 @@ class ObeyMessagingService : FirebaseMessagingService() {
         if (!urgent) {
             // Everything else is bundled under one summary once there are two or more.
             val summary = NotificationCompat.Builder(this, getString(R.string.notification_channel_default))
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(smallIcon)
                 .setContentTitle(title)
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE))
