@@ -28,6 +28,7 @@ import { changeLockTime, openLock } from "../services/chastity.js";
 import { addComment } from "./comments.js";
 import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
 import { pausedTasks } from "../services/roleSwaps.js";
+import { activePause } from "../services/pauses.js";
 import {
   completeOccurrence,
   countOccurrence,
@@ -342,10 +343,12 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       )
       .orderBy(asc(occurrences.dueAt));
     const pause = await pausedTasks(db, req.params.id);
+    const onHold = !!(await activePause(db, req.params.id));
     const shown = rows.filter(({ occ, series }) => {
       const d = localDate(occ.dueAt, series.timezone);
       // A role swap's paused tasks drop out of sight while they wait; whatever came due during it was excused.
-      const waiting = occ.status === "pending" && pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until);
+      // So does everything still to do while the whole dynamic is paused.
+      const waiting = occ.status === "pending" && (onHold || (pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until)));
       return d >= q.from && d <= q.to && occ.status !== "cancelled" && !waiting && (q.curfew === "include" || !series.curfewUntil);
     });
     const consequence = await missConsequences(

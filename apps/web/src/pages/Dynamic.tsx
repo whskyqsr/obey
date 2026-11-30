@@ -9,6 +9,7 @@ import { DynamicHero } from "../components/DynamicHero";
 import { SubHeader, BackLink, Button, Checkbox, Chip, Diamond, Dialog, Icon, IconButton, Select, Switch, TextField, cx, useSnackbar } from "../components/ui";
 import { ReportDialog } from "../components/Proof";
 import { EndSwapDialog, SwapDialog, fmtSwapEnd, swapPartner } from "../components/RoleSwap";
+import { EndPauseDialog, PauseDialog, pauseRow } from "../components/Pause";
 import { fmtClock, fmtDate, fmtDateTime, localDateOf, today } from "../lib/dates";
 import { anniversary, describeDate } from "../lib/dynamicDates";
 import { inviteLink } from "../lib/invite";
@@ -173,10 +174,11 @@ export function DynamicPage() {
   const update = useUpdateRelationship(rel.id);
   const back = useBack(() => navigate({ to: "/settings" }));
   const title = useDynamicTitle();
-  const [sheet, setSheet] = useState<"invite" | "swap" | "end-swap" | null>(null);
+  const [sheet, setSheet] = useState<"invite" | "swap" | "end-swap" | "pause" | "end-pause" | null>(null);
   const swapWith = swapPartner(rel, me.user.id);
   const swap = rel.roleSwap;
   const inSwap = swap && (swap.requestedBy === me.user.id || swap.partnerId === me.user.id);
+  const pause = rel.pause;
   const ended = rel.endedAt !== null;
   const [deleting, setDeleting] = useState(false);
   // The date being edited: an existing one, or a blank new one.
@@ -270,6 +272,17 @@ export function DynamicPage() {
                 />
               )}
               <Row
+                leading={<Icon name={pause?.status === "active" ? "play_arrow" : "pause"} className="text-on-surface-variant" />}
+                {...pauseRow(pause, me.user.id, memberName)}
+                onClick={
+                  !pause
+                    ? () => setSheet("pause")
+                    : pause.status === "active" || pause.requestedBy === me.user.id
+                      ? () => setSheet("end-pause")
+                      : undefined
+                }
+              />
+              <Row
                 leading={<Icon name="person_add" className="text-on-surface-variant" />}
                 headline="Invite someone"
                 supporting="Link or code"
@@ -316,6 +329,8 @@ export function DynamicPage() {
       <InviteSheet open={sheet === "invite"} onClose={() => setSheet(null)} />
       <SwapDialog open={sheet === "swap"} onClose={() => setSheet(null)} />
       {swap && <EndSwapDialog open={sheet === "end-swap"} onClose={() => setSheet(null)} swap={swap} />}
+      <PauseDialog open={sheet === "pause"} onClose={() => setSheet(null)} />
+      {pause && <EndPauseDialog open={sheet === "end-pause"} onClose={() => setSheet(null)} pause={pause} />}
       <DateDialog
         value={editingDate}
         onClose={() => setEditingDate(null)}

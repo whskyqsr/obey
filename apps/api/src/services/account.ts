@@ -15,6 +15,7 @@ import {
   relationships,
   reschedules,
   roleSwaps,
+  dynamicPauses,
   safeCalls,
   sceneMembers,
   scenes,
@@ -56,6 +57,7 @@ export async function endRelationship(tx: Tx, relationshipId: string, endedBy: s
  * - tasks sent in for review count as done, with no review and no points;
  * - unanswered asks go: more time, curfew, pausing tasks for a plan, and an agreement version nobody agreed to;
  * - a role swap asked for is cancelled, and a running one ends so everyone's own role is what the archive shows;
+ * - a pause asked for is cancelled, and one that's on ends;
  * - a chastity lock asked for is cancelled, and a running one is released, which unseals the keybox photo;
  * - notices that wait to be seen are marked seen: low moods, misses, plan and rule changes, delays, scene check-ins,
  *   aftercare cards and open safe calls.
@@ -86,6 +88,14 @@ export async function dismissWaiting(tx: Tx, relationshipId: string, by: string 
   for (const swap of await tx.select().from(roleSwaps).where(and(eq(roleSwaps.relationshipId, relationshipId), eq(roleSwaps.status, "active")))) {
     await endSwap(tx, swap, by, now);
   }
+  await tx
+    .update(dynamicPauses)
+    .set({ status: "cancelled", endedAt: now, endedBy: by })
+    .where(and(eq(dynamicPauses.relationshipId, relationshipId), eq(dynamicPauses.status, "asked")));
+  await tx
+    .update(dynamicPauses)
+    .set({ status: "ended", endedAt: now, endedBy: by })
+    .where(and(eq(dynamicPauses.relationshipId, relationshipId), eq(dynamicPauses.status, "active")));
   for (const lock of await tx.select().from(chastityLocks).where(and(eq(chastityLocks.relationshipId, relationshipId), inArray(chastityLocks.status, [...OPEN])))) {
     if (lock.status === "pending") {
       await tx.update(chastityLocks).set({ status: "cancelled", endedAt: now, endedBy: by }).where(eq(chastityLocks.id, lock.id));

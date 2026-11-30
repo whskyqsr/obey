@@ -20,6 +20,7 @@ import { HttpError, forbidden } from "../errors.js";
 import { type Role, canManage } from "./access.js";
 import { planPausedAt } from "./plans.js";
 import { tasksPausedAt } from "./roleSwaps.js";
+import { pausedBetween } from "./pauses.js";
 
 export type Series = typeof taskSeries.$inferSelect;
 export type Occurrence = typeof occurrences.$inferSelect;
@@ -554,8 +555,9 @@ export async function markMissed(db: Tx, now: Date) {
     // A location task that came due while its assignee had location paused is excused, like under a red safe call.
     // Not a curfew: with location paused, the sub says "I'm home" instead.
     // So is any task of someone whose tasks a role swap paused, or a plan with paused tasks (not a curfew night,
-    // which a plan settles through its own ask).
+    // which a plan settles through its own ask), and everything, curfews too, while the whole dynamic was paused.
     const paused =
+      (await pausedBetween(db, series.relationshipId, occ.dueAt, now)) ||
       (series.placeId !== null && !series.curfewUntil && (await locationPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt))) ||
       (await tasksPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt)) ||
       (!series.curfewUntil && (await planPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt)));
@@ -643,9 +645,10 @@ export async function claimReminders(db: Tx, now: Date, leadMinutes: number) {
     .where(inArray(taskSeries.id, [...new Set(due.map((o) => o.seriesId))]));
   const byId = new Map(series.map((s) => [s.id, s]));
   const out: { occ: Occurrence; series: Series }[] = [];
-  // No reminders for tasks a role swap or a plan has paused.
+  // No reminders for tasks a role swap or a plan has paused, or in a paused dynamic.
   for (const occ of due) {
     const s = byId.get(occ.seriesId)!;
+    if (await pausedBetween(db, s.relationshipId, now, now)) continue;
     if (await tasksPausedAt(db, s.relationshipId, s.assigneeId, occ.dueAt)) continue;
     if (!s.curfewUntil && (await planPausedAt(db, s.relationshipId, s.assigneeId, occ.dueAt))) continue;
     out.push({ occ, series: s });

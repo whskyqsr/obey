@@ -524,9 +524,11 @@ fun TodayScreen(
                 }
 
                 LazyColumn(Modifier.fillMaxSize()) {
-                    item(key = "greeting") { Greeting(greeting, summary) }
+                    // While paused, the pause line says it all.
+                    item(key = "greeting") { Greeting(greeting, if (session?.relationship?.pause?.active == true) "" else summary) }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
                     session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
+                    if (session?.relationship?.pause != null) item(key = "pause") { app.obey.ui.roles.PauseCard(session, onChanged = vm::refresh) }
                     if (session?.relationship?.roleSwap != null) item(key = "role-swap") { app.obey.ui.roles.RoleSwapCard(session) }
                     if (session?.relationship?.members?.any { it.userId != session.userId && it.aiAccess } == true) item(key = "ai-ask") { app.obey.ui.settings.AiAccessAsk(session) }
                     if (session?.readOnly != true) {
@@ -778,7 +780,7 @@ internal fun tasksWord(n: Int) = "${countWord(n)} ${if (n == 1) "task" else "tas
 private fun Greeting(title: String, summary: String) {
     androidx.compose.foundation.layout.Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
         Text(title, style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 50.sp))
-        Text(summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+        if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
     }
 }
 

@@ -10,6 +10,7 @@ import { CurfewStrip } from "../components/CurfewStrip";
 import { TodayInbox } from "../components/Inbox";
 import { SceneCards } from "../components/SceneCards";
 import { RoleSwapCard } from "../components/RoleSwap";
+import { PauseCard } from "../components/Pause";
 import { ChastityToday } from "../components/Chastity";
 import { SoloCards } from "../components/Solo";
 import { CountdownCard } from "../components/Countdown";
@@ -101,10 +102,11 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
             <PageHeader
               hero
               title={isDom && !solo ? `Good ${part === "night" ? "evening" : part}${name ? `, ${name}` : ""}.` : `${weekday} ${part}.`}
-              subtitle={summary}
+              subtitle={rel.pause?.status === "active" ? undefined : summary}
             />
             {/* The Next block counts down on its own, so the separate countdown is only for what it doesn't cover. */}
             <CountdownCard skip={next?.id} />
+            <PauseCard />
             <RoleSwapCard />
             <AiAccessAsk />
             <SoloCards />

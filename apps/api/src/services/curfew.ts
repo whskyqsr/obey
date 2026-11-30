@@ -6,6 +6,7 @@ import { calendarEvents, curfewRequests, memberships, occurrenceComments, occurr
 import { HttpError } from "../errors.js";
 import { curfewEnd } from "./location.js";
 import { type Occurrence, type Series, materializeSeries } from "./scheduling.js";
+import { pausedBetween } from "./pauses.js";
 
 /** Today shows the strip from this long before curfew, and the sub's phone starts watching Home then. */
 export const CURFEW_LEAD_MINUTES = 60;
@@ -230,6 +231,8 @@ export async function claimCurfewNudges(db: Tx, now: Date) {
   const out: { occ: Occurrence; series: Series }[] = [];
   for (const { occ, series } of rows) {
     if (occ.reminderSentAt || occ.arrivedAt) continue;
+    // No nudge in a paused dynamic; the night is excused.
+    if (await pausedBetween(db, series.relationshipId, now, now)) continue;
     const [claimed] = await db.update(occurrences).set({ reminderSentAt: now }).where(eq(occurrences.id, occ.id)).returning();
     out.push({ occ: claimed!, series });
   }

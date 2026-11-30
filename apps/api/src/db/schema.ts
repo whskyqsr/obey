@@ -1004,6 +1004,32 @@ export const roleSwaps = pgTable(
   (t) => [index("role_swaps_relationship_idx").on(t.relationshipId, t.createdAt)],
 );
 
+/**
+ * The whole dynamic on hold until someone resumes it: nothing due meanwhile is missed or reminded about. A Dominant's
+ * starts at once; a submissive's is asked for and starts when a Dominant agrees. One open (asked or active) per dynamic.
+ */
+export const dynamicPauses = pgTable(
+  "dynamic_pauses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    relationshipId: uuid("relationship_id")
+      .notNull()
+      .references(() => relationships.id, { onDelete: "cascade" }),
+    requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["asked", "active", "ended", "declined", "cancelled"] }).notNull(),
+    createdAt: createdAt(),
+    startedAt: ts("started_at"),
+    /** Who agreed to a submissive's ask; the requester themselves for a Dominant's own. */
+    startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
+    endedAt: ts("ended_at"),
+    endedBy: uuid("ended_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("dynamic_pauses_relationship_idx").on(t.relationshipId, t.createdAt),
+    uniqueIndex("dynamic_pauses_open_idx").on(t.relationshipId).where(sql`status in ('asked', 'active')`),
+  ],
+);
+
 /** A chastity lock. One open (pending, active or on a break) per wearer per dynamic. */
 export const chastityLocks = pgTable(
   "chastity_locks",

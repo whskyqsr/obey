@@ -299,6 +299,17 @@ interface ObeyApi {
     @DELETE("relationships/{id}/role-swap")
     suspend fun endRoleSwap(@Path("id") relationshipId: String)
 
+    /** Pauses the dynamic (a Dominant) or asks to (a submissive). */
+    @POST("relationships/{id}/pause")
+    suspend fun startPause(@Path("id") relationshipId: String, @Body body: Map<String, String> = emptyMap()): DynamicPause
+
+    @POST("relationships/{id}/pause/accept")
+    suspend fun acceptPause(@Path("id") relationshipId: String, @Body body: Map<String, String> = emptyMap()): DynamicPause
+
+    /** Resumes a pause that's on, or takes back or declines an ask. */
+    @DELETE("relationships/{id}/pause")
+    suspend fun endPause(@Path("id") relationshipId: String)
+
     @POST("safe-calls/{id}/clear")
     suspend fun clearSafeCall(@Path("id") id: String): SafeCall
 

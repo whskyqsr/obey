@@ -28,6 +28,7 @@ import { sceneRoutes } from "./routes/scenes.js";
 import { kitRoutes } from "./routes/kits.js";
 import { chastityRoutes } from "./routes/chastity.js";
 import { roleSwapRoutes } from "./routes/roleSwaps.js";
+import { pauseRoutes } from "./routes/pauses.js";
 import { verificationRoutes } from "./routes/verification.js";
 import { eventRoutes } from "./routes/events.js";
 import { libraryRoutes } from "./routes/library.js";
@@ -184,6 +185,7 @@ export function buildApp(deps: Deps) {
   app.register(sceneRoutes(deps));
   app.register(kitRoutes(deps));
   app.register(roleSwapRoutes(deps));
+  app.register(pauseRoutes(deps));
   app.register(chastityRoutes(deps));
   app.register(verificationRoutes(deps));
   app.register(imageryRoutes(deps));

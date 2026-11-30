@@ -54,6 +54,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -444,6 +446,20 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                             "swap" -> app.obey.ui.roles.SwapSheet(s, onDismiss = { dialog = null })
                             "end-swap" -> swap?.let { app.obey.ui.roles.EndSwapDialog(s, it, onDismiss = { dialog = null }) }
                         }
+                    }
+                    val pause = rel.pause
+                    val (pauseHeadline, pauseSupporting) = app.obey.ui.roles.pauseRow(s, pause)
+                    val pauseOpens = pause == null || pause.active || pause.requestedBy == s.userId
+                    ListItem(
+                        modifier = if (pauseOpens) Modifier.clickable { dialog = if (pause == null) "pause" else "end-pause" } else Modifier,
+                        leadingContent = { Icon(if (pause?.active == true) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null) },
+                        headlineContent = { Text(pauseHeadline) },
+                        supportingContent = if (pauseSupporting != null) { { Text(pauseSupporting) } } else null,
+                    )
+                    Hair()
+                    when (dialog) {
+                        "pause" -> app.obey.ui.roles.PauseDialog(s, onDismiss = { dialog = null })
+                        "end-pause" -> pause?.let { app.obey.ui.roles.EndPauseDialog(s, it, onDismiss = { dialog = null }) }
                     }
                     ListItem(
                         modifier = Modifier.clickable { vm.clearInvite(); dialog = "invite" },

@@ -9,6 +9,7 @@ import { memberships, monthFocuses, monthPrompts, monthReviews, notes, occurrenc
 import { HttpError, forbidden } from "../errors.js";
 import type { Notifier } from "../notify.js";
 import { canManage, requireMember } from "../services/access.js";
+import { pausedBetween } from "../services/pauses.js";
 
 const zoneQuery = z.object({ zone: z.string().default("UTC") });
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -269,6 +270,8 @@ export async function promptMonthReviews(db: Tx, notifier: Notifier, now: Date) 
     }
     const month = today.slice(0, 7);
     if (today < reviewOpensOn(month)) continue;
+    // A paused dynamic isn't asked to look back; the prompt comes if it's resumed while the review is still open.
+    if (await pausedBetween(db, r.relationshipId, now, now)) continue;
     const [claimed] = await db.insert(monthPrompts).values({ relationshipId: r.relationshipId, month, userId: r.userId }).onConflictDoNothing().returning();
     if (!claimed) continue;
     await notifier.send([r.userId], { title: "Fealty", body: `Time to look back on ${monthName(month)}`, data: { type: "month_review_open", month } });
