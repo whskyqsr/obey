@@ -10,6 +10,7 @@ import { HttpError, notFound } from "../errors.js";
 import { membership, requireManager, requireMember } from "../services/access.js";
 import { deleteAccount, endRelationship, purgeIfAbandoned } from "../services/account.js";
 import { openSwaps, swapDto } from "../services/roleSwaps.js";
+import { openPauses, pauseDto } from "../services/pauses.js";
 
 // No 0/O/1/I so codes read cleanly aloud.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -66,6 +67,7 @@ export async function relationshipDto(db: Tx, ids: string[]) {
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(inArray(memberships.relationshipId, ids));
   const swaps = await openSwaps(db, ids);
+  const pauses = await openPauses(db, ids);
   const setups = await soloSetups(db, rels, members, now);
   return rels.map((r) => ({
     id: r.id,
@@ -81,6 +83,7 @@ export async function relationshipDto(db: Tx, ids: string[]) {
     endedAt: r.endedAt?.toISOString() ?? null,
     endedBy: r.endedBy,
     roleSwap: !r.endedAt && swaps.has(r.id) ? swapDto(swaps.get(r.id)!) : null,
+    pause: !r.endedAt && pauses.has(r.id) ? pauseDto(pauses.get(r.id)!) : null,
     soloSetup: setups.get(r.id) ?? null,
     members: members
       .filter((m) => m.relationshipId === r.id)

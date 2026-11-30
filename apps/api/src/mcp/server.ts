@@ -31,6 +31,7 @@ interface MeBody {
     name: string | null;
     features: Record<string, boolean>;
     endedAt: string | null;
+    pause: { status: string } | null;
     members: { userId: string; displayName: string; role: string }[];
   }[];
 }
@@ -87,6 +88,7 @@ function buildServer(deps: Deps, grant: Grant, call: Call, touched: Set<string>)
           yourRole: solo ? "switch" : mine?.role,
           ...(solo ? { solo } : {}),
           ...(r.endedAt !== null ? { ended: true } : {}),
+          ...(r.pause?.status === "active" ? { paused: true } : {}),
           partners: r.members.filter((m) => m.userId !== body.user.id).map((m) => ({ id: m.userId, name: m.displayName, role: m.role })),
           switchedOn: Object.entries(r.features)
             .filter(([, on]) => on)

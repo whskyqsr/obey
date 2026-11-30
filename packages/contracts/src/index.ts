@@ -127,6 +127,16 @@ export const soloSetup = z.object({
 });
 export type SoloSetup = z.infer<typeof soloSetup>;
 
+/** The whole dynamic on hold: asked for by a submissive and waiting on a Dominant, or on until someone resumes it. */
+export const dynamicPause = z.object({
+  id,
+  requestedBy: id.nullable(),
+  status: z.enum(["asked", "active"]),
+  createdAt: z.string(),
+  startedAt: z.string().nullable(),
+});
+export type DynamicPause = z.infer<typeof dynamicPause>;
+
 export const roleSwapInput = z.object({ endsAt: z.string().datetime({ offset: true }).nullable().default(null), pauseTasks: z.boolean().default(true) });
 
 export const relationship = z.object({
@@ -150,6 +160,8 @@ export const relationship = z.object({
   endedBy: id.nullable(),
   /** The open swap, asked for or under way. */
   roleSwap: roleSwap.nullable().default(null),
+  /** The open pause, asked for or on. */
+  pause: dynamicPause.nullable().default(null),
   /** What someone set up on their own before their partner joined, for a couple of weeks after they do. */
   soloSetup: soloSetup.nullable().default(null),
 });

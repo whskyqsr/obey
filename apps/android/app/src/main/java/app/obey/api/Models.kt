@@ -193,6 +193,8 @@ data class Relationship(
     val endedBy: String? = null,
     /** The open role swap, asked for or under way. */
     val roleSwap: RoleSwap? = null,
+    /** The open pause, asked for or on. */
+    val pause: DynamicPause? = null,
     /** What someone set up on their own before their partner joined, for a couple of weeks after they do. */
     val soloSetup: SoloSetup? = null,
 ) {
@@ -210,6 +212,19 @@ data class RoleSwap(
     /** Null: until someone swaps back. */
     val endsAt: String? = null,
     val pauseTasks: Boolean,
+    val createdAt: String,
+    val startedAt: String? = null,
+) {
+    val active: Boolean get() = status == "active"
+}
+
+/** The whole dynamic on hold: asked for by a submissive, or on until someone resumes it. */
+@Serializable
+data class DynamicPause(
+    val id: String,
+    val requestedBy: String? = null,
+    /** "asked" or "active". */
+    val status: String,
     val createdAt: String,
     val startedAt: String? = null,
 ) {

@@ -7,6 +7,7 @@ import type {
   ChastityView,
   Kit,
   RoleSwap,
+  DynamicPause,
   SharedKit,
   DynamicStats,
   MonthFocus,
@@ -1190,6 +1191,26 @@ export function useAcceptRoleSwap(rel: string) {
 export function useEndRoleSwap(rel: string) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: () => api<void>(`/relationships/${rel}/role-swap`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries() });
+}
+
+// ---- pausing the dynamic
+
+/** Pauses the dynamic (a Dominant) or asks to (a submissive). */
+export function useStartPause(rel: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<DynamicPause>(`/relationships/${rel}/pause`, { method: "POST" }), onSuccess: () => qc.invalidateQueries() });
+}
+
+/** A Dominant agrees to a submissive's ask. */
+export function useAcceptPause(rel: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<DynamicPause>(`/relationships/${rel}/pause/accept`, { method: "POST" }), onSuccess: () => qc.invalidateQueries() });
+}
+
+/** Resumes a pause that's on, or takes back or declines an ask. Tasks come back, so everything reloads. */
+export function useEndPause(rel: string) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<void>(`/relationships/${rel}/pause`, { method: "DELETE" }), onSuccess: () => qc.invalidateQueries() });
 }
 
 // ---- chastity

@@ -15,6 +15,7 @@ export type RuleLogEntry = c.RuleLogEntry;
 export type SafeCall = c.SafeCall;
 export type SafeCalls = c.SafeCalls;
 export type RoleSwap = c.RoleSwap;
+export type DynamicPause = c.DynamicPause;
 export type ChastityLock = c.ChastityLock;
 export type ChastityEvent = c.ChastityEvent;
 export type ChastityView = c.ChastityView;

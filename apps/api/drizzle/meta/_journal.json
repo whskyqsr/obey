@@ -407,6 +407,13 @@
       "when": 1796065253512,
       "tag": "0057_membership_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796074030360,
+      "tag": "0058_dynamic_pause",
+      "breakpoints": true
     }
   ]
 }
