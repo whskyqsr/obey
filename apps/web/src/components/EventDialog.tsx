@@ -109,7 +109,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
 
   const times = draft.allDay
-    ? { startsAt: fromLocalInput(`${draft.startDay}T00:00`), endsAt: fromLocalInput(`${addDays(draft.endDay, 1)}T00:00`) }
+    ? { startsAt: fromLocalInput(`${draft.startDay}T00:00`), endsAt: fromLocalInput(`${addDays(draft.endDay, 1)}T00:00`), startDate: draft.startDay, endDate: draft.endDay }
     : { startsAt: fromLocalInput(draft.start), endsAt: fromLocalInput(draft.end) };
   // A submissive's pause waits on a Dominant, again whenever the plan moves or takes in the partner.
   const moved = !!current && (Date.parse(current.startsAt) !== Date.parse(times.startsAt) || Date.parse(current.endsAt) !== Date.parse(times.endsAt));

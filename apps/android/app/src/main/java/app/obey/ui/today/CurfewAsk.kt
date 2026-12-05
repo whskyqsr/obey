@@ -1,5 +1,6 @@
 package app.obey.ui.today
 
+import app.obey.ui.plans.whenLabel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -274,7 +275,7 @@ fun PauseAskCard(event: CalendarEvent, onAnswer: (Boolean) -> Unit) {
         Column {
             Text(event.title, style = MaterialTheme.typography.bodyLarge)
             Text(
-                "${parseInstant(event.startsAt).local().format(planDay)}, ${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}" +
+                (if (event.allDay) event.whenLabel() else "${parseInstant(event.startsAt).local().format(planDay)}, ${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}") +
                     (event.repeat?.let { " · " + app.obey.ui.plans.repeatLine(it.every, java.time.LocalDate.parse(it.until)) } ?: ""),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onSurfaceVariant,

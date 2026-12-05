@@ -328,7 +328,11 @@ private data class Draft(
         val zone = ZoneId.systemDefault()
         val (s, e) = times()
         return CalendarEventInput(
-            title.trim(), s, e, allDay, withPartner, note.trim().ifEmpty { null },
+            title.trim(), s, e, allDay,
+            startDate = if (allDay) startDay.toString() else null,
+            endDate = if (allDay) endDay.toString() else null,
+            withPartner = withPartner,
+            noteMd = note.trim().ifEmpty { null },
             pauseTasks = pause,
             repeat = if (isNew && every != null && until != null) app.obey.api.PlanRepeat(every, until.toString(), zone.id) else null,
             applyTo = if (repeating) (if (following) "following" else "one") else null,
