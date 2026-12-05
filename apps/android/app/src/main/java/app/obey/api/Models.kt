@@ -1066,6 +1066,9 @@ data class CalendarEventInput(
     val startsAt: String,
     val endsAt: String,
     val allDay: Boolean = false,
+    /** All-day plans: the first and last day, so the plan shows on those dates for everyone. */
+    val startDate: String? = null,
+    val endDate: String? = null,
     /** Whether the partner is in on it; only then do their tasks count as clashing. */
     val withPartner: Boolean = false,
     val noteMd: String? = null,
@@ -1095,9 +1098,13 @@ data class CalendarEvent(
     val relationshipId: String,
     val authorId: String,
     val title: String,
-    val startsAt: String,
-    val endsAt: String,
+    /** As sent: for an all-day plan, its author's midnights. Read [startsAt] instead. */
+    @SerialName("startsAt") val sentStartsAt: String,
+    @SerialName("endsAt") val sentEndsAt: String,
     val allDay: Boolean = false,
+    /** All-day plans: the first and last day (inclusive), the same for everyone wherever they are. */
+    val startDate: String? = null,
+    val endDate: String? = null,
     val withPartner: Boolean = false,
     val noteMd: String? = null,
     /** Shared by the plans of one repeating plan. */
@@ -1111,8 +1118,19 @@ data class CalendarEvent(
     /** Someone else (a Dominant) moved its end; the author is shown it until they close the card. */
     val changedBy: String? = null,
     val previousEndsAt: String? = null,
-    val changeNote: String? = null,
-)
+    val changeNote: String? = null,) {
+    /** When it starts here; an all-day plan starts at this person's own midnight on its first day, wherever it was made. */
+    val startsAt: String get() = localDay(startDate) ?: sentStartsAt
+
+    /** When it ends here; an all-day plan ends at this person's midnight after its last day. */
+    val endsAt: String get() = localDay(endDate, after = true) ?: sentEndsAt
+
+    private fun localDay(day: String?, after: Boolean = false): String? {
+        if (!allDay || day == null || startDate == null || endDate == null) return null
+        val d = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: return null
+        return (if (after) d.plusDays(1) else d).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toString()
+    }
+}
 
 /** A Dominant moving when someone else's plan ends; nothing else of theirs can be changed. */
 @Serializable

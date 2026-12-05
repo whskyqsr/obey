@@ -124,7 +124,7 @@ export function registerUserTools(server: McpServer, call: Call, logged: Logged)
 
   server.registerTool(
     "get_calendar",
-    { title: "Calendar", description: "Plans on the shared calendar between two dates (up to 31 days), with any tasks they clash with.", inputSchema: { relationshipId, from: day, to: day }, annotations: read },
+    { title: "Calendar", description: "Plans on the shared calendar between two dates (up to 31 days), with any tasks they clash with. All-day plans run from startDate to endDate (inclusive) for both partners; their times are only the author's midnights.", inputSchema: { relationshipId, from: day, to: day }, annotations: read },
     logged("get_calendar", async ({ relationshipId: rel, from, to }: { relationshipId: string; from: string; to: string }) => {
       const bad = range(from, to);
       if (bad) return failed(bad);

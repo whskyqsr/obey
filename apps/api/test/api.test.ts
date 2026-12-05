@@ -1712,6 +1712,82 @@ describe("calendar events", () => {
     expect((await dom.post(`/events/${together.body.id}/dismiss`, { occurrenceIds: [timed.id] })).body.conflictIds).toEqual([]);
     expect((await sub.get(`/relationships/${relId}/events?from=2026-10-16&to=2026-10-16`)).body.every((e: { conflictIds: string[] }) => !e.conflictIds.length)).toBe(true);
   });
+  it("keeps an all-day plan on its days for a partner in another time zone", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId)); // 21:00 New York, which is the next morning in Tokyo
+    const [timed] = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body;
+    // The Dom is in Tokyo: their midnights are 15:00 UTC the day before.
+    const away = await dom.post(`/relationships/${relId}/events`, {
+      title: "Away",
+      startsAt: "2026-10-16T00:00:00+09:00",
+      endsAt: "2026-10-17T00:00:00+09:00",
+      allDay: true,
+      startDate: "2026-10-16",
+      endDate: "2026-10-16",
+      withPartner: true,
+    });
+    expect(away.status).toBe(201);
+    expect(away.body).toMatchObject({ startDate: "2026-10-16", endDate: "2026-10-16" });
+    // The sub's 9 PM task on the 16th is on the plan's day where the sub is, so it clashes.
+    expect(away.body.conflictIds).toEqual([timed.id]);
+    expect((await sub.get(`/relationships/${relId}/events?from=2026-10-16&to=2026-10-16`)).body).toMatchObject([{ startDate: "2026-10-16", endDate: "2026-10-16" }]);
+
+    // Moving it by its dates keeps the Dom's midnights in step.
+    const moved = await dom.patch(`/events/${away.body.id}`, { startDate: "2026-10-17", endDate: "2026-10-18" });
+    expect(moved.body).toMatchObject({ startDate: "2026-10-17", endDate: "2026-10-18", startsAt: "2026-10-16T15:00:00.000Z", endsAt: "2026-10-18T15:00:00.000Z", conflictIds: [] });
+    // A title change leaves the days alone.
+    expect((await dom.patch(`/events/${away.body.id}`, { title: "Trip" })).body).toMatchObject({ startDate: "2026-10-17", endDate: "2026-10-18" });
+    // Times on a timed plan never carry dates.
+    const timedPlan = await dom.post(`/relationships/${relId}/events`, { title: "Call", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T20:00:00-04:00", startDate: "2026-10-16" });
+    expect(timedPlan.body).toMatchObject({ startDate: null, endDate: null });
+
+    // An older app sends only midnights; the days are read from them.
+    const old = await dom.post(`/relationships/${relId}/events`, { title: "Old app", startsAt: "2026-10-20T00:00:00+09:00", endsAt: "2026-10-22T00:00:00+09:00", allDay: true });
+    expect(old.body).toMatchObject({ startDate: "2026-10-20", endDate: "2026-10-21" });
+    const ny = await sub.post(`/relationships/${relId}/events`, { title: "Old app NY", startsAt: "2026-10-20T00:00:00-04:00", endsAt: "2026-10-21T00:00:00-04:00", allDay: true });
+    expect(ny.body).toMatchObject({ startDate: "2026-10-20", endDate: "2026-10-20" });
+  });
+  it("pauses a partner's tasks on an all-day plan's days where they are", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId)); // 21:00 New York on the 16th
+    const plan = await dom.post(`/relationships/${relId}/events`, {
+      title: "Retreat",
+      startsAt: "2026-10-16T00:00:00+09:00",
+      endsAt: "2026-10-17T00:00:00+09:00",
+      allDay: true,
+      startDate: "2026-10-16",
+      endDate: "2026-10-16",
+      withPartner: true,
+      pauseTasks: true,
+    });
+    expect(plan.body).toMatchObject({ pauseStatus: "approved", conflictIds: [] });
+    ctx.clock.now = new Date("2026-10-17T12:00:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, { materializeDays: 14, reminderLeadMinutes: 30 });
+    const [occ] = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body;
+    expect(occ.status).toBe("excused");
+    ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+  });
+  it("repeats an all-day plan by its dates", async () => {
+    const { sub, relId } = await ctx.pair();
+    const made = await sub.post(`/relationships/${relId}/events`, {
+      title: "Gym",
+      startsAt: "2026-10-31T00:00:00-04:00",
+      endsAt: "2026-11-01T00:00:00-04:00",
+      allDay: true,
+      startDate: "2026-10-31",
+      endDate: "2026-10-31",
+      repeat: { every: "week", until: "2026-11-14", timezone: NY },
+    });
+    expect(made.status).toBe(201);
+    const all = (await sub.get(`/relationships/${relId}/events?from=2026-10-30&to=2026-11-30`)).body as { id: string; startDate: string }[];
+    expect(all.map((e) => e.startDate)).toEqual(["2026-10-31", "2026-11-07", "2026-11-14"]);
+    await sub.patch(`/events/${all[1]!.id}`, { startDate: "2026-11-08", endDate: "2026-11-08", applyTo: "following" });
+    expect(((await sub.get(`/relationships/${relId}/events?from=2026-10-30&to=2026-11-30`)).body as { startDate: string }[]).map((e) => e.startDate)).toEqual([
+      "2026-10-31",
+      "2026-11-08",
+      "2026-11-15",
+    ]);
+  });
   it("makes each repeat of a repeating plan its own plan, at the same local time across DST", async () => {
     const { sub, relId } = await ctx.pair();
     const weekly = { every: "week", until: "2026-11-06", timezone: NY };
