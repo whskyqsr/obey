@@ -106,8 +106,8 @@ export function PlaceMap({
       interactive,
       attributionControl: false,
     });
-    // Top right, so the credit doesn't cover the dialog's hint and locate button along the bottom.
-    m.addControl(new lib.AttributionControl({ compact: true }), "top-right");
+    // Bottom right, as in the mockup: the Map/Satellite pill is top right, and the credit opened over it.
+    m.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
     map.current = m;
     const draw = () => {
       const c = m.getCenter();
@@ -138,6 +138,9 @@ export function PlaceMap({
       m.addLayer({ id: "imagery", type: "raster", source: "imagery", layout: { visibility: "none" } }, m.getLayer("radius-fill") ? "radius-fill" : undefined);
     }
     m.setLayoutProperty("imagery", "visibility", on ? "visible" : "none");
+    // Picking Satellite counts as using the map, so the map credit folds into its info button, as it does after a
+    // drag, and leaves the bottom free for Esri's credit.
+    if (on) m.getContainer().querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
   }
 
   useEffect(() => {
@@ -414,9 +417,10 @@ export function PlaceDialog({ place, open, onClose, onSaved }: { place: Place | 
               ))}
             </div>
           )}
-          {/* Esri's terms want its credit always visible while the photos are showing, not behind the map's info button. */}
+          {/* Esri's terms want its credit always visible while the photos are showing, not behind the map's info button.
+              It sits bottom left, clear of that button in the corner. */}
           {imagery && satellite && (
-            <span className="pointer-events-none absolute right-3 bottom-3 left-3 text-right">
+            <span className="pointer-events-none absolute right-12 bottom-3 left-3">
               <span className="rounded-xs bg-inverse-surface/70 px-1.5 py-0.5 text-label-small text-inverse-on-surface">{imagery.attribution}</span>
             </span>
           )}
