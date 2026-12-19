@@ -50,6 +50,16 @@ const DID: Record<string, string> = {
   edit_protocol: "changed a protocol",
   delete_protocol: "deleted a protocol",
   log_broken_rule: "logged a broken rule",
+  add_reward: "added a reward",
+  edit_reward: "changed a reward",
+  delete_reward: "deleted a reward",
+  redeem_reward: "spent points on a reward",
+  get_redemptions: "read rewards spent",
+  mark_reward_given: "gave a reward",
+  add_consequence: "added a consequence",
+  edit_consequence: "changed a consequence",
+  delete_consequence: "deleted a consequence",
+  assign_consequence: "assigned a consequence",
 };
 export const didWords = (tool: string) => DID[tool] ?? tool.replaceAll("_", " ");
 

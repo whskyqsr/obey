@@ -112,6 +112,16 @@ private val DID = mapOf(
     "edit_protocol" to "changed a protocol",
     "delete_protocol" to "deleted a protocol",
     "log_broken_rule" to "logged a broken rule",
+    "add_reward" to "added a reward",
+    "edit_reward" to "changed a reward",
+    "delete_reward" to "deleted a reward",
+    "redeem_reward" to "spent points on a reward",
+    "get_redemptions" to "read rewards spent",
+    "mark_reward_given" to "gave a reward",
+    "add_consequence" to "added a consequence",
+    "edit_consequence" to "changed a consequence",
+    "delete_consequence" to "deleted a consequence",
+    "assign_consequence" to "assigned a consequence",
 )
 fun didWords(tool: String) = DID[tool] ?: tool.replace('_', ' ')
 
