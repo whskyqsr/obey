@@ -39,6 +39,13 @@ const relationshipId = z.string().uuid().describe("The dynamic's id, from list_d
 const uuid = z.string().uuid();
 const when = z.string().datetime({ offset: true }).describe("A date and time with its offset, e.g. 2026-11-24T21:00:00-05:00.");
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** An all-day plan given as dates still needs times to pass the API's checks; the API keeps the dates. */
+function allDaySpan(a: { startsAt?: string; endsAt?: string; startDate?: string; endDate?: string }) {
+  if (!a.startDate || !a.endDate) return { startsAt: a.startsAt, endsAt: a.endsAt };
+  const after = new Date(Date.parse(a.endDate) + 86_400_000).toISOString().slice(0, 10);
+  return { startsAt: a.startsAt ?? `${a.startDate}T00:00:00Z`, endsAt: a.endsAt ?? `${after}T00:00:00Z` };
+}
 const time = z.string().regex(/^\d{2}:\d{2}$/).describe("24-hour time, e.g. 21:30.");
 
 const change = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
@@ -142,12 +149,32 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     "add_plan",
     {
       title: "Add a plan",
-      description: "Adds a plan to the shared calendar. withPartner means both of you are in it, so the partner's tasks can clash with it too.",
-      inputSchema: { relationshipId, title: z.string().min(1).max(80), startsAt: when, endsAt: when, allDay: z.boolean().default(false), withPartner: z.boolean().default(false), note: z.string().max(2000).optional() },
+      description:
+        "Adds a plan to the shared calendar. A timed plan needs startsAt and endsAt; an all-day plan needs startDate and endDate (its first and last day), which show on the same dates for both partners wherever they are. withPartner means both of you are in it, so the partner's tasks can clash with it too.",
+      inputSchema: {
+        relationshipId,
+        title: z.string().min(1).max(80),
+        startsAt: when.optional(),
+        endsAt: when.optional(),
+        allDay: z.boolean().default(false),
+        startDate: day.optional(),
+        endDate: day.optional(),
+        withPartner: z.boolean().default(false),
+        note: z.string().max(2000).optional(),
+      },
       annotations: change,
     },
-    logged("add_plan", async (a: { relationshipId: string; title: string; startsAt: string; endsAt: string; allDay: boolean; withPartner: boolean; note?: string }) =>
-      act("POST", `/relationships/${a.relationshipId}/events`, defined({ title: a.title, startsAt: a.startsAt, endsAt: a.endsAt, allDay: a.allDay, withPartner: a.withPartner, noteMd: a.note })),
+    logged(
+      "add_plan",
+      async (a: { relationshipId: string; title: string; startsAt?: string; endsAt?: string; allDay: boolean; startDate?: string; endDate?: string; withPartner: boolean; note?: string }) => {
+        const span = a.allDay ? allDaySpan(a) : a;
+        if (!span.startsAt || !span.endsAt) return failed(a.allDay ? "an all-day plan needs startDate and endDate" : "a timed plan needs startsAt and endsAt");
+        return act(
+          "POST",
+          `/relationships/${a.relationshipId}/events`,
+          defined({ title: a.title, startsAt: span.startsAt, endsAt: span.endsAt, allDay: a.allDay, startDate: a.startDate, endDate: a.endDate, withPartner: a.withPartner, noteMd: a.note }),
+        );
+      },
     ),
   );
 
@@ -155,12 +182,22 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     "edit_plan",
     {
       title: "Change a plan",
-      description: "Changes a plan you added. A Dominant may only move when someone else's plan ends.",
-      inputSchema: { relationshipId, planId: uuid, title: z.string().min(1).max(80).optional(), startsAt: when.optional(), endsAt: when.optional(), withPartner: z.boolean().optional(), note: z.string().max(2000).optional() },
+      description: "Changes a plan you added: times for a timed plan, startDate and endDate for an all-day one. A Dominant may only move when someone else's plan ends.",
+      inputSchema: {
+        relationshipId,
+        planId: uuid,
+        title: z.string().min(1).max(80).optional(),
+        startsAt: when.optional(),
+        endsAt: when.optional(),
+        startDate: day.optional(),
+        endDate: day.optional(),
+        withPartner: z.boolean().optional(),
+        note: z.string().max(2000).optional(),
+      },
       annotations: change,
     },
-    logged("edit_plan", async (a: { relationshipId: string; planId: string; title?: string; startsAt?: string; endsAt?: string; withPartner?: boolean; note?: string }) =>
-      act("PATCH", `/events/${a.planId}`, defined({ title: a.title, startsAt: a.startsAt, endsAt: a.endsAt, withPartner: a.withPartner, noteMd: a.note })),
+    logged("edit_plan", async (a: { relationshipId: string; planId: string; title?: string; startsAt?: string; endsAt?: string; startDate?: string; endDate?: string; withPartner?: boolean; note?: string }) =>
+      act("PATCH", `/events/${a.planId}`, defined({ title: a.title, startsAt: a.startsAt, endsAt: a.endsAt, startDate: a.startDate, endDate: a.endDate, withPartner: a.withPartner, noteMd: a.note })),
     ),
   );
 

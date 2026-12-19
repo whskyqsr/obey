@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, apiObjectUrl } from "./client";
+import { localPlan } from "../lib/dates";
 import type {
   ApplyKitResult,
   ChastityEvent,
@@ -420,7 +421,7 @@ export function useReport() {
 export function useEvents(rel: string, from: string, to: string) {
   return useQuery({
     queryKey: keys.events(rel, from, to),
-    queryFn: () => api<CalendarEvent[]>(`/relationships/${rel}/events`, { query: { from, to } }),
+    queryFn: async () => (await api<CalendarEvent[]>(`/relationships/${rel}/events`, { query: { from, to } })).map(localPlan),
   });
 }
 
@@ -428,8 +429,8 @@ export function useEvents(rel: string, from: string, to: string) {
 export function useSaveEvent(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
-    mutationFn: ({ id, input }: { id?: string; input: CalendarEventInput & { applyTo?: "one" | "following" } }) =>
-      id ? api<CalendarEvent>(`/events/${id}`, { method: "PATCH", body: input }) : api<CalendarEvent>(`/relationships/${rel}/events`, { method: "POST", body: input }),
+    mutationFn: async ({ id, input }: { id?: string; input: CalendarEventInput & { applyTo?: "one" | "following" } }) =>
+      localPlan(await (id ? api<CalendarEvent>(`/events/${id}`, { method: "PATCH", body: input }) : api<CalendarEvent>(`/relationships/${rel}/events`, { method: "POST", body: input }))),
     onSuccess: () => invalidate(),
   });
 }
@@ -438,7 +439,7 @@ export function useSaveEvent(rel: string) {
 export function useDismissClashes(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
-    mutationFn: ({ id, occurrenceIds }: { id: string; occurrenceIds: string[] }) => api<CalendarEvent>(`/events/${id}/dismiss`, { method: "POST", body: { occurrenceIds } }),
+    mutationFn: async ({ id, occurrenceIds }: { id: string; occurrenceIds: string[] }) => localPlan(await api<CalendarEvent>(`/events/${id}/dismiss`, { method: "POST", body: { occurrenceIds } })),
     onSuccess: () => invalidate(),
   });
 }
@@ -456,13 +457,13 @@ export function useDeleteEvent(rel: string) {
 
 /** Plans someone asked to pause their tasks during, for a Dominant to answer. */
 export function usePauseAsks(rel: string, enabled: boolean) {
-  return useQuery({ queryKey: keys.pauseAsks(rel), queryFn: () => api<CalendarEvent[]>(`/relationships/${rel}/events/pause-asks`), enabled });
+  return useQuery({ queryKey: keys.pauseAsks(rel), queryFn: async () => (await api<CalendarEvent[]>(`/relationships/${rel}/events/pause-asks`)).map(localPlan), enabled });
 }
 
 export function useAnswerPause(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
-    mutationFn: ({ id, approve }: { id: string; approve: boolean }) => api<CalendarEvent>(`/events/${id}/pause`, { method: "POST", body: { approve } }),
+    mutationFn: async ({ id, approve }: { id: string; approve: boolean }) => localPlan(await api<CalendarEvent>(`/events/${id}/pause`, { method: "POST", body: { approve } })),
     onSuccess: () => invalidate(),
   });
 }
@@ -1011,7 +1012,7 @@ export function useChangePlanEnd(rel: string) {
 
 /** My plans someone else changed, until I've seen them. */
 export function usePlanChanges(rel: string) {
-  return useQuery({ queryKey: keys.planChanges(rel), queryFn: () => api<CalendarEvent[]>(`/relationships/${rel}/events/changes`) });
+  return useQuery({ queryKey: keys.planChanges(rel), queryFn: async () => (await api<CalendarEvent[]>(`/relationships/${rel}/events/changes`)).map(localPlan) });
 }
 
 export function useSeenPlanChange(rel: string) {

@@ -104,3 +104,18 @@ export function fromLocalInput(value: string): string {
   const sign = off >= 0 ? "+" : "-";
   return `${value.length === 16 ? value + ":00" : value}${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
 }
+
+/** Local midnight at the start of a plain date, in the browser's zone. */
+export function midnightOf(date: PlainDate): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+
+/**
+ * An all-day plan is its dates, the same for everyone; the times the API sends are its author's midnights. Here they
+ * become this person's own midnights, so a plan made in another zone still sits exactly on its days.
+ */
+export function localPlan<T extends { allDay: boolean; startDate?: string | null; endDate?: string | null; startsAt: string; endsAt: string }>(e: T): T {
+  if (!e.allDay || !e.startDate || !e.endDate) return e;
+  return { ...e, startsAt: midnightOf(e.startDate).toISOString(), endsAt: midnightOf(addDays(e.endDate, 1)).toISOString() };
+}

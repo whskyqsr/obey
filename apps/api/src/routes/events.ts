@@ -1,33 +1,47 @@
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { moveLike } from "@obey/recurrence";
+import { localDate, moveLike, shiftLocal } from "@obey/recurrence";
 import { calendarEventInput, plainDate } from "@obey/contracts";
 import type { Deps } from "../app.js";
 import type { Tx } from "../db/index.js";
 import { calendarEvents, curfewRequests, memberships, occurrences, relationships, taskSeries, users } from "../db/schema.js";
 import { HttpError, forbidden, notFound } from "../errors.js";
 import { canManage, requireMember } from "../services/access.js";
-import { repeatsOf } from "../services/plans.js";
+import { allDayDates, daysBetween, repeatsOf, shiftDate } from "../services/plans.js";
 import { nightForPlan } from "../services/curfew.js";
 import { sendWithWords } from "../notify.js";
 
 type Event = typeof calendarEvents.$inferSelect;
-type Due = { id: string; dueAt: Date; assigneeId: string };
+type Due = { id: string; dueAt: Date; assigneeId: string; timezone: string };
+const DAY = 86_400_000;
 
 /** All-day tasks are due at the very end of their day (23:59:59.999 local); nothing else lands on .999. */
 const allDayDue = (d: Date) => d.getUTCMilliseconds() === 999;
+
+/** Whether a task falls due during a plan; during an all-day plan, on one of its days where the task is. */
+const during = (e: Pick<Event, "startsAt" | "endsAt" | "allDay" | "startDate" | "endDate">, o: Due) => {
+  if (e.allDay && e.startDate && e.endDate) {
+    const day = localDate(o.dueAt, o.timezone);
+    return day >= e.startDate && day <= e.endDate;
+  }
+  return o.dueAt >= e.startsAt && o.dueAt < e.endsAt;
+};
 
 /**
  * Timed tasks still to do that fall due while the event is on, for whoever it involves: the author, and the partner
  * when they're in on it. All-day tasks fit around plans, so they don't clash.
  */
-const clashes = (e: Pick<Event, "startsAt" | "endsAt" | "authorId" | "withPartner" | "dismissedIds">, due: Due[]) =>
-  due.filter((o) => (e.withPartner || o.assigneeId === e.authorId) && !allDayDue(o.dueAt) && o.dueAt >= e.startsAt && o.dueAt < e.endsAt && !e.dismissedIds.includes(o.id));
+const clashes = (e: Pick<Event, "startsAt" | "endsAt" | "allDay" | "startDate" | "endDate" | "authorId" | "withPartner" | "dismissedIds">, due: Due[]) =>
+  due.filter((o) => (e.withPartner || o.assigneeId === e.authorId) && !allDayDue(o.dueAt) && during(e, o) && !e.dismissedIds.includes(o.id));
+
+/** The stretch to look for tasks in: an all-day plan's days can sit up to a day either side of its author's midnights. */
+const reach = (e: Pick<Event, "startsAt" | "endsAt" | "allDay">) =>
+  e.allDay ? { from: new Date(e.startsAt.getTime() - 2 * DAY), to: new Date(e.endsAt.getTime() + 2 * DAY) } : { from: e.startsAt, to: e.endsAt };
 
 async function pendingBetween(db: Tx, relationshipId: string, from: Date, to: Date): Promise<Due[]> {
   return db
-    .select({ id: occurrences.id, dueAt: occurrences.dueAt, assigneeId: taskSeries.assigneeId })
+    .select({ id: occurrences.id, dueAt: occurrences.dueAt, assigneeId: taskSeries.assigneeId, timezone: taskSeries.timezone })
     .from(occurrences)
     .innerJoin(taskSeries, eq(occurrences.seriesId, taskSeries.id))
     .where(
@@ -50,6 +64,8 @@ const eventDto = (e: Event, due: Due[]) => ({
   startsAt: e.startsAt.toISOString(),
   endsAt: e.endsAt.toISOString(),
   allDay: e.allDay,
+  startDate: e.allDay ? e.startDate : null,
+  endDate: e.allDay ? e.endDate : null,
   withPartner: e.withPartner,
   noteMd: e.noteMd,
   seriesId: e.seriesId,
@@ -62,6 +78,14 @@ const eventDto = (e: Event, due: Due[]) => ({
   previousEndsAt: e.previousEndsAt?.toISOString() ?? null,
   changeNote: e.changeNote,
 });
+
+/** An all-day plan's days: as sent, or read from its midnights when an older app or an AI tool sent only times. */
+function daysOf(sent: { startDate?: string | null; endDate?: string | null }, start: Date, end: Date, ...zones: (string | null | undefined)[]) {
+  const read = sent.startDate && sent.endDate ? null : allDayDates(start, end, zones);
+  const startDate = sent.startDate ?? read!.startDate;
+  const endDate = sent.endDate ?? read!.endDate;
+  return { startDate, endDate: endDate < startDate ? startDate : endDate };
+}
 
 /** "12:00 AM" in the person's own zone, as best we know it. */
 function clock(at: Date, zone: string | null | undefined) {
@@ -80,7 +104,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   const { db, notifier } = deps;
 
   async function withConflicts(e: Event) {
-    return eventDto(e, await pendingBetween(db, e.relationshipId, e.startsAt, e.endsAt));
+    const r = reach(e);
+    return eventDto(e, await pendingBetween(db, e.relationshipId, r.from, r.to));
   }
 
   async function loadOwn(eventId: string, userId: string) {
@@ -128,8 +153,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .where(and(eq(calendarEvents.relationshipId, req.params.id), lt(calendarEvents.startsAt, to), gt(calendarEvents.endsAt, from)))
       .orderBy(calendarEvents.startsAt);
     if (!rows.length) return [];
-    const start = rows.reduce((m, e) => (e.startsAt < m ? e.startsAt : m), rows[0]!.startsAt);
-    const end = rows.reduce((m, e) => (e.endsAt > m ? e.endsAt : m), rows[0]!.endsAt);
+    const start = rows.reduce((m, e) => (reach(e).from < m ? reach(e).from : m), reach(rows[0]!).from);
+    const end = rows.reduce((m, e) => (reach(e).to > m ? reach(e).to : m), reach(rows[0]!).to);
     const due = await pendingBetween(db, req.params.id, start, end);
     return rows.map((e) => eventDto(e, due));
   });
@@ -139,7 +164,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const body = calendarEventInput.parse(req.body);
     const start = new Date(body.startsAt);
     const end = new Date(body.endsAt);
-    const times = body.repeat ? repeatsOf(start, end, body.repeat) : [{ startsAt: start, endsAt: end }];
+    const days = body.allDay ? daysOf(body, start, end, body.repeat?.timezone, req.user.timezone) : null;
+    const times = body.repeat ? repeatsOf(start, end, body.repeat, days) : [{ startsAt: start, endsAt: end, ...(days ?? { startDate: null, endDate: null }) }];
     const seriesId = body.repeat ? crypto.randomUUID() : null;
     // A Dominant's own pause needs no one's OK; anyone else's waits on a Dominant.
     const pause = body.pauseTasks ? (canManage(me.role) ? { pauseStatus: "approved" as const, pauseDecidedBy: req.user.id } : { pauseStatus: "asked" as const, pauseDecidedBy: null }) : { pauseStatus: null, pauseDecidedBy: null };
@@ -153,6 +179,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
           startsAt: t.startsAt,
           endsAt: t.endsAt,
           allDay: body.allDay,
+          startDate: t.startDate,
+          endDate: t.endDate,
           withPartner: body.withPartner,
           noteMd: body.noteMd?.trim() || null,
           seriesId,
@@ -219,15 +247,35 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       startsAt: current.startsAt.toISOString(),
       endsAt: current.endsAt.toISOString(),
       allDay: current.allDay,
+      startDate: current.startDate,
+      endDate: current.endDate,
       withPartner: current.withPartner,
       noteMd: current.noteMd,
       pauseTasks: current.pauseTasks,
       ...changes,
       repeat: undefined,
     });
-    const start = new Date(body.startsAt);
-    const end = new Date(body.endsAt);
-    const moved = start.getTime() !== current.startsAt.getTime() || end.getTime() !== current.endsAt.getTime();
+    const sentDates = "startDate" in changes || "endDate" in changes;
+    const sentTimes = "startsAt" in changes || "endsAt" in changes;
+    const zone = current.repeat?.timezone ?? req.user.timezone ?? "UTC";
+    let start = new Date(body.startsAt);
+    let end = new Date(body.endsAt);
+    // An all-day plan keeps its days unless new ones (or, from older apps, new midnights) were sent.
+    const days = !body.allDay
+      ? null
+      : sentDates || (current.allDay && current.startDate && !sentTimes)
+        ? daysOf(body, start, end, current.repeat?.timezone, req.user.timezone)
+        : daysOf({}, start, end, current.repeat?.timezone, req.user.timezone);
+    // New days alone carry the author's midnights along with them, for sorting and older apps.
+    if (days && sentDates && !sentTimes && current.allDay && current.startDate && current.endDate) {
+      start = shiftLocal(current.startsAt, { days: daysBetween(current.startDate, days.startDate) }, zone);
+      end = shiftLocal(current.endsAt, { days: daysBetween(current.endDate, days.endDate) }, zone);
+    }
+    const moved =
+      start.getTime() !== current.startsAt.getTime() ||
+      end.getTime() !== current.endsAt.getTime() ||
+      (days?.startDate ?? null) !== (current.allDay ? current.startDate : null) ||
+      (days?.endDate ?? null) !== (current.allDay ? current.endDate : null);
     // A paused plan that moves or takes in the partner is asked about again; a Dominant's own is fine as it is.
     const reask = body.pauseTasks && (!current.pauseTasks || current.pauseStatus === "declined" || moved || body.withPartner !== current.withPartner);
     const pause = !body.pauseTasks
@@ -252,18 +300,29 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       updatedAt: deps.now(),
     };
     const e = await db.transaction(async (tx) => {
-      const [e] = await tx.update(calendarEvents).set({ ...shared, startsAt: start, endsAt: end }).where(eq(calendarEvents.id, current.id)).returning();
+      const [e] = await tx
+        .update(calendarEvents)
+        .set({ ...shared, startsAt: start, endsAt: end, startDate: days?.startDate ?? null, endDate: days?.endDate ?? null })
+        .where(eq(calendarEvents.id, current.id))
+        .returning();
       if (following) {
         const later = await tx
           .select()
           .from(calendarEvents)
           .where(and(eq(calendarEvents.seriesId, current.seriesId!), gt(calendarEvents.startsAt, current.startsAt), ne(calendarEvents.id, current.id)));
-        const zone = current.repeat?.timezone ?? "UTC";
         for (const r of later) {
-          await tx
-            .update(calendarEvents)
-            .set({ ...shared, startsAt: moveLike(r.startsAt, current.startsAt, start, zone), endsAt: moveLike(r.endsAt, current.endsAt, end, zone) })
-            .where(eq(calendarEvents.id, r.id));
+          const rs = moveLike(r.startsAt, current.startsAt, start, zone);
+          const re = moveLike(r.endsAt, current.endsAt, end, zone);
+          // All-day repeats move by the same number of days as this one.
+          const rd = !days
+            ? { startDate: null, endDate: null }
+            : r.allDay && r.startDate && r.endDate && current.allDay && current.startDate && current.endDate
+              ? {
+                  startDate: shiftDate(r.startDate, { days: daysBetween(current.startDate, days.startDate) }),
+                  endDate: shiftDate(r.endDate, { days: daysBetween(current.endDate, days.endDate) }),
+                }
+              : daysOf({}, rs, re, zone);
+          await tx.update(calendarEvents).set({ ...shared, startsAt: rs, endsAt: re, ...rd }).where(eq(calendarEvents.id, r.id));
         }
       }
       return e!;

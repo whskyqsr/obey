@@ -414,6 +414,13 @@
       "when": 1796074030360,
       "tag": "0058_dynamic_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796485382459,
+      "tag": "0059_all_day_dates",
+      "breakpoints": true
     }
   ]
 }

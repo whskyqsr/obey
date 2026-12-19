@@ -559,6 +559,9 @@ export const calendarEvents = pgTable(
     startsAt: ts("starts_at").notNull(),
     endsAt: ts("ends_at").notNull(),
     allDay: boolean("all_day").notNull().default(false),
+    /** All-day plans: the first and last day (inclusive), shown on the same dates for everyone. Null for timed plans. */
+    startDate: date("start_date", { mode: "string" }),
+    endDate: date("end_date", { mode: "string" }),
     withPartner: boolean("with_partner").notNull().default(false),
     noteMd: text("note_md"),
     /** Plans made as one repeating plan share this id; each repeat is its own row. */

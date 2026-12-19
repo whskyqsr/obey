@@ -1109,7 +1109,11 @@ export type DeviceStatus = z.infer<typeof deviceStatus>;
 
 export const apiError = z.object({ error: z.string(), details: z.unknown().optional() });
 
-/** Plans either partner puts on the shared calendar. All-day events run from local midnight to the next. */
+/**
+ * Plans either partner puts on the shared calendar. All-day plans are calendar dates ([startDate] to [endDate],
+ * inclusive) that show on the same days for everyone, wherever they are; their startsAt/endsAt are only the
+ * author's midnights, kept for sorting and older apps.
+ */
 /** How a plan repeats: each repeat is its own plan, made up front, up to [until] (a local date). */
 export const planRepeat = z.object({
   every: z.enum(["day", "week", "2weeks", "month"]),
@@ -1124,6 +1128,9 @@ export const calendarEventInput = z
     startsAt: z.string().datetime({ offset: true }),
     endsAt: z.string().datetime({ offset: true }),
     allDay: z.boolean().default(false),
+    /** All-day plans: the first and last day. Left out, they're read from startsAt/endsAt. */
+    startDate: plainDate.nullish(),
+    endDate: plainDate.nullish(),
     /** Whether the partner is in on it too; only then do the partner's tasks count as clashing. */
     withPartner: z.boolean().default(false),
     noteMd: z.string().max(2_000).nullable().optional(),
@@ -1135,7 +1142,9 @@ export const calendarEventInput = z
     applyTo: z.enum(["one", "following"]).nullish(),
   })
   .refine((e) => Date.parse(e.endsAt) > Date.parse(e.startsAt), { message: "an event has to end after it starts", path: ["endsAt"] })
-  .refine((e) => Date.parse(e.endsAt) - Date.parse(e.startsAt) <= 31 * 86_400_000, { message: "an event can last a month at most", path: ["endsAt"] });
+  .refine((e) => Date.parse(e.endsAt) - Date.parse(e.startsAt) <= 31 * 86_400_000, { message: "an event can last a month at most", path: ["endsAt"] })
+  .refine((e) => !e.startDate || !e.endDate || e.endDate >= e.startDate, { message: "a plan has to end on or after its first day", path: ["endDate"] })
+  .refine((e) => !e.startDate || !e.endDate || Date.parse(e.endDate) - Date.parse(e.startDate) <= 31 * 86_400_000, { message: "an event can last a month at most", path: ["endDate"] });
 export const calendarEvent = z.object({
   id,
   relationshipId: id,
@@ -1144,6 +1153,9 @@ export const calendarEvent = z.object({
   startsAt: z.string(),
   endsAt: z.string(),
   allDay: z.boolean(),
+  /** All-day plans: the first and last day (inclusive), the same for everyone. Null for timed plans. */
+  startDate: plainDate.nullable().default(null),
+  endDate: plainDate.nullable().default(null),
   withPartner: z.boolean(),
   noteMd: z.string().nullable(),
   /** Shared by the plans of one repeating plan. */
