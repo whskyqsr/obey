@@ -155,7 +155,7 @@ private fun pct(rate: Double) = "${(rate * 100).roundToInt()}%"
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun StatsScreen(onOpenSettings: () -> Unit, onOpenTask: (String) -> Unit, onOpenReview: () -> Unit, vm: StatsViewModel = hiltViewModel()) {
+fun StatsScreen(onOpenSettings: () -> Unit, onOpenTask: (String) -> Unit, onOpenCurfew: () -> Unit, onOpenReview: () -> Unit, vm: StatsViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) {
         vm.load()
         vm.loadReview()
@@ -224,7 +224,7 @@ fun StatsScreen(onOpenSettings: () -> Unit, onOpenTask: (String) -> Unit, onOpen
                         Text(empty, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
                     } else {
                         val before = if (days == MONTH) shown.minusMonths(1).format(DateTimeFormatter.ofPattern("MMMM")) else RANGES.first { it.first == days }.third
-                        StatsBody(s.value, before, if (who == session.userId) null else session.nameOf(who ?: ""), session.weekStart, onOpenTask)
+                        StatsBody(s.value, before, if (who == session.userId) null else session.nameOf(who ?: ""), session.weekStart, onOpenTask, onOpenCurfew)
                     }
                 }
             }
@@ -255,7 +255,7 @@ private fun trend(rate: Double?, previous: Double?, before: String): String? {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatsBody(s: DynamicStats, before: String, name: String?, weekStart: DayOfWeek, onOpenTask: (String) -> Unit) {
+private fun StatsBody(s: DynamicStats, before: String, name: String?, weekStart: DayOfWeek, onOpenTask: (String) -> Unit, onOpenCurfew: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val t = s.totals
     val due = t.done + t.missed
@@ -279,7 +279,7 @@ private fun StatsBody(s: DynamicStats, before: String, name: String?, weekStart:
     }
     Column {
         Eyebrow("By task")
-        Tasks(s.tasks, onOpenTask)
+        Tasks(s.tasks, onOpenTask, onOpenCurfew)
     }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Eyebrow("Over time")
@@ -374,12 +374,12 @@ private fun Weekdays(days: List<Tally>, weekStart: DayOfWeek) {
 
 /** Each task as a line with an ink bar, lowest done rate first, so what's slipping is at the top. */
 @Composable
-private fun Tasks(tasks: List<TaskTally>, onOpenTask: (String) -> Unit) {
+private fun Tasks(tasks: List<TaskTally>, onOpenTask: (String) -> Unit, onOpenCurfew: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val sorted = tasks.sortedWith(compareBy<TaskTally> { it.rate ?: 2.0 }.thenByDescending { it.done + it.missed })
     Column {
         sorted.forEach { t ->
-            Column(Modifier.fillMaxWidth().clickable(enabled = t.active) { onOpenTask(t.taskId) }.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(enabled = t.active) { if (t.curfew) onOpenCurfew() else onOpenTask(t.taskId) }.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(t.title + if (!t.active) " · ended" else "", style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(12.dp))

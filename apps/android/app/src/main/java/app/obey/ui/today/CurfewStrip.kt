@@ -121,6 +121,13 @@ fun CurfewStrip(
                 IconButton(onClick = onConfirm) { Icon(Icons.Outlined.Check, "Leave it missed") }
             }
         }
+        // Marked kept by hand (say, from the history) with no arrival on record: kept, not "isn't home yet".
+        night.status == OccurrenceStatus.Completed && night.arrivedAt == null -> Strip(
+            Tone.Home,
+            Icons.Filled.Home,
+            if (mine) "Home for curfew" else "$name is home for curfew",
+            "${if (mine) "Stay" else "In"} until $until$note",
+        )
         night.arrivedAt != null && night.reportHome && mine -> {
             val told = night.toldAt
             Strip(

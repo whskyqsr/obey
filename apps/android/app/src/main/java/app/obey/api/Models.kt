@@ -642,7 +642,7 @@ data class StatsTotals(val done: Int, val missed: Int, val excused: Int, val rat
 data class StatsBucket(val start: String, val done: Int, val missed: Int, val excused: Int, val rate: Double? = null)
 
 @Serializable
-data class TaskTally(val taskId: String, val title: String, val active: Boolean, val streak: Int, val done: Int, val missed: Int, val excused: Int, val rate: Double? = null)
+data class TaskTally(val taskId: String, val title: String, val active: Boolean, val streak: Int, val curfew: Boolean = false, val done: Int, val missed: Int, val excused: Int, val rate: Double? = null)
 
 /**
  * How one person's tasks went over the last [days] days, or over the calendar [month] when set. [bucket] is "day", "week"

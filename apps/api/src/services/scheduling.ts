@@ -410,6 +410,8 @@ export async function editOccurrence(
       status,
       completedAt,
       ...(change.noteMd !== undefined ? { noteMd: change.noteMd } : {}),
+      // A curfew night marked kept means home by then and in all night: the time given is when they got home.
+      ...(series.curfewUntil && status === "completed" ? { arrivedAt: completedAt, leftAt: null } : {}),
       // A Dominant setting it to missed has decided it: it stays missed and stops asking for a decision.
       missConfirmedAt: status === "missed" ? (change.status === "missed" ? now : occ.missConfirmedAt) : null,
       editedBy: editorId,

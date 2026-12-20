@@ -580,7 +580,8 @@ export const dynamicStats = z.object({
   bucket: z.enum(["day", "week", "month"]),
   /** Index 0 is Sunday. */
   weekdays: z.array(tally).length(7),
-  tasks: z.array(tally.extend({ taskId: id, title: z.string(), streak: z.number().int(), active: z.boolean() })),
+  /** `curfew` rows are the curfew's nights: they open the curfew page, since the curfew isn't a task you can edit. */
+  tasks: z.array(tally.extend({ taskId: id, title: z.string(), streak: z.number().int(), active: z.boolean(), curfew: z.boolean() })),
 });
 export type DynamicStats = z.infer<typeof dynamicStats>;
 export const STATS_RANGES = [7, 30, 90, 365] as const;

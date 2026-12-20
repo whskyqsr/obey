@@ -697,6 +697,14 @@ describe("tasks and occurrences", () => {
       await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
       expect((await night("2026-10-18")).status).toBe("missed");
       expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Sub wasn't home by curfew");
+      // Stats count the nights, marked as the curfew so the row opens the curfew page, not a task editor.
+      const stats = (await dom.get(`/relationships/${relId}/stats?days=7&zone=${encodeURIComponent(NY)}`)).body;
+      expect(stats.tasks).toEqual([expect.objectContaining({ title: "Curfew", curfew: true, missed: 1 })]);
+      // Marking it kept from the history records the time given as getting home.
+      const sun = await night("2026-10-18");
+      await dom.patch(`/occurrences/${sun.id}`, { status: "completed", completedAt: "2026-10-19T00:30:00Z" });
+      expect(await night("2026-10-18")).toMatchObject({ status: "completed", arrivedAt: "2026-10-19T00:30:00.000Z", leftAt: null });
+      await dom.patch(`/occurrences/${sun.id}`, { status: "missed" });
 
       // A plan out past curfew shows to the Dominant, who excuses that night or leaves it.
       const plan = (await sub.post(`/relationships/${relId}/events`, { title: "Dinner with Jess", startsAt: "2026-10-21T00:00:00Z", endsAt: "2026-10-21T05:00:00Z" })).body;
@@ -1443,7 +1451,7 @@ describe("stats", () => {
         ["2026-10-23", 0, 0],
       ]);
       expect(stats.weekdays[2]).toMatchObject({ done: 1, missed: 0 }); // the 20th is a Tuesday
-      expect(stats.tasks).toEqual([{ taskId: t.id, title: t.title, active: true, streak: 0, done: 2, missed: 3, excused: 1, rate: 2 / 5 }]);
+      expect(stats.tasks).toEqual([{ taskId: t.id, title: t.title, active: true, curfew: false, streak: 0, done: 2, missed: 3, excused: 1, rate: 2 / 5 }]);
 
       expect((await sub.get(`/relationships/${relId}/stats?days=90&zone=${encodeURIComponent(NY)}`)).body).toMatchObject({ bucket: "week", totals: { done: 2, missed: 4 } });
       expect((await sub.get(`/relationships/${relId}/stats?userId=${domId}`)).body.totals).toMatchObject({ done: 0, missed: 0, rate: null });

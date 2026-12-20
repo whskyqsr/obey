@@ -563,7 +563,7 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 onSwitch = { nav.navigate(NotesRoute) { popUpTo<JournalRoute> { inclusive = true } } },
             )
         }
-        composable<StatsRoute> { StatsScreen(onOpenSettings = settings, onOpenTask = openTask, onOpenReview = { nav.navigate(MonthReviewRoute) }) }
+        composable<StatsRoute> { StatsScreen(onOpenSettings = settings, onOpenTask = openTask, onOpenCurfew = { nav.navigate(CurfewRoute) }, onOpenReview = { nav.navigate(MonthReviewRoute) }) }
         composable<MonthReviewRoute> { MonthReviewScreen(onOpenSettings = settings, onOpenStats = { month, who -> nav.navigate(StatsRoute(month, who)) }) }
         composable<AgreementRoute> { AgreementScreen(onOpenSettings = settings, onOpenNote = { nav.navigate(NoteEditorRoute(noteId = it)) }, onOpenLimits = { nav.navigate(LimitsRoute) }) }
         composable<ScenesRoute> { ScenesScreen(onOpenSettings = settings, onOpen = { nav.navigate(SceneRoute(it)) }, onAftercare = { nav.navigate(AftercareRoute) }) }
