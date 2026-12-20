@@ -1656,6 +1656,27 @@ describe("push payloads", () => {
     expect((await dom.patch("/me", { mutedNotifications: ["nonsense"] })).status).toBe(400);
   });
 
+  it("tells whoever a task is handed to, but not about kit drafts", async () => {
+    const { dom, relId, subId, domId } = await ctx.pair();
+    const mine = (await dom.post(`/relationships/${relId}/tasks`, task(domId))).body;
+    let before = ctx.notifier.sent.length;
+    await dom.patch(`/tasks/${mine.id}`, { assigneeId: subId });
+    expect(ctx.notifier.sent.slice(before)).toMatchObject([{ userIds: [subId], push: { body: "You have a new task", data: { type: "task_assigned", taskId: mine.id } } }]);
+    // Other edits, and handing it back to yourself, say nothing.
+    before = ctx.notifier.sent.length;
+    await dom.patch(`/tasks/${mine.id}`, { title: "Write lines" });
+    await dom.patch(`/tasks/${mine.id}`, { assigneeId: domId });
+    expect(ctx.notifier.sent.length).toBe(before);
+
+    // A kit's draft waits to be sent, even when it changes hands.
+    await dom.post(`/relationships/${relId}/kits/daily-basics`, { timezone: NY, start: "2026-10-16", items: ["morning"], assigneeId: subId });
+    const draft = (await dom.get(`/relationships/${relId}/tasks`)).body.find((t: { draft: boolean }) => t.draft);
+    before = ctx.notifier.sent.length;
+    await dom.patch(`/tasks/${draft.id}`, { assigneeId: domId });
+    await dom.patch(`/tasks/${draft.id}`, { assigneeId: subId });
+    expect(ctx.notifier.sent.length).toBe(before);
+  });
+
   it("saves quiet hours on the account", async () => {
     const { dom } = await ctx.pair();
     const q = { start: "22:00", end: "07:00", timezone: "America/New_York" };

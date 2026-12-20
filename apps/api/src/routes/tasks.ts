@@ -304,6 +304,9 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       }
       return s!;
     });
+    // Handing a task to someone else tells them, as a new task would; a kit draft waits until it's sent.
+    if (updated.assigneeId !== series.assigneeId && updated.assigneeId !== req.user.id && updated.active && !updated.draft)
+      await notifier.send([updated.assigneeId], { title: "Fealty", body: "You have a new task", data: { type: "task_assigned", taskId: updated.id } });
     return taskDto(updated);
   });
 
