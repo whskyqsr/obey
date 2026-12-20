@@ -154,11 +154,12 @@ fun AvatarStack(members: List<Member>, load: suspend (String, String) -> android
                 // A collared sub sits on top so the badge isn't hidden under the next picture.
                 modifier = Modifier
                     .zIndex(if (c) 1f else 0f)
-                    .offset(x = -(size / (if (serif) 4 else 5)) * i)
-                    .border(if (serif) 1.dp else 4.dp, ring, CircleShape),
+                    .offset(x = -(size / (if (serif) 4 else 5)) * i),
                 size = size,
                 collared = c,
                 serif = serif,
+                ring = ring,
+                ringWidth = if (serif) 1.dp else 4.dp,
             )
         }
     }

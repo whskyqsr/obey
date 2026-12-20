@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -38,12 +39,19 @@ fun Avatar(
     collared: Boolean = false,
     /** The initial in the serif, as in the Letters mockups. */
     serif: Boolean = false,
+    /** A ring round the picture, drawn under the collar badge so it never cuts through it. */
+    ring: Color? = null,
+    ringWidth: Dp = 1.dp,
 ) {
     var image by remember(userId, version) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(userId, version) { image = version?.let { load(userId, it) } }
     Box(modifier.size(size)) {
         Box(
-            Modifier.matchParentSize().clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            Modifier
+                .matchParentSize()
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .then(if (ring != null) Modifier.border(ringWidth, ring, CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             val img = image
