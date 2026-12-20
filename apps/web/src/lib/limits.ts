@@ -141,6 +141,17 @@ export async function chartImage(rows: LimitRow[], names: string[]): Promise<Blo
       ctx.fillText(clip(ctx, r.text, colW - 40 - names.length * 56), x, ry + 26);
       [r.mine, r.theirs].slice(0, names.length).forEach((a, i) => {
         if (a?.rating) diamond(ctx, colX(x, i), ry + 20, 8, a.rating, { ink, accent });
+        else {
+          // No answer: a short muted dash, as on the page.
+          ctx.strokeStyle = muted;
+          ctx.lineWidth = 1.5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(colX(x, i) - 5, ry + 20);
+          ctx.lineTo(colX(x, i) + 5, ry + 20);
+          ctx.stroke();
+          ctx.lineCap = "butt";
+        }
       });
       ctx.strokeStyle = line;
       ctx.lineWidth = 1;

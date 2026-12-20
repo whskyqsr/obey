@@ -35,9 +35,17 @@ import { type LimitRow, RATINGS, type Verdict, byCategory, chartImage, limitRows
 import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 
-/** A rating as a diamond: love filled, like half, curious open, a soft limit in the accent's outline, a hard limit filled accent. */
+/**
+ * A rating as a diamond: love filled, like half, curious open, a soft limit in the accent's outline, a hard limit filled
+ * accent. No answer is a short muted dash, so it can't be read as a diamond (an open one looked like Curious).
+ */
 function RatingMark({ rating, size = 16 }: { rating: LimitRating | null | undefined; size?: number }) {
-  if (!rating) return <Diamond state="off" size={size} className="opacity-50" />;
+  if (!rating)
+    return (
+      <span role="img" aria-label="Not answered" title="Not answered" className="inline-flex items-center justify-center" style={{ width: size, height: size }}>
+        <span aria-hidden className="block h-[1.5px] rounded-full bg-on-surface-variant" style={{ width: Math.round(size * 0.6) }} />
+      </span>
+    );
   const label = ratingOf(rating).label;
   return (
     <span role="img" aria-label={label} title={label} className="inline-flex">
