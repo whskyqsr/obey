@@ -17,6 +17,9 @@ export const WRITE_ROUTES = [
   "POST /curfew-requests/:id/approve",
   "POST /curfew-requests/:id/decline",
   "POST /occurrences/:id/review",
+  "POST /occurrences/:id/complete",
+  "POST /occurrences/:id/count",
+  "POST /occurrences/:id/skip",
   "POST /relationships/:id/events",
   "PATCH /events/:id",
   "DELETE /events/:id",
@@ -56,13 +59,14 @@ const defined = (o: Record<string, unknown>) => Object.fromEntries(Object.entrie
 
 export function registerWriteTools(server: McpServer, call: Call, logged: Logged) {
   /** Runs one app route and turns its refusal into the tool's error, in the app's own words. */
+  const refused = (res: { status: number; body: unknown }) => {
+    const body = res.body as { error?: string; details?: { message?: string }[] } | undefined;
+    const detail = Array.isArray(body?.details) ? body.details.map((d) => d.message).filter(Boolean).join("; ") : "";
+    return failed([body?.error ?? `Fealty said no (${res.status}).`, detail].filter(Boolean).join(": "));
+  };
   const act = async (method: "POST" | "PATCH" | "DELETE", url: string, payload?: unknown) => {
     const res = await call(method, url, payload);
-    if (res.status >= 400) {
-      const body = res.body as { error?: string; details?: { message?: string }[] } | undefined;
-      const detail = Array.isArray(body?.details) ? body.details.map((d) => d.message).filter(Boolean).join("; ") : "";
-      return failed([body?.error ?? `Fealty said no (${res.status}).`, detail].filter(Boolean).join(": "));
-    }
+    if (res.status >= 400) return refused(res);
     return text(res.status === 204 ? { done: true } : res.body);
   };
 
@@ -141,6 +145,72 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     logged("review_task", async (a: { relationshipId: string; occurrenceId: string; approve: boolean; comment?: string }) =>
       act("POST", `/occurrences/${a.occurrenceId}/review`, defined({ approve: a.approve, comment: a.comment })),
     ),
+  );
+
+  // ---- Marking tasks done, skipping and excusing them
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Mark a task done",
+      description:
+        "Marks one task occurrence done (ids from get_tasks_due). The app's checks apply: one that needs approval goes in for review, proof needs a note, a check-in needs a mood, a journal task needs its entry. " +
+        "A Dominant can mark the submissive's task done too. For a counted task, give count (how many so far) instead.",
+      inputSchema: {
+        relationshipId,
+        occurrenceId: uuid.describe("The task occurrence's id, from get_tasks_due."),
+        note: z.string().max(5_000).optional().describe("A note with it, which also counts as proof."),
+        mood: z.number().int().min(1).max(5).optional().describe("For a check-in: 1 awful to 5 great."),
+        journalTitle: z.string().max(200).optional(),
+        journalEntry: z.string().min(1).max(100_000).optional().describe("For a journal task: the entry, saved to the journal and shared."),
+        count: z.number().int().min(0).max(10_000).optional().describe("For a counted task: the total so far."),
+      },
+      annotations: change,
+    },
+    logged(
+      "complete_task",
+      async (a: { relationshipId: string; occurrenceId: string; note?: string; mood?: number; journalTitle?: string; journalEntry?: string; count?: number }) => {
+        if (a.count !== undefined) return act("POST", `/occurrences/${a.occurrenceId}/count`, { to: a.count });
+        const journal = a.journalEntry ? { title: a.journalTitle ?? "", bodyMd: a.journalEntry } : undefined;
+        return act("POST", `/occurrences/${a.occurrenceId}/complete`, defined({ noteMd: a.note, mood: a.mood, journal }));
+      },
+    ),
+  );
+
+  /**
+   * Skip and Excuse are one action in the apps, named by the time: Skip while a due date is to come, Excuse once it's
+   * past due or missed. A Dominant's applies at once; a submissive's asks a Dominant.
+   */
+  const skip = async (occurrenceId: string) => {
+    const res = await call("POST", `/occurrences/${occurrenceId}/skip`, {});
+    if (res.status >= 400) return refused(res);
+    const body = res.body as { applied: boolean; occurrence: { status: string } };
+    const outcome = !body.applied ? "asked" : body.occurrence.status === "excused" ? "excused" : "skipped";
+    return text({ outcome, ...body });
+  };
+
+  server.registerTool(
+    "skip_task",
+    {
+      title: "Skip a task",
+      description:
+        "Skips one upcoming due date of a task: it drops off Today and the calendar but stays in the history. A Dominant's skip happens at once; a submissive's asks the Dominant (outcome \"asked\"). Once it's past due this excuses it instead.",
+      inputSchema: { relationshipId, occurrenceId: uuid.describe("The task occurrence's id, from get_tasks_due.") },
+      annotations: change,
+    },
+    logged("skip_task", async (a: { relationshipId: string; occurrenceId: string }) => skip(a.occurrenceId)),
+  );
+
+  server.registerTool(
+    "excuse_task",
+    {
+      title: "Excuse a task",
+      description:
+        "Excuses a task that's past due or missed: no penalty, and it doesn't break a streak or count against the rate. A Dominant's excuse happens at once; a submissive's asks the Dominant (outcome \"asked\"). For one still to come, use skip_task.",
+      inputSchema: { relationshipId, occurrenceId: uuid.describe("The task occurrence's id, from get_tasks_due.") },
+      annotations: change,
+    },
+    logged("excuse_task", async (a: { relationshipId: string; occurrenceId: string }) => skip(a.occurrenceId)),
   );
 
   // ---- Plans
