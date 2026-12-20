@@ -154,12 +154,33 @@ fun UpcomingScreen(
         PlanChip(e, day, planTone(e, session?.relationship), onOpen = { plan = e to day })
     }
 
+    val weekStart = session?.weekStart ?: DayOfWeek.SUNDAY
+    val thisWeek = today.with(TemporalAdjusters.previousOrSame(weekStart))
+    val shownWeek = anchor.with(TemporalAdjusters.previousOrSame(weekStart))
+    // "Nov 22–28", or "Nov 29–Dec 5" across a month.
+    val range = shownWeek.plusDays(6).let { end ->
+        shownWeek.format(DateTimeFormatter.ofPattern("MMM d")) + "–" +
+            end.format(DateTimeFormatter.ofPattern(if (end.month == shownWeek.month) "d" else "MMM d"))
+    }
+    val title = when {
+        view == CalendarView.Month -> anchor.format(DateTimeFormatter.ofPattern("MMMM"))
+        shownWeek == thisWeek -> "This week"
+        shownWeek == thisWeek.plusWeeks(1) -> "Next week"
+        shownWeek == thisWeek.minusWeeks(1) -> "Last week"
+        else -> range
+    }
+    val away = if (view == CalendarView.Month) YearMonth.from(anchor) != YearMonth.from(today) else shownWeek != thisWeek
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = { MenuButton() },
                 title = {},
                 actions = {
+                    // Away from the current week or month, "This week" sits in the top bar so the calendar doesn't move down (Jake).
+                    if (away) TextButton(
+                        onClick = vm::goToday,
+                        modifier = Modifier.semantics { contentDescription = if (view == CalendarView.Month) "Back to this month" else "Back to this week" },
+                    ) { Text(if (view == CalendarView.Month) "This month" else "This week") }
                     IconButton(onClick = onAllTasks) { Icon(Icons.AutoMirrored.Outlined.List, "All tasks") }
                     IconButton(onClick = { vm.setView(if (view == CalendarView.Week) CalendarView.Month else CalendarView.Week) }) {
                         if (view == CalendarView.Week) Icon(Icons.Outlined.CalendarMonth, "Show the month")
@@ -172,22 +193,6 @@ fun UpcomingScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            val weekStart = session?.weekStart ?: DayOfWeek.SUNDAY
-            val thisWeek = today.with(TemporalAdjusters.previousOrSame(weekStart))
-            val shownWeek = anchor.with(TemporalAdjusters.previousOrSame(weekStart))
-            // "Nov 22–28", or "Nov 29–Dec 5" across a month.
-            val range = shownWeek.plusDays(6).let { end ->
-                shownWeek.format(DateTimeFormatter.ofPattern("MMM d")) + "–" +
-                    end.format(DateTimeFormatter.ofPattern(if (end.month == shownWeek.month) "d" else "MMM d"))
-            }
-            val title = when {
-                view == CalendarView.Month -> anchor.format(DateTimeFormatter.ofPattern("MMMM"))
-                shownWeek == thisWeek -> "This week"
-                shownWeek == thisWeek.plusWeeks(1) -> "Next week"
-                shownWeek == thisWeek.minusWeeks(1) -> "Last week"
-                else -> range
-            }
-            val away = if (view == CalendarView.Month) YearMonth.from(anchor) != YearMonth.from(today) else shownWeek != thisWeek
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.Bottom,
@@ -206,9 +211,6 @@ fun UpcomingScreen(
                 val unit = if (view == CalendarView.Week) "week" else "month"
                 IconButton(onClick = { vm.step(-1) }) { Icon(Icons.Outlined.ChevronLeft, "Previous $unit") }
                 IconButton(onClick = { vm.step(1) }) { Icon(Icons.Outlined.ChevronRight, "Next $unit") }
-            }
-            if (away) TextButton(onClick = vm::goToday, modifier = Modifier.padding(start = 4.dp)) {
-                Text(if (view == CalendarView.Month) "Back to this month" else "Back to this week")
             }
             if ((state as? Load.Ready)?.value?.events?.isNotEmpty() == true) {
                 PlanLegend(session?.relationship, session?.userId, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))

@@ -75,6 +75,21 @@ export function CalendarPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = occ.data?.find((o) => o.id === detailId);
   // Like a new calendar event: on the picked day in month view, else today if it's on screen, else the week's first day.
+  // Away from the current week or month, a "This week" button sits in a header row that's already there, so the calendar
+  // doesn't move down (Jake).
+  const back = away && (
+    <Button
+      variant="text"
+      className="px-3"
+      aria-label={view === "month" ? "Back to this month" : "Back to this week"}
+      onClick={() => {
+        setAnchor(t);
+        setSelected(t);
+      }}
+    >
+      {view === "month" ? "This month" : "This week"}
+    </Button>
+  );
   const newTaskDay = view === "month" ? selected : days.includes(t) ? t : from;
 
   return (
@@ -86,6 +101,7 @@ export function CalendarPage() {
         tools={
           desk ? undefined : (
             <>
+              {back}
               <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} />
               <IconButton
                 icon={view === "month" ? "view_week" : "calendar_month"}
@@ -98,6 +114,7 @@ export function CalendarPage() {
         actions={
           <>
             {desk && <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} className="mr-1" />}
+            {desk && back}
             {view === "week" && heading !== range && <span className="mr-1 text-body-large text-on-surface-variant">{range}</span>}
             <IconButton icon="chevron_left" label={view === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} />
             <IconButton icon="chevron_right" label={view === "month" ? "Next month" : "Next week"} onClick={() => step(1)} />
@@ -115,21 +132,6 @@ export function CalendarPage() {
           </>
         }
       />
-      {away && (
-        <div className="-mt-2 flex items-center gap-2 px-4 pb-3 md:px-6">
-          {away && (
-            <Button
-              variant="text"
-              onClick={() => {
-                setAnchor(t);
-                setSelected(t);
-              }}
-            >
-              {view === "month" ? "Back to this month" : "Back to this week"}
-            </Button>
-          )}
-        </div>
-      )}
       {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
 
       {view === "month" ? (
