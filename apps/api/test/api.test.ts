@@ -700,6 +700,11 @@ describe("tasks and occurrences", () => {
       // Stats count the nights, marked as the curfew so the row opens the curfew page, not a task editor.
       const stats = (await dom.get(`/relationships/${relId}/stats?days=7&zone=${encodeURIComponent(NY)}`)).body;
       expect(stats.tasks).toEqual([expect.objectContaining({ title: "Curfew", curfew: true, missed: 1 })]);
+      // Marking it kept from the history records the time given as getting home.
+      const sun = await night("2026-10-18");
+      await dom.patch(`/occurrences/${sun.id}`, { status: "completed", completedAt: "2026-10-19T00:30:00Z" });
+      expect(await night("2026-10-18")).toMatchObject({ status: "completed", arrivedAt: "2026-10-19T00:30:00.000Z", leftAt: null });
+      await dom.patch(`/occurrences/${sun.id}`, { status: "missed" });
 
       // A plan out past curfew shows to the Dominant, who excuses that night or leaves it.
       const plan = (await sub.post(`/relationships/${relId}/events`, { title: "Dinner with Jess", startsAt: "2026-10-21T00:00:00Z", endsAt: "2026-10-21T05:00:00Z" })).body;
