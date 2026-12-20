@@ -11,7 +11,11 @@
     "overrides": {
       "@esbuild-kit/core-utils>esbuild": "^0.25.12",
       "@firebase/firestore>@grpc/grpc-js": "^1.14.7",
-      "rimraf>glob": "^14.0.2"
+      "rimraf>glob": "^14.0.2",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "minimatch@>=11.0.6 <11.0.10": "^11.0.10",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6",
+      "websocket-driver@<0.8.3": "^0.8.3"
     }
   }
 }
