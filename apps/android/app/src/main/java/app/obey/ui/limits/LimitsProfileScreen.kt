@@ -187,8 +187,10 @@ fun LimitsProfileScreen(onClose: () -> Unit, vm: LimitsProfileViewModel = hiltVi
                             optional = null,
                             partnerName = null,
                             onRate = { side, rating ->
+                                // Move on only when this tap finishes the item; changing an answer stays put until Next or Previous.
+                                val finishes = rating != null && answers[side][item.key]?.rating == null && answers[otherSide(side)][item.key]?.rating != null
                                 vm.answer(item, side, rating, answers[side][item.key]?.note.orEmpty())
-                                if (rating != null && answers[otherSide(side)][item.key]?.rating != null) go(index + 1)
+                                if (finishes) go(index + 1)
                             },
                             onNote = { side -> noting = item to side },
                             onPrevious = if (index > 0) ({ go(index - 1) }) else null,

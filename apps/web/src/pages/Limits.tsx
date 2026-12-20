@@ -339,8 +339,10 @@ export function LimitsEditPage() {
             optional={otherSide(usual)}
             partnerName={partner?.displayName}
             onRate={(side, rating) => {
+              // Move on only when this tap finishes the item; changing an answer stays put until Next or Previous.
+              const finishes = rating && !answers[side][item.key]?.rating && answers[otherSide(side)][item.key]?.rating;
               set(item, side, rating);
-              if (rating && answers[otherSide(side)][item.key]?.rating) go(index + 1);
+              if (finishes) go(index + 1);
             }}
             onNote={(side) => setNoting({ item, side })}
             onPrevious={index > 0 ? () => go(index - 1) : undefined}
@@ -548,8 +550,10 @@ export function LimitsProfilePage() {
           answers={answers}
           sides={sides}
           onRate={(side, rating) => {
+            // Move on only when this tap finishes the item; changing an answer stays put until Next or Previous.
+            const finishes = rating && !answers[side][item.key]?.rating && answers[otherSide(side)][item.key]?.rating;
             set(item, side, rating);
-            if (rating && answers[otherSide(side)][item.key]?.rating) go(index + 1);
+            if (finishes) go(index + 1);
           }}
           onNote={(side) => setNoting({ item, side })}
           onPrevious={index > 0 ? () => go(index - 1) : undefined}
