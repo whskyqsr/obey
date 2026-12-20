@@ -285,13 +285,18 @@ private fun chartColors(): ChartColors {
 /** The item the fill-in screen opens on, when the list sends someone to change one answer. */
 private var openAt: String? = null
 
-/** A rating as a diamond, as on the web: love filled, like half, curious open, soft an accent outline, hard filled accent. */
+/**
+ * A rating as a diamond, as on the web: love filled, like half, curious open, soft an accent outline, hard filled accent.
+ * No answer is a short muted dash, so it can't be read as a diamond (an open one looked like Curious).
+ */
 @Composable
 private fun RatingMark(rating: String?, size: Dp = 16.dp) {
     val r = Rating.of(rating)
-    val m = Modifier.semantics { contentDescription = r?.label ?: "Skipped" }
+    val m = Modifier.semantics { contentDescription = r?.label ?: "Not answered" }
     when (r) {
-        null -> Diamond(DiamondState.Off, m, size)
+        null -> Box(m.size(size), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = size * 0.6f, height = 1.5.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(50)))
+        }
         Rating.Love -> Diamond(DiamondState.Done, m, size)
         Rating.Like -> Diamond(DiamondState.Waiting, m, size)
         Rating.Curious -> Diamond(DiamondState.Open, m, size)
@@ -515,8 +520,10 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
                             optional = otherSide(usual),
                             partnerName = partner?.displayName,
                             onRate = { side, rating ->
+                                // Move on only when this tap finishes the item; changing an answer stays put until Next or Previous.
+                                val finishes = rating != null && answers[side][item.key]?.rating == null && answers[otherSide(side)][item.key]?.rating != null
                                 vm.answer(item, side, rating, answers[side][item.key]?.note.orEmpty())
-                                if (rating != null && answers[otherSide(side)][item.key]?.rating != null) go(index + 1)
+                                if (finishes) go(index + 1)
                             },
                             onNote = { side -> noting = item to side },
                             onPrevious = if (index > 0) ({ go(index - 1) }) else null,
