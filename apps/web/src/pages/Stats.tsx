@@ -286,7 +286,7 @@ function Tasks({ tasks }: { tasks: DynamicStats["tasks"] }) {
           <button
             type="button"
             disabled={!t.active}
-            onClick={() => navigate({ to: "/tasks/$taskId", params: { taskId: t.taskId } })}
+            onClick={() => navigate(t.curfew ? { to: "/curfew" } : { to: "/tasks/$taskId", params: { taskId: t.taskId } })}
             className="state-layer state-row flex w-full flex-col gap-2.5 py-3.5 text-left disabled:cursor-default"
           >
             <div className="flex w-full items-baseline gap-3">

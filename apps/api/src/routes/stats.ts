@@ -78,7 +78,7 @@ export const statsRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     if (!members.some((m) => m.userId === who)) throw new HttpError(400, "not a member of this dynamic");
 
     const series = await db
-      .select({ id: taskSeries.id, title: taskSeries.title, active: taskSeries.active, supersededBy: taskSeries.supersededBy })
+      .select({ id: taskSeries.id, title: taskSeries.title, active: taskSeries.active, supersededBy: taskSeries.supersededBy, curfewUntil: taskSeries.curfewUntil })
       .from(taskSeries)
       .where(and(eq(taskSeries.relationshipId, req.params.id), eq(taskSeries.assigneeId, who)));
     // "This and following" edits split a task into a chain of series; count the chain as its newest link.
@@ -137,7 +137,7 @@ export const statsRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .filter((s) => rootOf.get(s.id) === s.id)
       .map((s) => {
         const all = byTask.get(s.id) ?? [];
-        return { taskId: s.id, title: s.title, active: s.active, streak: taskStats(all).streak, ...tally(all.filter((r) => r.date >= from)) };
+        return { taskId: s.id, title: s.title, active: s.active, curfew: s.curfewUntil !== null, streak: taskStats(all).streak, ...tally(all.filter((r) => r.date >= from)) };
       })
       .filter((t) => t.done + t.missed + t.excused > 0)
       .sort((a, b) => b.done + b.missed - (a.done + a.missed) || a.title.localeCompare(b.title));
