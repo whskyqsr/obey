@@ -132,6 +132,11 @@ function Night({ night, request }: { night: CurfewNight; request?: CurfewRequest
       />
     );
   }
+  // Marked kept by hand (say, from the history) with no arrival on record: kept, not "isn't home yet".
+  if (night.status === "completed" && !night.arrivedAt)
+    return (
+      <Strip tone="home" icon="home" title={mine ? "Home for curfew" : `${who} is home for curfew`} body={`${mine ? "Stay" : "In"} until ${until}${note}`} />
+    );
   if (night.arrivedAt && night.reportHome) {
     const told = night.toldAt;
     if (mine)
