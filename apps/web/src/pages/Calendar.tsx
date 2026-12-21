@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEvents, useOccurrences } from "../api/hooks";
 import type { CalendarEvent, Occurrence } from "../api/types";
 import { EventDialog, eventOn, eventWhen } from "../components/EventDialog";
@@ -46,6 +46,23 @@ export function CalendarPage() {
   const [plan, setPlan] = useState<CalendarEvent | null | undefined>(undefined);
   // The + menu's "Plan".
   useOpenOnNew(() => setPlan(null), !rel.endedAt);
+
+  // A tapped notification about a plan (`?plan=…&at=…`): go to the plan's day, then open it once that range has loaded.
+  const linkedPlan = useRouterState({ select: (s) => (s.location.search as Record<string, unknown>).plan });
+  const linkedAt = useRouterState({ select: (s) => (s.location.search as Record<string, unknown>).at });
+  const linkedDay =
+    typeof linkedAt !== "string" ? null : /^\d{4}-\d{2}-\d{2}$/.test(linkedAt) ? linkedAt : isNaN(Date.parse(linkedAt)) ? null : localDateOf(new Date(linkedAt));
+  useEffect(() => {
+    if (linkedDay) setAnchor(linkedDay);
+  }, [linkedDay]);
+  useEffect(() => {
+    if (typeof linkedPlan !== "string" || !events.isSuccess || events.isFetching) return;
+    if (linkedDay && !days.includes(linkedDay)) return;
+    const found = events.data.find((e) => e.id === linkedPlan);
+    if (found) setPlan(found);
+    void navigate({ to: ".", search: {}, replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedPlan, events.data, events.isFetching, from]);
 
   const byDay = useMemo(() => {
     const map = new Map<string, Occurrence[]>();

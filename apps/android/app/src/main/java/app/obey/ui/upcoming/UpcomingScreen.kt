@@ -128,6 +128,16 @@ fun UpcomingScreen(
             plan = null to today
         }
     }
+    // A notification about a plan: go to its day, then open it once that week or month has loaded.
+    val planLink by NewPlanRequest.open.collectAsStateWithLifecycle()
+    LaunchedEffect(planLink) { planLink?.day?.let(vm::goTo) }
+    LaunchedEffect(planLink, state) {
+        val link = planLink ?: return@LaunchedEffect
+        val data = (state as? Load.Ready)?.value ?: return@LaunchedEffect
+        if (link.day != null && (link.day < data.from || link.day > data.to)) return@LaunchedEffect
+        NewPlanRequest.open.value = null
+        data.events.firstOrNull { it.id == link.planId }?.let { plan = it to (link.day ?: today) }
+    }
 
     // Tasks that run into a plan and haven't been sorted out yet (moved, or kept as they are).
     val clashing = (state as? Load.Ready)?.value?.events?.flatMap { it.conflictIds }?.toSet().orEmpty()

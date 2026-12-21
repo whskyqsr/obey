@@ -46,7 +46,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class NoteEditorRoute(val noteId: String? = null, val journal: Boolean = false)
 
 /** A task's page: what's due now, stats and details. */
-@Serializable data class TaskDetailRoute(val taskId: String)
+@Serializable data class TaskDetailRoute(val taskId: String, val occurrenceId: String? = null)
 
 @Serializable data class TaskHistoryRoute(val taskId: String)
 

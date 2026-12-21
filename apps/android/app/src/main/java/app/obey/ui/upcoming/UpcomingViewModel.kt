@@ -97,6 +97,14 @@ class UpcomingViewModel @Inject constructor(
         refresh()
     }
 
+    /** Shows the week or month that holds [day], e.g. a plan a notification was about. */
+    fun goTo(day: LocalDate) {
+        if (_anchor.value == day) return
+        _anchor.value = day
+        _selected.value = null
+        refresh()
+    }
+
     fun select(day: LocalDate?) {
         _selected.value = day
     }

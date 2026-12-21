@@ -65,11 +65,11 @@ export const libraryRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       const tag = `library:${relationshipId}`;
       if (waiting.length > 1) {
         const both = new Set(waiting.map((w) => w.kind)).size > 1;
-        const data = { type: "library_changed", kind: both ? "rules" : waiting[0]!.kind };
+        const data = { type: "library_changed", kind: both ? "rules" : waiting[0]!.kind, relationshipId };
         await notifier.send([userId], { title: "Fealty", body: `${by.displayName} made ${waiting.length} changes to ${both ? "rules and protocols" : waiting[0]!.kind}`, data, tag });
         continue;
       }
-      const push = { title: "Fealty", body: `${by.displayName} ${verb} a ${kind}`, data: { type: "library_changed", kind: kinds }, tag };
+      const push = { title: "Fealty", body: `${by.displayName} ${verb} a ${kind}`, data: { type: "library_changed", kind: kinds, relationshipId }, tag };
       await sendWithWords(db, notifier, [userId], push, { ...push, body: `${by.displayName} ${verb} the ${kind} “${item.title}”` });
     }
   };

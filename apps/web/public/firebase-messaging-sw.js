@@ -51,13 +51,14 @@ self.addEventListener("notificationclick", (event) => {
   const url = (event.notification.data && event.notification.data.url) || "/";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      for (const w of windows) {
-        if ("focus" in w) {
-          w.navigate(url).catch(() => {});
-          return w.focus();
-        }
-      }
-      return self.clients.openWindow(url);
+      // The link is the thing the notification is about (a task, a plan): open it in the app's tab if there is one.
+      // A tab this worker doesn't control can't be navigated, so that falls back to a new one.
+      const w = windows.find((x) => "navigate" in x);
+      if (!w) return self.clients.openWindow(url);
+      return w
+        .navigate(url)
+        .then((c) => (c || w).focus())
+        .catch(() => self.clients.openWindow(url));
     }),
   );
 });
