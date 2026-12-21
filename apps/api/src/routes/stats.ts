@@ -36,6 +36,15 @@ function tally(rows: Row[]): Tally {
   return { done, missed, excused, rate: done + missed ? done / (done + missed) : null };
 }
 
+/**
+ * Done by the deadline. A curfew night or a stay is due when they have to be there, but only completes once the night
+ * or stay is over, so what counts for those is when they got there.
+ */
+const onTime = (r: { dueAt: Date; completedAt: Date | null; arrivedAt: Date | null }) => {
+  const at = r.arrivedAt ?? r.completedAt;
+  return at !== null && at <= r.dueAt;
+};
+
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 /** The first day of each bucket, oldest first, covering `from` to `to`. */
@@ -100,6 +109,7 @@ export const statsRoutes = (deps: Deps) => async (app: FastifyInstance) => {
             dueAt: occurrences.dueAt,
             originalDueAt: occurrences.originalDueAt,
             completedAt: occurrences.completedAt,
+            arrivedAt: occurrences.arrivedAt,
           })
           .from(occurrences)
           .where(
@@ -147,7 +157,7 @@ export const statsRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       month: q.month ?? null,
       totals: {
         ...tally(inRange),
-        onTime: inRange.filter((r) => r.status === "completed" && r.completedAt && r.completedAt <= r.dueAt).length,
+        onTime: inRange.filter((r) => r.status === "completed" && onTime(r)).length,
         moved: inRange.filter((r) => r.dueAt.getTime() !== r.originalDueAt.getTime()).length,
       },
       previous: tally(dated.filter((r) => r.date >= prevFrom && r.date < from)),
