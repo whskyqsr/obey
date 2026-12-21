@@ -1913,6 +1913,19 @@ describe("calendar events", () => {
     expect(await status()).toEqual({ "Kneel and write lines": "excused", "Take pills": "missed" });
     ctx.clock.now = new Date("2026-10-16T12:00:00Z");
   });
+  it("lists the tasks a plan weeks away would pause, so some can be kept on", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const night = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Goodnight", schedule: { start: "2026-10-16", rule: { freq: "daily" } }, dueTime: "23:30" }))).body;
+    const trip = { title: "Vegas", startsAt: "2026-12-04T00:00:00-05:00", endsAt: "2026-12-07T00:00:00-05:00", allDay: true, startDate: "2026-12-04", endDate: "2026-12-06", pauseTasks: true };
+    const asked = await sub.post(`/relationships/${relId}/events`, trip);
+    expect(asked.status).toBe(201);
+    const [ask] = (await dom.get(`/relationships/${relId}/events/pause-asks`)).body;
+    expect(ask.pausable).toEqual([{ seriesId: night.id, title: "Goodnight" }]);
+    await dom.post(`/events/${asked.body.id}/pause`, { approve: true });
+    expect((await dom.put(`/events/${asked.body.id}/kept`, { keep: [night.id] })).body.pausable).toHaveLength(1);
+    const day = (await sub.get(`/relationships/${relId}/occurrences?from=2026-12-05&to=2026-12-05`)).body as { planPaused: boolean }[];
+    expect(day.map((o) => o.planPaused)).toEqual([false]);
+  });
   it("leaves tasks due when a Dominant says no to pausing them", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId));

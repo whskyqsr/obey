@@ -10,6 +10,7 @@ import { HttpError, forbidden, notFound } from "../errors.js";
 import { canManage, requireMember } from "../services/access.js";
 import { allDayDates, daysBetween, repeatsOf, shiftDate } from "../services/plans.js";
 import { nightForPlan } from "../services/curfew.js";
+import { materializeRelationship } from "../services/scheduling.js";
 import { sendWithWords } from "../notify.js";
 
 type Event = typeof calendarEvents.$inferSelect;
@@ -127,8 +128,18 @@ const planTag = (e: { id: string; seriesId: string | null }) => `plan:${e.series
 export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   const { db, notifier } = deps;
 
+  /**
+   * Tasks only exist a couple of weeks ahead until someone looks, so make them through [to] (at most a year out) before
+   * listing what a plan would pause; a trip next month still lists its tasks.
+   */
+  async function makeTasksThrough(relationshipId: string, to: Date) {
+    const cap = new Date(deps.now().getTime() + 366 * DAY);
+    await materializeRelationship(db, relationshipId, (to < cap ? to : cap).toISOString().slice(0, 10), deps.now());
+  }
+
   async function withConflicts(e: Event) {
     const r = reach(e);
+    if (e.pauseTasks) await makeTasksThrough(e.relationshipId, r.to);
     return eventDto(e, await pendingBetween(db, e.relationshipId, r.from, r.to));
   }
 
@@ -427,6 +438,7 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     // The tasks it would pause, over every repeat still asking, so the Dominant can keep some on.
     const from = new Date(Math.min(...rows.map((e) => reach(e).from.getTime())));
     const to = new Date(Math.max(...rows.map((e) => reach(e).to.getTime())));
+    await makeTasksThrough(req.params.id, to);
     const due = await pendingBetween(db, req.params.id, from, to);
     const seen = new Set<string>();
     return rows
