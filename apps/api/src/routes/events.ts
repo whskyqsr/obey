@@ -197,7 +197,9 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
 
   app.post<{ Params: { id: string } }>("/relationships/:id/events", async (req, reply) => {
     const me = await requireMember(db, req.params.id, req.user.id);
-    const body = calendarEventInput.parse(req.body);
+    // Plans no longer skip all their tasks at once (Jake, 2026-12-21): each task is kept, moved or skipped from the
+    // plan's list, so the switch older apps still send is ignored.
+    const body = { ...calendarEventInput.parse(req.body), pauseTasks: false };
     const start = new Date(body.startsAt);
     const end = new Date(body.endsAt);
     const days = body.allDay ? daysOf(body, start, end, body.repeat?.timezone, req.user.timezone) : null;
@@ -291,6 +293,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       ...changes,
       repeat: undefined,
     });
+    // Older apps may still send the switch: it can be turned off, never on.
+    body.pauseTasks = body.pauseTasks && current.pauseTasks;
     const sentDates = "startDate" in changes || "endDate" in changes;
     const sentTimes = "startsAt" in changes || "endsAt" in changes;
     const zone = current.repeat?.timezone ?? req.user.timezone ?? "UTC";

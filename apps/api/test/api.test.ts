@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { initialDisplayName } from "../src/auth.js";
 import { runJobs } from "../src/jobs.js";
 import { fcmMessages, isQuiet } from "../src/notify.js";
+import { sql } from "drizzle-orm";
 import { setup } from "./helpers.js";
 
 let ctx: Awaited<ReturnType<typeof setup>>;
@@ -9,6 +10,9 @@ beforeAll(async () => {
   ctx = await setup();
 });
 afterAll(async () => ctx.close());
+// Plans made before 2026-12-21 could skip all their tasks; new ones can't, so tests set that up directly.
+const oldSkip = async (id: string, status: "asked" | "approved") =>
+  ctx.db.execute(sql`update calendar_events set pause_tasks = true, pause_status = ${status} where id = ${id}`);
 
 const NY = "America/New_York";
 const task = (assigneeId: string, extra: object = {}) => ({
@@ -1787,9 +1791,8 @@ describe("calendar events", () => {
       startDate: "2026-10-16",
       endDate: "2026-10-16",
       withPartner: true,
-      pauseTasks: true,
     });
-    expect(plan.body).toMatchObject({ pauseStatus: "approved", conflictIds: [] });
+    await oldSkip(plan.body.id, "approved");
     ctx.clock.now = new Date("2026-10-17T12:00:00Z");
     await runJobs(ctx.db, ctx.notifier, ctx.clock.now, { materializeDays: 14, reminderLeadMinutes: 30 });
     expect((await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body).toEqual([]);
@@ -1848,37 +1851,33 @@ describe("calendar events", () => {
     expect((await sub.post(`/relationships/${relId}/events`, { ...daily, repeat: { every: "day", until: "2027-10-16", timezone: NY } })).status).toBe(400);
     expect((await sub.post(`/relationships/${relId}/events`, { ...daily, repeat: { every: "day", until: "2026-10-15", timezone: NY } })).status).toBe(400);
   });
-  it("skips tasks during a plan once a Dominant says so", async () => {
+  it("ignores the old skip-all switch, so a plan lists its tasks instead", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
-    const t = (await dom.post(`/relationships/${relId}/tasks`, task(subId))).body; // 21:00 New York on the 16th
-    const occ = async () => (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body[0];
+    await dom.post(`/relationships/${relId}/tasks`, task(subId)); // 21:00 New York on the 16th
     const night = { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00", pauseTasks: true };
-
-    const asked = await sub.post(`/relationships/${relId}/events`, night);
-    expect(asked.body).toMatchObject({ pauseTasks: true, pauseStatus: "asked" });
-    expect(asked.body.conflictIds).toHaveLength(1);
-    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Sub added a plan on the calendar and asks to skip tasks during it");
-    expect((await dom.get(`/relationships/${relId}/events/pause-asks`)).body.map((e: { id: string }) => e.id)).toEqual([asked.body.id]);
-    expect((await sub.get(`/relationships/${relId}/events/pause-asks`)).body).toEqual([]);
-    expect((await sub.post(`/events/${asked.body.id}/pause`, { approve: true })).status).toBe(403);
-
-    const ok = await dom.post(`/events/${asked.body.id}/pause`, { approve: true });
+    const made = await sub.post(`/relationships/${relId}/events`, night);
+    expect(made.body).toMatchObject({ pauseTasks: false, pauseStatus: null });
+    expect(made.body.conflictIds).toHaveLength(1);
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Sub added a plan on the calendar");
+    expect((await dom.get(`/relationships/${relId}/events/pause-asks`)).body).toEqual([]);
+    expect((await sub.patch(`/events/${made.body.id}`, { pauseTasks: true })).body.pauseTasks).toBe(false);
+    expect((await dom.post(`/relationships/${relId}/events`, { ...night, title: "Dinner" })).body.pauseStatus).toBeNull();
+  });
+  it("skips tasks during an older plan a Dominant OK'd", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const t = (await dom.post(`/relationships/${relId}/tasks`, task(subId))).body;
+    const plan = (await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00" })).body;
+    await oldSkip(plan.id, "asked");
+    expect((await dom.get(`/relationships/${relId}/events/pause-asks`)).body.map((e: { id: string }) => e.id)).toEqual([plan.id]);
+    expect((await sub.post(`/events/${plan.id}/pause`, { approve: true })).status).toBe(403);
+    const ok = await dom.post(`/events/${plan.id}/pause`, { approve: true });
     expect(ok.body).toMatchObject({ pauseStatus: "approved", conflictIds: [] });
     expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom OK'd skipping your tasks during your plan");
-    expect((await dom.post(`/events/${asked.body.id}/pause`, { approve: false })).status).toBe(409);
-
-    // Moving it asks again; a Dominant's own paused plan needs no one's OK.
-    expect((await sub.patch(`/events/${asked.body.id}`, { endsAt: "2026-10-16T23:30:00-04:00" })).body.pauseStatus).toBe("asked");
-    await dom.post(`/events/${asked.body.id}/pause`, { approve: true });
-    expect((await dom.post(`/relationships/${relId}/events`, { ...night, title: "Dinner" })).body.pauseStatus).toBe("approved");
-
     ctx.clock.now = new Date("2026-10-17T02:01:00Z");
     await runJobs(ctx.db, ctx.notifier, ctx.clock.now, { materializeDays: 14, reminderLeadMinutes: 30 });
-    // Out of sight like a skip by hand, and recorded as skipped once it's due: no penalty, not in stats.
-    expect(await occ()).toBeUndefined();
+    expect((await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body).toEqual([]);
     const [skipped] = (await dom.get(`/tasks/${t.id}/history`)).body;
     expect(skipped).toMatchObject({ status: "cancelled", pointsDelta: 0 });
-    // Done after all: a Dominant can put it right in the history, or bring an upcoming one back.
     expect((await dom.patch(`/occurrences/${skipped.id}`, { status: "completed" })).body).toMatchObject({ status: "completed" });
     ctx.clock.now = new Date("2026-10-16T12:00:00Z");
   });
@@ -1890,7 +1889,8 @@ describe("calendar events", () => {
       Object.fromEntries(
         ((await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body as { title: string; status: string }[]).map((o) => [o.title, o.status]),
       );
-    const asked = await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00", pauseTasks: true });
+    const asked = await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00" });
+    await oldSkip(asked.body.id, "asked");
 
     const [ask] = (await dom.get(`/relationships/${relId}/events/pause-asks`)).body;
     expect(ask.pausable).toEqual([
@@ -1921,9 +1921,10 @@ describe("calendar events", () => {
   it("lists the tasks a plan weeks away would skip, so some can be kept on", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     const night = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Goodnight", schedule: { start: "2026-10-16", rule: { freq: "daily" } }, dueTime: "23:30" }))).body;
-    const trip = { title: "Vegas", startsAt: "2026-12-04T00:00:00-05:00", endsAt: "2026-12-07T00:00:00-05:00", allDay: true, startDate: "2026-12-04", endDate: "2026-12-06", pauseTasks: true };
+    const trip = { title: "Vegas", startsAt: "2026-12-04T00:00:00-05:00", endsAt: "2026-12-07T00:00:00-05:00", allDay: true, startDate: "2026-12-04", endDate: "2026-12-06" };
     const asked = await sub.post(`/relationships/${relId}/events`, trip);
     expect(asked.status).toBe(201);
+    await oldSkip(asked.body.id, "asked");
     const [ask] = (await dom.get(`/relationships/${relId}/events/pause-asks`)).body;
     expect(ask.pausable).toEqual([{ seriesId: night.id, title: "Goodnight" }]);
     await dom.post(`/events/${asked.body.id}/pause`, { approve: true });
@@ -1967,7 +1968,8 @@ describe("calendar events", () => {
   it("leaves tasks due when a Dominant says no to skipping them", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId));
-    const asked = await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00", pauseTasks: true });
+    const asked = await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00" });
+    await oldSkip(asked.body.id, "asked");
     expect((await dom.post(`/events/${asked.body.id}/pause`, { approve: false })).body).toMatchObject({ pauseStatus: "declined" });
     expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom said no to skipping your tasks during your plan");
     ctx.clock.now = new Date("2026-10-17T02:01:00Z");
