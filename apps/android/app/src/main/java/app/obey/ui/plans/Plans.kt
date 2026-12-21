@@ -475,9 +475,8 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         (current == null || !current.pauseTasks || current.pauseStatus == "declined" || moved || current.withPartner != draft.withPartner)
     var choosingRepeat by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(
+    app.obey.ui.common.FullScreenDialog(
         onDismissRequest = { if (current == null) onDismiss() else editing = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         androidx.compose.material3.Scaffold(
             containerColor = c.surface,
