@@ -1,10 +1,10 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { importPage } from "./lib/staleBuild";
-import { createRootRoute, createRoute, createRouter, useNavigate } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell";
 import type { Features } from "./api/types";
 import { BackLink, Button, Empty, ErrorBox, Loading, PageHeader } from "./components/ui";
-import { useRel } from "./lib/relationship";
+import { linkedRel, useRel } from "./lib/relationship";
 import { startWelcome, useWelcome } from "./lib/welcome";
 import { CalendarPage } from "./pages/Calendar";
 import { ConsequencesPage } from "./pages/Consequences";
@@ -43,8 +43,28 @@ const ProtocolPage = lazy(importPage(() => import("./pages/ProtocolPage").then((
 
 /** The app, or the first-run setup for a dynamic someone just started or joined. */
 function Root() {
-  const { rel } = useRel();
+  const { rel, me, select } = useRel();
+  useLinkedRel(rel.id, (id) => me.relationships.some((r) => r.id === id) && select(id));
   return useWelcome() === rel.id ? <Welcome /> : <AppShell />;
+}
+
+/**
+ * A notification's link names its dynamic as `?rel=`. The first page load already opened in it (RelationshipProvider);
+ * this covers links followed while the app is open, then drops the parameter so it doesn't linger in the address.
+ */
+function useLinkedRel(current: string, select: (id: string) => void) {
+  const router = useRouter();
+  const search = useRouterState({ select: (s) => s.location.searchStr });
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    const linked = linkedRel(search);
+    if (!linked) return;
+    if (linked !== current) select(linked);
+    const q = new URLSearchParams(search);
+    q.delete("rel");
+    const rest = q.toString();
+    router.history.replace(rest ? `${path}?${rest}` : path);
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 const rootRoute = createRootRoute({
@@ -88,16 +108,19 @@ const settingsSectionRoute = createRoute({
 const taskRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/$taskId",
-  // `start` (YYYY-MM-DD) seeds a new task's date, e.g. the day picked on the calendar.
-  validateSearch: (s: Record<string, unknown>): { start?: string } =>
-    typeof s.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.start) ? { start: s.start } : {},
+  // `start` (YYYY-MM-DD) seeds a new task's date, e.g. the day picked on the calendar. `occurrence` is the one a
+  // notification was about, shown even once it's no longer what's due.
+  validateSearch: (s: Record<string, unknown>): { start?: string; occurrence?: string } => ({
+    ...(typeof s.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.start) ? { start: s.start } : {}),
+    ...(typeof s.occurrence === "string" ? { occurrence: s.occurrence } : {}),
+  }),
   component: function TaskRoute() {
     const { taskId } = taskRoute.useParams();
-    const { start } = taskRoute.useSearch();
+    const { start, occurrence } = taskRoute.useSearch();
     if (taskId === "new") return <TaskEditorPage taskId="new" start={start} />;
     return (
       <Suspense fallback={<Loading />}>
-        <TaskPage taskId={taskId} />
+        <TaskPage taskId={taskId} occurrenceId={occurrence} />
       </Suspense>
     );
   },

@@ -28,12 +28,13 @@ function useTask(taskId: string) {
 
 /** One task: what it is, how it's going, and what's due now. History and editing live under the ⋮ menu. */
 /** `onClose` shows it as Today's side panel on wide screens: a close button instead of back, plus open-as-page. */
-export function TaskPage({ taskId, onClose }: { taskId: string; onClose?: () => void }) {
+/** `occurrenceId` is the one a notification was about: it shows first even after it's settled, e.g. yesterday's done. */
+export function TaskPage({ taskId, onClose, occurrenceId }: { taskId: string; onClose?: () => void; occurrenceId?: string }) {
   const { task, gate } = useTask(taskId);
-  return gate ?? <TaskView task={task!} onClose={onClose} />;
+  return gate ?? <TaskView task={task!} onClose={onClose} occurrenceId={occurrenceId} />;
 }
 
-function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
+function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () => void; occurrenceId?: string }) {
   const { rel, me, isDom, memberName, features } = useRel();
   const navigate = useNavigate();
   const snack = useSnackbar();
@@ -44,7 +45,9 @@ function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
   const [confirm, confirmEl] = useConfirm();
   const { byTask, query } = useCurrentOccurrences();
   const stats = useTaskStats(rel.id, task.id);
-  const current = byTask.get(task.id) ?? [];
+  const due = byTask.get(task.id) ?? [];
+  const linked = occurrenceId && !due.some((o) => o.id === occurrenceId) ? query.data?.find((o) => o.id === occurrenceId && o.seriesId === task.id) : undefined;
+  const current = linked ? [linked, ...due] : due;
   const back = useBack(() => navigate({ to: "/" }));
 
   const menu = [

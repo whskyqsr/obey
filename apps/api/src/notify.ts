@@ -5,6 +5,7 @@ import { type MulticastMessage, getMessaging } from "firebase-admin/messaging";
 import type { NotifyCategory } from "@obey/contracts";
 import type { Db, Tx } from "./db/index.js";
 import { devices, updates, users } from "./db/schema.js";
+import { linkFor } from "./links.js";
 
 export interface Push {
   /** Kept discreet by default: the lock screen shows this, so no task titles. */
@@ -172,6 +173,9 @@ export function fcmNotifier(db: Db, app: FirebaseApp, log: (msg: string) => void
         .innerJoin(users, eq(users.id, devices.userId))
         .where(inArray(devices.userId, userIds));
       if (rows.length === 0) return;
+      // Tapping it opens what it's about; both apps read the same link.
+      const url = await linkFor(db, push.data).catch((e: unknown) => (log(`Push link: ${String(e)}`), null));
+      if (url) push = { ...push, data: { ...push.data, url } };
       const now = new Date();
       const targets = rows.map((r) => ({
         token: r.token,

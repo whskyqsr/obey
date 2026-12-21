@@ -224,7 +224,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const byAssignee = new Map<string, number>();
     for (const s of sent) byAssignee.set(s.assigneeId, (byAssignee.get(s.assigneeId) ?? 0) + 1);
     for (const [userId, n] of byAssignee)
-      if (userId !== req.user.id) await notifier.send([userId], { title: "Fealty", body: `You have ${n} new task${n === 1 ? "" : "s"}`, data: { type: "task_assigned" } });
+      if (userId !== req.user.id) await notifier.send([userId], { title: "Fealty", body: `You have ${n} new task${n === 1 ? "" : "s"}`, data: { type: "task_assigned", relationshipId: sent[0]!.relationshipId } });
     return sent.map(taskDto);
   });
 
@@ -847,7 +847,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       await notifier.send(changedFor, {
         title: "Fealty",
         body: `${req.user.displayName} moved some of your tasks around a plan`,
-        data: { type: "rescheduled" },
+        data: { type: "rescheduled", relationshipId: rel!.id },
         update: { relationshipId: rel!.id, byId: req.user.id },
       });
     return {

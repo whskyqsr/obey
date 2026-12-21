@@ -114,6 +114,8 @@ class TaskDetailViewModel @Inject constructor(
     private val sessions: SessionRepository,
 ) : BaseViewModel() {
     val taskId: String = savedState.toRoute<TaskDetailRoute>().taskId
+    /** The one a notification was about: shown first even once it's settled, e.g. yesterday's done. */
+    private val occurrenceId: String? = savedState.toRoute<TaskDetailRoute>().occurrenceId
 
     private val _state = MutableStateFlow<Load<TaskDetail>>(Load.Loading)
     val state: StateFlow<Load<TaskDetail>> = _state.asStateFlow()
@@ -135,7 +137,10 @@ class TaskDetailViewModel @Inject constructor(
         val stats = async { runCatching { api.taskStats(taskId) }.getOrNull() }
         val occ = async { api.occurrences(relId, today.minusDays(CURRENT_DAYS_BACK).toString(), today.plusDays(CURRENT_DAYS_AHEAD).toString()) }
         val task = api.tasks(relId).firstOrNull { it.id == taskId } ?: error("That task doesn't exist any more.")
-        TaskDetail(task, stats.await(), currentByTask(occ.await().filter { it.seriesId == taskId })[taskId].orEmpty())
+        val mine = occ.await().filter { it.seriesId == taskId }
+        val due = currentByTask(mine)[taskId].orEmpty()
+        val linked = occurrenceId?.takeIf { id -> due.none { it.id == id } }?.let { id -> mine.firstOrNull { it.id == id } }
+        TaskDetail(task, stats.await(), listOfNotNull(linked) + due)
     }
 
     /** A count task: [by] 1 for a tap, or [to] to set the count outright. */
