@@ -75,6 +75,9 @@ import app.obey.ui.common.parseInstant
 import app.obey.ui.plans.PlanChip
 import app.obey.ui.plans.PlanDialog
 import app.obey.ui.plans.PlanRow
+import app.obey.ui.plans.PlanSpanRow
+import app.obey.ui.plans.firstDay
+import app.obey.ui.plans.lastDay
 import app.obey.ui.plans.PlanLegend
 import app.obey.ui.plans.planTone
 import app.obey.ui.plans.isLong
@@ -219,22 +222,34 @@ fun UpcomingScreen(
                 Load.Loading -> LoadingBox()
                 is Load.Failed -> ErrorBox(s.message, vm::refresh)
                 is Load.Ready -> if (s.value.view == CalendarView.Month) {
-                    val items = s.value.days.firstOrNull { it.first == selected }?.second.orEmpty()
-                    val events = s.value.eventsOn(selected)
+                    val sel = selected
+                    val items = sel?.let { d -> s.value.days.firstOrNull { it.first == d }?.second }.orEmpty()
+                    val events = sel?.let { s.value.eventsOn(it) }.orEmpty()
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
                         item(key = "grid") {
-                            MonthGrid(s.value, selected, today, session?.relationship, onSelect = vm::select, Modifier.padding(horizontal = 12.dp))
+                            MonthGrid(s.value, selected, today, session?.relationship, onSelect = { vm.select(if (it == sel) null else it) }, Modifier.padding(horizontal = 12.dp))
                         }
                         item(key = "h-selected") {
                             HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                            Text(
-                                selected.format(DateTimeFormatter.ofPattern("EEEE, MMM d")).uppercase(),
-                                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
-                            )
+                            // The month opens on all of it; tap a day for just that day, and tap it again or "All month" to go back.
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    (sel?.format(DateTimeFormatter.ofPattern("EEEE, MMM d")) ?: "All month").uppercase(),
+                                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (sel != null) TextButton(onClick = { vm.select(null) }) { Text("All month") }
+                            }
                         }
-                        if (items.isEmpty() && events.isEmpty()) item(key = "e-selected") {
+                        if (sel == null) monthOverview(
+                            s.value,
+                            planRow = { e -> PlanSpanRow(e, planTone(e, session?.relationship)) { plan = e to e.firstDay() } },
+                            onOpenTask = onOpenTask,
+                        ) else if (items.isEmpty() && events.isEmpty()) item(key = "e-selected") {
                             Text(
                                 "Nothing that day",
                                 style = MaterialTheme.typography.bodySmall,
@@ -242,7 +257,7 @@ fun UpcomingScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             )
                         }
-                        dayItems(selected, items, events, occurrenceRow, planRow, planChip)
+                        if (sel != null) dayItems(sel, items, events, occurrenceRow, planRow, planChip)
                     }
                 } else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
                     // Letters: one hairline row per day, a diamond for each task and a word on how it went. Tap a day to open it.
@@ -276,6 +291,75 @@ fun UpcomingScreen(
     noting?.let { o -> app.obey.ui.today.DoneDialog(o, onDismiss = { noting = null }, onDone = { note, mood, entry -> vm.complete(o, note, mood, entry); noting = null }) }
     rescheduling?.let { o ->
         RescheduleSheet(o, onDismiss = { rescheduling = null }, onSubmit = { vm.reschedule(o, it) }, session = vm.session)
+    }
+}
+
+/**
+ * The whole month at a glance, before a day is picked: its plans with their dates, then each task once, with how often it
+ * comes up ("every day", "4 times", or its date) or how many were missed.
+ */
+private fun LazyListScope.monthOverview(
+    data: CalendarData,
+    planRow: @Composable (CalendarEvent) -> Unit,
+    onOpenTask: (String) -> Unit,
+) {
+    val month = YearMonth.from(data.anchor)
+    val first = month.atDay(1)
+    val last = month.atEndOfMonth()
+    val plans = data.events.filter { !it.firstDay().isAfter(last) && !it.lastDay().isBefore(first) }.sortedBy { it.startsAt }
+    val tasks = data.days.filter { YearMonth.from(it.first) == month }
+        .flatMap { (day, occs) -> occs.filter { it.status != app.obey.api.OccurrenceStatus.Cancelled }.map { day to it } }
+        .groupBy { it.second.seriesId }.values
+        .map { list -> list.sortedBy { it.second.dueAt } }
+        .sortedBy { it.first().second.dueAt }
+    if (plans.isEmpty() && tasks.isEmpty()) {
+        item(key = "e-month") {
+            Text(
+                "Nothing this month",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
+        return
+    }
+    items(plans, key = { "mp-${it.id}-${it.startsAt}" }) { e ->
+        planRow(e)
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+    items(tasks, key = { "mt-${it.first().second.seriesId}" }) { list ->
+        MonthTaskRow(list, month.lengthOfMonth(), last = list === tasks.last(), onOpen = { onOpenTask(list.first().second.seriesId) })
+    }
+}
+
+/** A task in the month's list: its diamond for the month, its name, and how often it comes up or how many were missed. */
+@Composable
+private fun MonthTaskRow(list: List<Pair<LocalDate, Occurrence>>, daysInMonth: Int, last: Boolean, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val now = Instant.now()
+    val occs = list.map { it.second }
+    val missed = occs.count { it.diamondState(now) == DiamondState.Owed }
+    val days = list.map { it.first }.toSet()
+    val how = when {
+        missed > 0 -> "$missed missed"
+        days.size == daysInMonth -> "every day"
+        occs.size == 1 -> list.first().first.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+        else -> "${occs.size} times"
+    }
+    Column {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Diamond(monthState(occs, now) ?: DiamondState.Open, size = 16.dp)
+            Text(occs.first().title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(how, style = MaterialTheme.typography.bodyMedium, color = if (missed > 0) c.error else c.onSurfaceVariant)
+        }
+        if (!last) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
     }
 }
 
