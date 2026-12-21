@@ -1483,6 +1483,22 @@ export const libraryChange = z.object({
 export type LibraryChange = z.infer<typeof libraryChange>;
 export const seenLibraryChangesInput = z.object({ ids: z.array(id).max(200) });
 
+/**
+ * Something a partner decided or did that a push told this person about (an approval, a "no", a reward given), kept on
+ * their Today so a push swiped away isn't lost. Hidden one at a time or all at once; gone after UPDATE_DAYS either way.
+ */
+export const update = z.object({
+  id,
+  body: z.string(),
+  byId: id.nullable(),
+  /** The task it's about, to open; null when it isn't about one. */
+  taskId: id.nullable(),
+  createdAt: z.string(),
+});
+export type Update = z.infer<typeof update>;
+export const UPDATE_DAYS = 7;
+export const hideUpdatesInput = z.object({ ids: z.array(id).max(200) });
+
 /** Aftercare offered when logging a scene or writing a plan; anything else can be typed in. */
 export const AFTERCARE = ["Water", "Blanket", "Cuddles", "Snack", "Quiet time", "Talking it through"] as const;
 const aftercareList = z.array(z.string().trim().min(1).max(60)).max(20);

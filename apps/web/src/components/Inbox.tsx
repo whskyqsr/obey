@@ -17,9 +17,11 @@ import {
   useSeenDelay,
   useSeenLibraryChanges,
   useSeenPlanChange,
+  useUpdates,
+  useHideUpdates,
 } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import type { CalendarEvent, DelayUsed, LibraryChange, RescheduleRequest } from "../api/types";
+import type { CalendarEvent, DelayUsed, LibraryChange, RescheduleRequest, Update } from "../api/types";
 import { addDays, fmtDateTime, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useNeedsYou } from "../lib/today";
@@ -72,6 +74,8 @@ export function TodayInbox() {
   const seenPlan = useSeenPlanChange(rel.id);
   const library = useLibraryChanges(rel.id, features.rules || features.protocols);
   const seenLibrary = useSeenLibraryChanges(rel.id);
+  const updates = useUpdates(rel.id, live);
+  const hideUpdates = useHideUpdates(rel.id);
   const [toggled, setToggled] = useState<Set<string>>(new Set());
 
   const fail = (e: unknown) => snack(errorMessage(e));
@@ -369,6 +373,30 @@ export function TodayInbox() {
     });
   }
 
+  const updateList = updates.data ?? [];
+  if (updateList.length) {
+    groups.push({
+      key: "updates",
+      icon: "notifications",
+      tone: "neutral",
+      title: updateList.length === 1 ? "1 update" : `${updateList.length} updates`,
+      sub: updateList[0]!.body,
+      count: updateList.length,
+      action: (
+        <Button variant="outlined" onClick={() => hideUpdates.mutate(updateList.map((u) => u.id), { onError: fail })}>
+          Clear all
+        </Button>
+      ),
+      body: (
+        <RowGroup>
+          {updateList.map((u) => (
+            <UpdateRow key={u.id} u={u} onHide={() => hideUpdates.mutate([u.id], { onError: fail })} />
+          ))}
+        </RowGroup>
+      ),
+    });
+  }
+
   if (!groups.length) return null;
   const total = groups.reduce((n, g) => n + g.count, 0);
   // With only one kind waiting there's nothing to fold away, so it starts open.
@@ -469,6 +497,28 @@ function LibraryChangeRow({ c, onSeen }: { c: LibraryChange; onSeen(): void }) {
         </Link>
       )}
       <IconButton icon="close" label="Seen" onClick={onSeen} />
+    </div>
+  );
+}
+
+/** What a partner decided or changed, as the push said it but naming the task; opens the task when it's about one. */
+function UpdateRow({ u, onHide }: { u: Update; onHide(): void }) {
+  const text = (
+    <div className="min-w-0 flex-1">
+      <div className="text-body-large text-on-surface">{u.body}</div>
+      <div className="text-body-medium text-on-surface-variant">{dayAndTime(u.createdAt)}</div>
+    </div>
+  );
+  return (
+    <div className="flex min-h-16 items-center gap-2 py-2">
+      {u.taskId ? (
+        <Link to="/tasks/$taskId" params={{ taskId: u.taskId }} className="min-w-0 flex-1 hover:underline">
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
+      <IconButton icon="close" label="Hide" onClick={onHide} />
     </div>
   );
 }

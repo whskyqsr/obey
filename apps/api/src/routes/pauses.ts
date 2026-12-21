@@ -70,7 +70,12 @@ export const pauseRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .returning();
     if (!started) throw notFound();
     if (pause.requestedBy)
-      await notifier.send([pause.requestedBy], { title: "Fealty", body: `${req.user.displayName} paused your dynamic`, data: data(relationshipId) });
+      await notifier.send([pause.requestedBy], {
+        title: "Fealty",
+        body: `${req.user.displayName} paused your dynamic`,
+        data: data(relationshipId),
+        update: { relationshipId, byId: req.user.id, body: `${req.user.displayName} agreed to pause your dynamic` },
+      });
     return pauseDto(started);
   });
 
@@ -90,7 +95,12 @@ export const pauseRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       if (!canManage(me.role)) throw forbidden("only a Dominant can answer this");
       await db.update(dynamicPauses).set({ status: "declined", endedAt: now, endedBy: req.user.id }).where(eq(dynamicPauses.id, pause.id));
       if (pause.requestedBy)
-        await notifier.send([pause.requestedBy], { title: "Fealty", body: `${req.user.displayName} said no to pausing your dynamic`, data: data(relationshipId) });
+        await notifier.send([pause.requestedBy], {
+          title: "Fealty",
+          body: `${req.user.displayName} said no to pausing your dynamic`,
+          data: data(relationshipId),
+          update: { relationshipId, byId: req.user.id },
+        });
     }
     reply.status(204);
   });

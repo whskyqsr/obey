@@ -111,6 +111,7 @@ export const curfewRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       title: "Fealty",
       body: `${req.user.displayName} moved your curfew to ${clockTime(until, tz)} ${whichNight(night.occ.dueAt, tz, now)}`,
       data: { type: "curfew", relationshipId: r.relationshipId },
+      update: { relationshipId: r.relationshipId, byId: req.user.id, taskId: night.series.id },
     });
     return requestDto(updated);
   });
@@ -123,6 +124,7 @@ export const curfewRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       title: "Fealty",
       body: `${req.user.displayName} said no: curfew stays at ${clockTime(night.occ.dueAt, tz)} ${whichNight(night.occ.dueAt, tz, deps.now())}`,
       data: { type: "curfew", relationshipId: r.relationshipId },
+      update: { relationshipId: r.relationshipId, byId: req.user.id, taskId: night.series.id },
     });
     return requestDto(updated!);
   });

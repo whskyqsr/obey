@@ -4,7 +4,7 @@ import type { App as FirebaseApp } from "firebase-admin/app";
 import { type MulticastMessage, getMessaging } from "firebase-admin/messaging";
 import type { NotifyCategory } from "@obey/contracts";
 import type { Db, Tx } from "./db/index.js";
-import { devices, users } from "./db/schema.js";
+import { devices, updates, users } from "./db/schema.js";
 
 export interface Push {
   /** Kept discreet by default: the lock screen shows this, so no task titles. */
@@ -18,6 +18,12 @@ export interface Push {
    * A replacement doesn't buzz again while the earlier one is still showing.
    */
   tag?: string;
+  /**
+   * Also keeps this on each recipient's Today as an update (see withUpdates), so a push swiped away isn't lost. For a
+   * partner's answer or change that leaves no other trace in the app. [body] is the in-app wording, which can name the
+   * task since it isn't on a lock screen; it defaults to the detailed push's, then the push's own.
+   */
+  update?: { relationshipId: string; byId: string; body?: string; taskId?: string | null };
 }
 
 export interface Notifier {
@@ -53,6 +59,23 @@ const CATEGORY: Record<string, NotifyCategory> = {
 };
 export const categoryOf = (type: string | undefined): NotifyCategory | null => (type ? (CATEGORY[type] ?? null) : null);
 
+/**
+ * Keeps pushes that carry [Push.update] on each recipient's Today, then hands them to [inner]. Goes outside
+ * withPreferences: someone who muted a kind of push still sees what happened when they open the app.
+ */
+export function withUpdates(db: Db, inner: Notifier, now: () => Date = () => new Date()): Notifier {
+  return {
+    async send(userIds, push) {
+      const u = push.update;
+      if (u && userIds.length)
+        await db.insert(updates).values(
+          userIds.map((userId) => ({ relationshipId: u.relationshipId, userId, byId: u.byId, body: u.body ?? push.body, taskId: u.taskId ?? null, createdAt: now() })),
+        );
+      if (userIds.length) await inner.send(userIds, push);
+    },
+  };
+}
+
 /** Drops people who turned this kind of notification off, then hands the rest to [inner]. */
 export function withPreferences(db: Db, inner: Notifier): Notifier {
   return {
@@ -73,6 +96,12 @@ export function withPreferences(db: Db, inner: Notifier): Notifier {
  * someone who hasn't turned details on only ever gets [push].
  */
 export async function sendWithWords(db: Db | Tx, notifier: Notifier, userIds: string[], push: Push, detailed: Push | null) {
+  // The in-app update reads the same for everyone, with the partner's words: only the lock screen is kept discreet.
+  if (push.update && detailed) {
+    const update = { ...push.update, body: push.update.body ?? detailed.body };
+    push = { ...push, update };
+    detailed = { ...detailed, update };
+  }
   if (!detailed || !userIds.length) return notifier.send(userIds, push);
   const rows = await db.select({ id: users.id, on: users.notifyDetails }).from(users).where(inArray(users.id, userIds));
   const on = new Set(rows.filter((r) => r.on).map((r) => r.id));

@@ -1530,6 +1530,21 @@ data class LibraryChange(
 @Serializable
 data class SeenLibraryChangesInput(val ids: List<String>)
 
+/** Something a partner decided or changed that a push told me about, kept on Today until I hide it (a week at most). */
+@Serializable
+data class Update(
+    val id: String,
+    /** As the push said it, but naming the task: "Sam approved Lines". */
+    val body: String,
+    val byId: String? = null,
+    /** The task it's about, to open; null when it isn't about one. */
+    val taskId: String? = null,
+    val createdAt: String,
+)
+
+@Serializable
+data class HideUpdatesInput(val ids: List<String>)
+
 /** Aftercare offered when logging a scene or writing a plan; anything else can be typed in. */
 val AFTERCARE = listOf("Water", "Blanket", "Cuddles", "Snack", "Quiet time", "Talking it through")
 

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Redeem
@@ -113,6 +114,7 @@ fun TodayScreen(
     val redemptions by vm.redemptions.collectAsStateWithLifecycle()
     val agreement by vm.agreement.collectAsStateWithLifecycle()
     val libraryChanges by vm.libraryChanges.collectAsStateWithLifecycle()
+    val updates by vm.updates.collectAsStateWithLifecycle()
     val scenes by vm.scenes.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var telling by remember { mutableStateOf<app.obey.api.CurfewNight?>(null) }
@@ -494,8 +496,27 @@ fun TodayScreen(
                             ),
                         )
                     }
+                    if (updates.isNotEmpty()) add(
+                        InboxGroup(
+                            key = "updates",
+                            icon = Icons.Outlined.Notifications,
+                            tone = InboxTone.Neutral,
+                            title = if (updates.size == 1) "1 update" else "${updates.size} updates",
+                            subtitle = updates.first().body,
+                            count = updates.size,
+                            action = "Clear all" to { vm.hideUpdates(updates.map { it.id }) },
+                            body = {
+                                InboxRows {
+                                    updates.forEach { u ->
+                                        UpdateRow(u, onOpen = u.taskId?.let { id -> { onOpenTask(id) } }, onHide = { vm.hideUpdates(listOf(u.id)) })
+                                    }
+                                }
+                            },
+                        ),
+                    )
                 }
-                val waiting = inbox.sumOf { it.count }
+                // Updates are news, not something to do.
+                val waiting = inbox.filter { it.key != "updates" }.sumOf { it.count }
                 val solo = session?.solo == true
                 val partner = session?.partners?.firstOrNull()
                 val part = dayPart(java.time.LocalTime.now().hour)

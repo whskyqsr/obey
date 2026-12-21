@@ -25,6 +25,7 @@ export type AgreementSection = c.AgreementSection;
 export type AgreementSectionInput = c.AgreementSectionInput;
 export type AgreementInput = c.AgreementInput;
 export type LibraryChange = c.LibraryChange;
+export type Update = c.Update;
 export type Scene = c.Scene;
 export type SceneInput = z.input<typeof c.sceneInput>;
 export type SceneSide = c.SceneSide;
