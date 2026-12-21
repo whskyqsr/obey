@@ -417,22 +417,18 @@ function DayRow({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOpen()
       className="state-layer state-row flex w-full items-center gap-4 border-b border-outline-variant py-3.5 text-left last:border-b-0"
     >
       <Diamond state={dayState(o)} size={16} />
-      <span className={cx("min-w-0 flex-1 text-body-large break-words", o.planPaused ? "text-on-surface-variant" : "text-on-surface")}>{o.title}</span>
-      <span className={cx("shrink-0 text-body-medium", clash ? "text-error" : "text-on-surface-variant")}>{timeOf(o)}</span>
+      <span className="min-w-0 flex-1 text-body-large break-words text-on-surface">{o.title}</span>
+      <span className={cx("shrink-0 text-body-medium", clash ? "text-error" : "text-on-surface-variant")}>{fmtTime(o.dueAt)}</span>
     </button>
   );
 }
-
-/** "7:00 PM", or "paused · 7:00 PM" when a plan pauses it. */
-const timeOf = (o: Occurrence) => (o.planPaused ? `paused · ${fmtTime(o.dueAt)}` : fmtTime(o.dueAt));
 
 /** A task's diamond in the week: filled when done, oxblood when missed, a hollow one while it's still to do. */
 function dayState(o: Occurrence): DiamondState {
   if (o.status === "completed") return "done";
   if (o.status === "missed" || isOverdue(o)) return "owed";
   if (o.status === "submitted") return "waiting";
-  // A plan pauses it: it'll be excused, so it reads as off already.
-  if (o.status === "excused" || o.planPaused) return "off";
+  if (o.status === "excused") return "off";
   return "open";
 }
 
@@ -454,7 +450,7 @@ function ColumnItem({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOp
   const state = dayState(o);
   const settled = state === "done" || state === "off";
   return (
-    <button type="button" onClick={onOpen} title={timeOf(o)} className="state-layer -mx-1 flex items-start gap-2 rounded-sm px-1 py-1 text-left">
+    <button type="button" onClick={onOpen} title={fmtTime(o.dueAt)} className="state-layer -mx-1 flex items-start gap-2 rounded-sm px-1 py-1 text-left">
       <Diamond state={state} size={10} className="mt-1 shrink-0" />
       <span
         className={cx(
@@ -476,7 +472,7 @@ function WeekItem({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOpen
       <span className={cx("min-w-0 flex-1 text-body-medium break-words", state === "done" || state === "off" ? "text-on-surface-variant" : "text-on-surface")}>
         {o.title}
       </span>
-      <span className={cx("shrink-0 text-label-medium", clash ? "text-error" : "text-on-surface-variant")}>{timeOf(o)}</span>
+      <span className={cx("shrink-0 text-label-medium", clash ? "text-error" : "text-on-surface-variant")}>{fmtTime(o.dueAt)}</span>
     </button>
   );
 }

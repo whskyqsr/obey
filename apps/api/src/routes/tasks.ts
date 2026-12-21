@@ -29,7 +29,7 @@ import { addComment } from "./comments.js";
 import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
 import { pausedTasks } from "../services/roleSwaps.js";
 import { activePause } from "../services/pauses.js";
-import { pausedByPlans, pausingPlans } from "../services/plans.js";
+import { skippedByPlans, skippingPlans } from "../services/plans.js";
 import {
   completeOccurrence,
   countOccurrence,
@@ -348,23 +348,24 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .orderBy(asc(occurrences.dueAt));
     const pause = await pausedTasks(db, req.params.id);
     const onHold = !!(await activePause(db, req.params.id));
-    const plans = await pausingPlans(db, req.params.id, new Date(Date.parse(q.from) - 86_400_000), new Date(Date.parse(q.to) + 2 * 86_400_000));
+    const plans = await skippingPlans(db, req.params.id, new Date(Date.parse(q.from) - 86_400_000), new Date(Date.parse(q.to) + 2 * 86_400_000));
     const shown = rows.filter(({ occ, series }) => {
       const d = localDate(occ.dueAt, series.timezone);
-      // A role swap's paused tasks drop out of sight while they wait; whatever came due during it was excused.
-      // So does everything still to do while the whole dynamic is paused.
-      const waiting = occ.status === "pending" && (onHold || (pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until)));
+      // Skipped in advance, so out of sight like a skip by hand: a role swap's tasks, tasks a plan skips (not curfew
+      // nights, which a plan settles its own way), and everything still to do while the whole dynamic is paused.
+      // Each is recorded as skipped once it falls due.
+      const waiting =
+        occ.status === "pending" &&
+        (onHold ||
+          (pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until)) ||
+          (!series.curfewUntil && skippedByPlans(plans, series.assigneeId, series.id, occ.dueAt, series.timezone)));
       return d >= q.from && d <= q.to && occ.status !== "cancelled" && !waiting && (q.curfew === "include" || !series.curfewUntil);
     });
     const consequence = await missConsequences(
       db,
       shown.filter(({ occ }) => occ.status === "missed").map(({ occ }) => occ.id),
     );
-    return shown.map(({ occ, series }) => ({
-      ...occurrenceDto(occ, series, consequence.get(occ.id) ?? null),
-      // Still to do, but a plan's approved pause will excuse it (curfew nights are settled their own way).
-      planPaused: occ.status === "pending" && !series.curfewUntil && pausedByPlans(plans, series.assigneeId, series.id, occ.dueAt, series.timezone),
-    }));
+    return shown.map(({ occ, series }) => occurrenceDto(occ, series, consequence.get(occ.id) ?? null));
   });
 
   /** Finished occurrences of a task, newest first, including those from before a "this and following" split. */

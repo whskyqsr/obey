@@ -97,7 +97,7 @@ const eventDto = (e: Event, due: Due[], pausable: Pausable[] = pausableDuring([e
   pauseStatus: e.pauseStatus ?? null,
   keptSeriesIds: e.keptSeriesIds,
   pausable,
-  // Tasks a plan has paused are excused, so they don't clash with it; ones a Dominant kept on were kept on purpose.
+  // Tasks a plan skips don't clash with it; ones a Dominant kept on were kept on purpose.
   conflictIds: e.pauseStatus === "approved" ? [] : clashes(e, due).map((o) => o.id),
   changedBy: e.changedBy,
   previousEndsAt: e.previousEndsAt?.toISOString() ?? null,
@@ -163,7 +163,7 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     // One notification per plan: moving it again replaces the last one instead of adding another.
     const push = {
       title: "Fealty",
-      body: asks ? `${authorName} ${verb} ${what} and asks to pause tasks during it` : `${authorName} ${verb} ${what}`,
+      body: asks ? `${authorName} ${verb} ${what} and asks to skip tasks during it` : `${authorName} ${verb} ${what}`,
       data: { type: "event_changed", eventId: e.id },
       tag: planTag(e),
     };
@@ -172,7 +172,7 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       notifier,
       others.map((o) => o.userId),
       push,
-      asks ? { ...push, body: `${authorName} ${verb} ${what} and asks to pause tasks during ${e.title}` } : null,
+      asks ? { ...push, body: `${authorName} ${verb} ${what} and asks to skip tasks during ${e.title}` } : null,
     );
   }
 
@@ -490,10 +490,10 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const name = req.user.displayName;
     const body = (plan: string) =>
       !approve
-        ? `${name} said no to pausing your tasks during ${plan}`
+        ? `${name} said no to skipping your tasks during ${plan}`
         : kept.length
-          ? `${name} paused your tasks during ${plan}, except ${keptWords(kept)}`
-          : `${name} OK'd pausing your tasks during ${plan}`;
+          ? `${name} skipped your tasks during ${plan}, except ${keptWords(kept)}`
+          : `${name} OK'd skipping your tasks during ${plan}`;
     const push = { title: "Fealty", body: body("your plan"), data: { type: "event_changed", eventId: e.id }, tag: planTag(e) };
     await sendWithWords(db, notifier, [e.authorId], push, { ...push, body: body(e.title) });
     const [updated] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, e.id));
@@ -521,7 +521,7 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .where(e.seriesId ? and(eq(calendarEvents.seriesId, e.seriesId), eq(calendarEvents.pauseStatus, "approved")) : eq(calendarEvents.id, e.id));
     if (!same && e.authorId !== req.user.id) {
       const name = req.user.displayName;
-      const body = (plan: string) => (kept.length ? `${name} kept ${keptWords(kept)} on during ${plan}` : `${name} paused all your tasks during ${plan}`);
+      const body = (plan: string) => (kept.length ? `${name} kept ${keptWords(kept)} on during ${plan}` : `${name} skipped all your tasks during ${plan}`);
       const push = { title: "Fealty", body: body("your plan"), data: { type: "event_changed", eventId: e.id }, tag: planTag(e) };
       await sendWithWords(db, notifier, [e.authorId], push, { ...push, body: body(e.title) });
     }

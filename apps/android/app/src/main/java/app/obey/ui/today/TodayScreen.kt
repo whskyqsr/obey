@@ -20,7 +20,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Gavel
@@ -442,9 +442,9 @@ fun TodayScreen(
                     if (pauseAsks.isNotEmpty()) add(
                         InboxGroup(
                             key = "pause",
-                            icon = Icons.Outlined.PauseCircle,
+                            icon = Icons.Outlined.SkipNext,
                             tone = InboxTone.Tertiary,
-                            title = if (pauseAsks.map { it.authorId }.toSet().size == 1) "${nameOr(pauseAsks[0].authorId)} asks to pause tasks" else "Asks to pause tasks",
+                            title = if (pauseAsks.map { it.authorId }.toSet().size == 1) "${nameOr(pauseAsks[0].authorId)} asks to skip tasks" else "Asks to skip tasks",
                             subtitle = pauseAsks.joinToString(", ") { it.title },
                             count = pauseAsks.size,
                             body = { pauseAsks.forEach { e -> PauseAskCard(e) { approve, keep -> vm.answerPause(e, approve, keep) } } },

@@ -289,8 +289,8 @@ fun PauseAskCard(event: CalendarEvent, onAnswer: (Boolean, List<String>) -> Unit
 fun listed(words: List<String>): String = if (words.size < 2) words.firstOrNull().orEmpty() else words.dropLast(1).joinToString(", ") + " and " + words.last()
 
 /**
- * A Dominant's answer to an ask to pause tasks during a plan (pause them, keep some on, or not now), or, once they're
- * paused, their change to which tasks stay on ([onKeep]; null hides it).
+ * A Dominant's answer to an ask to skip tasks during a plan (skip them, keep some on, or not now), or, once they're
+ * skipped, their change to which tasks stay on ([onKeep]; null hides it).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -307,7 +307,7 @@ fun PauseAnswer(event: CalendarEvent, busy: Boolean, onAnswer: (Boolean, List<St
             return
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onAnswer(true, emptyList()) }, enabled = !busy) { Text("Pause them") }
+            Button(onClick = { onAnswer(true, emptyList()) }, enabled = !busy) { Text("Skip them") }
             if (event.pausable.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { keep = event.keptSeriesIds; picking = true },
@@ -335,7 +335,7 @@ fun PauseAnswer(event: CalendarEvent, busy: Boolean, onAnswer: (Boolean, List<St
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (asked) {
-                Button(onClick = { picking = false; onAnswer(true, keep) }, enabled = !busy) { Text(if (keep.isEmpty()) "Pause them" else "Pause the rest") }
+                Button(onClick = { picking = false; onAnswer(true, keep) }, enabled = !busy) { Text(if (keep.isEmpty()) "Skip them" else "Skip the rest") }
             } else {
                 Button(onClick = { picking = false; onKeep?.invoke(keep) }, enabled = !busy) { Text("Save") }
             }

@@ -398,6 +398,12 @@ class TaskHistoryViewModel @Inject constructor(
         say("History updated")
         refresh()
     }
+
+    fun unskip(entry: HistoryEntry) = action {
+        api.unskip(entry.id)
+        say("Unskipped")
+        refresh()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -423,7 +429,7 @@ fun TaskHistoryScreen(onBack: () -> Unit, vm: TaskHistoryViewModel = hiltViewMod
                 Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Text("History", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(bottom = 8.dp))
-                TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null)
+                TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null, if (vm.canManage) vm::unskip else null)
                 Spacer(Modifier.height(32.dp))
             }
         }

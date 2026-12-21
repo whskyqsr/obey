@@ -391,7 +391,7 @@ class TodayViewModel @Inject constructor(
     fun answerPause(e: app.obey.api.CalendarEvent, approve: Boolean, keep: List<String> = emptyList()) = action {
         _pauseAsks.value = _pauseAsks.value.filter { it.id != e.id }
         api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve, keep))
-        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are paused" else "Tasks paused")
+        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are skipped" else "Tasks skipped")
     }
 
     fun seenDelay(d: app.obey.api.DelayUsed) = action {

@@ -111,7 +111,7 @@ export function SwapDialog({ open, onClose }: { open: boolean; onClose(): void }
         <Switch
           checked={pause}
           onChange={setPause}
-          label={`Pause ${subName} tasks meanwhile`}
+          label={`Skip ${subName} tasks meanwhile`}
           help={timed ? "They pick up again when you swap back" : "They pick up again when either of you swaps back"}
         />
         <p className="text-body-small">
@@ -161,7 +161,7 @@ export function EndSwapDialog({ open, onClose, swap }: { open: boolean; onClose(
       }
     >
       {active
-        ? `${back}${swap.pauseTasks ? " Paused tasks pick up again." : ""} ${memberName(other)} gets a notification.`
+        ? `${back}${swap.pauseTasks ? " Skipped tasks pick up again." : ""} ${memberName(other)} gets a notification.`
         : `${memberName(other)} won't be asked any more.`}
     </Dialog>
   );
@@ -193,7 +193,7 @@ export function RoleSwapCard() {
           <div className="text-title-medium">{memberName(other)} asked to swap roles</div>
           <p className="text-body-medium">
             You'd be {willBe} {swap.endsAt ? `until ${fmtSwapEnd(swap.endsAt)}` : "until one of you swaps back"}.
-            {pausesMine ? " Your tasks pause until then." : swap.pauseTasks ? ` ${memberName(other)}'s tasks pause until then.` : ""}
+            {pausesMine ? " Your tasks are skipped until then." : swap.pauseTasks ? ` ${memberName(other)}'s tasks are skipped until then.` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button
@@ -229,7 +229,7 @@ export function RoleSwapCard() {
         : "Until one of you swaps back"
       : [
           otherIsDom ? `${memberName(other)} is the Dominant for now` : "You're the Dominant for now",
-          swap.pauseTasks ? (mine?.role === "dominant" ? "your own tasks are paused" : `${memberName(other)}'s tasks are paused`) : null,
+          swap.pauseTasks ? (mine?.role === "dominant" ? "your own tasks are skipped" : `${memberName(other)}'s tasks are skipped`) : null,
         ]
           .filter(Boolean)
           .join(" · ");

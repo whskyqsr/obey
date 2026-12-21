@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { useEditOccurrence, useTaskHistory } from "../api/hooks";
+import { useEditOccurrence, useTaskHistory, useUnskip } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { HistoryEntry } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { Button, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
 
-type Fixable = "completed" | "missed" | "excused";
+/** What a Dominant can set a past entry to; "cancelled" (Skipped) only as where a skipped one starts. */
+type Fixable = "completed" | "missed" | "excused" | "cancelled";
 
 const LABEL: Record<HistoryEntry["status"], { label: string; tone: "primary" | "error" | "tertiary" | "neutral" }> = {
   pending: { label: "To do", tone: "neutral" },
@@ -23,7 +24,7 @@ const toLocalInput = (iso: string) => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
-/** Past occurrences of a task. A Dominant can tap one to correct it. */
+/** Past occurrences of a task, and skipped ones to come. A Dominant can tap one to correct it, or bring a skip back. */
 export function TaskHistory({ taskId }: { taskId: string }) {
   const { rel, me, isDom, memberName, features } = useRel();
   const history = useTaskHistory(rel.id, taskId);
@@ -43,7 +44,7 @@ export function TaskHistory({ taskId }: { taskId: string }) {
               <li key={h.id}>
                 <button
                   type="button"
-                  disabled={!isDom || h.status === "cancelled"}
+                  disabled={!isDom}
                   onClick={() => setEditing(h)}
                   className="state-layer state-row flex w-full items-center gap-3 py-4 text-left disabled:cursor-default"
                 >
@@ -77,7 +78,12 @@ export function TaskHistory({ taskId }: { taskId: string }) {
           Show older
         </Button>
       )}
-      {editing && <EditEntry entry={editing} onClose={() => setEditing(null)} />}
+      {editing &&
+        (editing.status === "cancelled" && new Date(editing.dueAt) > new Date() ? (
+          <UnskipEntry entry={editing} onClose={() => setEditing(null)} />
+        ) : (
+          <EditEntry entry={editing} onClose={() => setEditing(null)} />
+        ))}
     </section>
   );
 }
@@ -95,7 +101,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
       {
         id: entry.id,
         change: {
-          status,
+          status: status as Exclude<Fixable, "cancelled">,
           ...(status === "completed" && doneAt ? { completedAt: new Date(doneAt).toISOString() } : {}),
           noteMd: note.trim() ? note : null,
         },
@@ -120,7 +126,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           <Button variant="text" onClick={onClose}>
             Cancel
           </Button>
-          <Button busy={edit.isPending} onClick={save}>
+          <Button busy={edit.isPending} disabled={status === "cancelled"} onClick={save}>
             Save
           </Button>
         </>
@@ -134,12 +140,42 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
             { value: "completed", label: "Done" },
             { value: "missed", label: "Missed" },
             { value: "excused", label: "Excused" },
+            ...(entry.status === "cancelled" ? [{ value: "cancelled" as const, label: "Skipped" }] : []),
           ]}
           className="w-full"
         />
         {status === "completed" && <TextField label="Done at" type="datetime-local" value={doneAt} onChange={(e) => setDoneAt(e.target.value)} />}
         <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
+    </Dialog>
+  );
+}
+
+/** A skipped due date still to come: a Dominant can bring it back, due as before. */
+function UnskipEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void }) {
+  const { rel } = useRel();
+  const snack = useSnackbar();
+  const unskip = useUnskip(rel.id);
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Unskip ${fmtDate(entry.originalDate, { weekday: "short", month: "short", day: "numeric" })}?`}
+      actions={
+        <>
+          <Button variant="text" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            busy={unskip.isPending}
+            onClick={() => unskip.mutate(entry.id, { onSuccess: () => (snack("Unskipped"), onClose()), onError: (e) => snack(errorMessage(e)) })}
+          >
+            Unskip
+          </Button>
+        </>
+      }
+    >
+      <p className="text-body-large text-on-surface-variant">Due {fmtDateTime(entry.dueAt)}.</p>
     </Dialog>
   );
 }

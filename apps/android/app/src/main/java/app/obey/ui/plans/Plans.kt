@@ -221,7 +221,7 @@ class PlanViewModel @Inject constructor(
     /** A Dominant pausing the tasks during someone's plan, or not. */
     fun answerPause(e: CalendarEvent, approve: Boolean, keep: List<String>, onDone: (CalendarEvent) -> Unit) = action {
         val updated = api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve, keep))
-        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are paused" else "Tasks paused")
+        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are skipped" else "Tasks skipped")
         onDone(updated)
     }
 
@@ -427,10 +427,17 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     current.noteMd?.let { Text(it, Modifier.fillMaxWidth().drawBehind { drawRect(c.outlineVariant, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp)) }
                     if (current.pauseTasks) {
                         val kept = current.pausable.filter { it.seriesId in current.keptSeriesIds }.map { it.title }
+                        // Names what it skips while there's still something to come; kept tasks stay on.
+                        val skipped = current.pausable.filter { it.seriesId !in current.keptSeriesIds }.map { it.title }
+                        val stays = if (kept.isEmpty()) "" else " ${app.obey.ui.today.listed(kept)} ${if (kept.size == 1) "stays" else "stay"} on."
                         val line = when (current.pauseStatus) {
-                            "approved" -> if (kept.isEmpty()) "Tasks during it are paused." else "Tasks during it are paused, except ${app.obey.ui.today.listed(kept)}."
-                            "asked" -> if (mine) "Waiting for $askWho to pause tasks during it." else "${session?.nameOf(current.authorId) ?: "They"} asks to pause tasks during it."
-                            else -> if (mine) "$askWho said no to pausing tasks during it." else "You said no to pausing tasks during it."
+                            "approved" -> when {
+                                skipped.isNotEmpty() -> "Skips ${app.obey.ui.today.listed(skipped)}.$stays"
+                                kept.isEmpty() -> "Tasks during it are skipped."
+                                else -> "Tasks during it are skipped, except ${app.obey.ui.today.listed(kept)}."
+                            }
+                            "asked" -> if (mine) "Waiting for $askWho to skip tasks during it." else "${session?.nameOf(current.authorId) ?: "They"} asks to skip tasks during it."
+                            else -> if (mine) "$askWho said no to skipping tasks during it." else "You said no to skipping tasks during it."
                         }
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
@@ -562,7 +569,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                             { choosingRepeat = true },
                             check = true,
                         )
-                        app.obey.ui.common.LettersChip("Pause tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
+                        app.obey.ui.common.LettersChip("Skip tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
                     }
                 }
                 if (current?.seriesId != null) {

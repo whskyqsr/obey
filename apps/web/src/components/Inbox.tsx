@@ -289,9 +289,9 @@ export function TodayInbox() {
   if (asks.length) {
     groups.push({
       key: "pause",
-      icon: "pause_circle",
+      icon: "skip_next",
       tone: "tertiary",
-      title: new Set(asks.map((e) => e.authorId)).size === 1 ? `${memberName(asks[0]!.authorId)} asks to pause tasks` : "Asks to pause tasks",
+      title: new Set(asks.map((e) => e.authorId)).size === 1 ? `${memberName(asks[0]!.authorId)} asks to skip tasks` : "Asks to skip tasks",
       sub: names(asks.map((e) => e.title)),
       count: asks.length,
       body: (
@@ -502,7 +502,7 @@ function DelayRow({ d, onSeen }: { d: DelayUsed; onSeen(): void }) {
   );
 }
 
-/** A plan someone asked to pause their tasks during: pause them, keep some on, or not. */
+/** A plan someone asked to skip their tasks during: skip them, keep some on, or not. */
 function PauseAskRow({ e }: { e: CalendarEvent }) {
   return (
     <div className="flex flex-col gap-3 py-3">

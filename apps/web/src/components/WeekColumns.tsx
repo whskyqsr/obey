@@ -33,8 +33,7 @@ function taskState(o: Occurrence): DiamondState {
   if (o.status === "completed") return "done";
   if (o.status === "missed" || isOverdue(o)) return "owed";
   if (o.status === "submitted") return "waiting";
-  // A plan pauses it: it'll be excused, so it reads as off already.
-  if (o.status === "excused" || o.planPaused) return "off";
+  if (o.status === "excused") return "off";
   return "open";
 }
 
@@ -105,7 +104,7 @@ export function WeekColumns({
         key={o.id}
         type="button"
         onClick={() => onOpenTask(o)}
-        title={[o.planPaused ? "paused" : null, isAllDayDue(o.dueAt) ? null : fmtTime(o.dueAt)].filter(Boolean).join(" · ") || undefined}
+        title={isAllDayDue(o.dueAt) ? undefined : fmtTime(o.dueAt)}
         className="state-layer -mx-1 flex items-start gap-2 rounded-sm px-1 py-1 text-left"
       >
         <Diamond state={state} size={10} className="mt-1 shrink-0" />

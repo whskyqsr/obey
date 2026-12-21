@@ -142,8 +142,8 @@ fun RoleSwapCard(session: Session, vm: RoleSwapViewModel = hiltViewModel()) {
         val until = swap.endsAt?.let { "until ${formatSwapEnd(it)}" } ?: "until one of you swaps back"
         val pauses = when {
             !swap.pauseTasks -> ""
-            mine == Role.Submissive -> " Your tasks pause until then."
-            else -> " $otherName's tasks pause until then."
+            mine == Role.Submissive -> " Your tasks are skipped until then."
+            else -> " $otherName's tasks are skipped until then."
         }
         Surface(color = androidx.compose.ui.graphics.Color.Transparent, contentColor = c.onSurface, border = androidx.compose.foundation.BorderStroke(1.dp, c.primary), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +169,7 @@ fun RoleSwapCard(session: Session, vm: RoleSwapViewModel = hiltViewModel()) {
     } else {
         listOfNotNull(
             if (otherIsDom) "$otherName is the Dominant for now" else "You're the Dominant for now",
-            if (!swap.pauseTasks) null else if (mine == Role.Dominant) "your own tasks are paused" else "$otherName's tasks are paused",
+            if (!swap.pauseTasks) null else if (mine == Role.Dominant) "your own tasks are skipped" else "$otherName's tasks are skipped",
         ).joinToString(" · ")
     }
     Surface(color = androidx.compose.ui.graphics.Color.Transparent, contentColor = c.onSurface, border = androidx.compose.foundation.BorderStroke(1.dp, c.primary), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -194,7 +194,7 @@ fun EndSwapDialog(session: Session, swap: RoleSwap, onDismiss: () -> Unit, vm: R
     val other = session.nameOf(if (swap.requestedBy == session.userId) swap.partnerId else swap.requestedBy)
     val text = if (swap.active) {
         val back = if (session.myRole == Role.Submissive) "You go back to being the Dominant and $other the submissive." else "$other goes back to being the Dominant and you the submissive."
-        "$back${if (swap.pauseTasks) " Paused tasks pick up again." else ""} $other gets a notification."
+        "$back${if (swap.pauseTasks) " Skipped tasks pick up again." else ""} $other gets a notification."
     } else {
         "$other won't be asked any more."
     }
@@ -274,7 +274,7 @@ fun SwapSheet(session: Session, onDismiss: () -> Unit, vm: RoleSwapViewModel = h
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Pause $subName tasks meanwhile", style = MaterialTheme.typography.bodyLarge)
+                    Text("Skip $subName tasks meanwhile", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         if (timed) "They pick up again when you swap back" else "They pick up again when either of you swaps back",
                         style = MaterialTheme.typography.bodyMedium,

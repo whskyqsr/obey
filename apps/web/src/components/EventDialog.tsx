@@ -277,8 +277,8 @@ const listed = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${wo
 const keptTitles = (e: CalendarEvent) => e.pausable.filter((t) => e.keptSeriesIds.includes(t.seriesId)).map((t) => t.title);
 
 /**
- * A Dominant's answer to an ask to pause tasks during a plan (pause them, keep some on, or not now), or, once they're
- * paused, their change to which tasks stay on.
+ * A Dominant's answer to an ask to skip tasks during a plan (skip them, keep some on, or not now), or, once they're
+ * skipped, their change to which tasks stay on.
  */
 export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: CalendarEvent): void }) {
   const { rel } = useRel();
@@ -292,7 +292,7 @@ export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: Cale
   const done = (res: CalendarEvent, word: string) => (setPicking(false), onDone?.(res), snack(word));
   const fail = (err: unknown) => snack(errorMessage(err));
   const decide = (approve: boolean, kept: string[] = []) =>
-    answer.mutate({ id: e.id, approve, keep: kept }, { onSuccess: (res) => done(res, !approve ? "Tasks stay on" : kept.length ? "The rest are paused" : "Tasks paused"), onError: fail });
+    answer.mutate({ id: e.id, approve, keep: kept }, { onSuccess: (res) => done(res, !approve ? "Tasks stay on" : kept.length ? "The rest are skipped" : "Tasks skipped"), onError: fail });
   const save = () => keepTasks.mutate({ id: e.id, keep }, { onSuccess: (res) => done(res, "Saved"), onError: fail });
 
   if (!picking) {
@@ -307,7 +307,7 @@ export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: Cale
     return (
       <div className="flex flex-wrap gap-2">
         <Button busy={answer.isPending} onClick={() => decide(true)}>
-          Pause them
+          Skip them
         </Button>
         {e.pausable.length > 0 && (
           <Button variant="outlined" disabled={busy} onClick={() => (setKeep(e.keptSeriesIds), setPicking(true))}>
@@ -336,7 +336,7 @@ export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: Cale
       <div className="flex flex-wrap gap-2">
         {asked ? (
           <Button busy={answer.isPending} onClick={() => decide(true, keep)}>
-            {keep.length ? "Pause the rest" : "Pause them"}
+            {keep.length ? "Skip the rest" : "Skip them"}
           </Button>
         ) : (
           <Button busy={keepTasks.isPending} onClick={save}>
@@ -351,19 +351,24 @@ export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: Cale
   );
 }
 
-/** Whether a plan's tasks are paused, waiting on a Dominant, or turned down. */
+/** Whether a plan's tasks are skipped, waiting on a Dominant, or turned down. */
 function PauseLine({ e, mine, who, author }: { e: CalendarEvent; mine: boolean; who: string; author: string }) {
   const kept = keptTitles(e);
+  // Names what it skips while there's still something to come; kept tasks stay on.
+  const skipped = e.pausable.filter((t) => !e.keptSeriesIds.includes(t.seriesId)).map((t) => t.title);
+  const stays = kept.length ? ` ${listed(kept)} ${kept.length === 1 ? "stays" : "stay"} on.` : "";
   const text =
     e.pauseStatus === "approved"
-      ? kept.length
-        ? `Tasks during it are paused, except ${listed(kept)}.`
-        : "Tasks during it are paused."
+      ? skipped.length
+        ? `Skips ${listed(skipped)}.${stays}`
+        : kept.length
+          ? `Tasks during it are skipped, except ${listed(kept)}.`
+          : "Tasks during it are skipped."
       : e.pauseStatus === "asked"
         ? mine
-          ? `Waiting for ${who} to pause tasks during it.`
-          : `${author} asks to pause tasks during it.`
-        : `${mine ? who : "You"} said no to pausing tasks during it.`;
+          ? `Waiting for ${who} to skip tasks during it.`
+          : `${author} asks to skip tasks during it.`
+        : `${mine ? who : "You"} said no to skipping tasks during it.`;
   return <div className="text-body-medium text-on-surface-variant">{text}</div>;
 }
 
@@ -594,7 +599,7 @@ function PlanEditor({
                 </Chip>
               )}
               <Chip selected={draft.pause} onClick={() => set({ pause: !draft.pause })}>
-                Pause tasks during it
+                Skip tasks during it
               </Chip>
             </div>
           </section>

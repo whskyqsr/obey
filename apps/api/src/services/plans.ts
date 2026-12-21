@@ -78,7 +78,7 @@ export function allDayDates(startsAt: Date, endsAt: Date, zones: (string | null 
  * in on, unless a Dominant kept that task on. An all-day plan covers the whole of its days where the task is, read in
  * the task's own [zone].
  */
-export async function planPausedAt(db: Tx, relationshipId: string, userId: string, seriesId: string, at: Date, zone: string): Promise<boolean> {
+export async function planSkippedAt(db: Tx, relationshipId: string, userId: string, seriesId: string, at: Date, zone: string): Promise<boolean> {
   const day = localDate(at, zone);
   const [row] = await db
     .select({ id: calendarEvents.id })
@@ -99,13 +99,13 @@ export async function planPausedAt(db: Tx, relationshipId: string, userId: strin
   return !!row;
 }
 
-type PausingPlan = Pick<
+type SkippingPlan = Pick<
   typeof calendarEvents.$inferSelect,
   "authorId" | "withPartner" | "allDay" | "startsAt" | "endsAt" | "startDate" | "endDate" | "keptSeriesIds"
 >;
 
-/** Plans with approved paused tasks that overlap [from, to), for marking the tasks they pause. */
-export async function pausingPlans(db: Tx, relationshipId: string, from: Date, to: Date): Promise<PausingPlan[]> {
+/** Plans that skip tasks (approved) overlapping [from, to), for leaving those tasks out of lists. */
+export async function skippingPlans(db: Tx, relationshipId: string, from: Date, to: Date): Promise<SkippingPlan[]> {
   return db
     .select({
       authorId: calendarEvents.authorId,
@@ -128,8 +128,8 @@ export async function pausingPlans(db: Tx, relationshipId: string, from: Date, t
     );
 }
 
-/** Whether one of [plans] pauses a task due at [at]: the same test as planPausedAt, without a query per task. */
-export function pausedByPlans(plans: PausingPlan[], userId: string, seriesId: string, at: Date, zone: string): boolean {
+/** Whether one of [plans] skips a task due at [at]: the same test as planSkippedAt, without a query per task. */
+export function skippedByPlans(plans: SkippingPlan[], userId: string, seriesId: string, at: Date, zone: string): boolean {
   const day = localDate(at, zone);
   return plans.some(
     (e) =>
