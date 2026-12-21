@@ -1930,6 +1930,30 @@ describe("calendar events", () => {
     expect((await dom.put(`/events/${asked.body.id}/kept`, { keep: [night.id] })).body.pausable).toHaveLength(1);
     expect((await sub.get(`/relationships/${relId}/occurrences?from=2026-12-05&to=2026-12-05`)).body).toHaveLength(1);
   });
+  it("pauses a task until a Dominant resumes it, with nothing due or counted meanwhile", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const t = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { schedule: { start: "2026-10-16", rule: { freq: "daily" } } }))).body; // 21:00 daily
+    const days = async (from: string, to: string) => (await sub.get(`/relationships/${relId}/occurrences?from=${from}&to=${to}`)).body as { status: string }[];
+    expect(await days("2026-10-16", "2026-10-18")).toHaveLength(3);
+
+    expect((await sub.post(`/tasks/${t.id}/pause`, {})).status).toBe(403);
+    const paused = await dom.post(`/tasks/${t.id}/pause`, {});
+    expect(paused.body.pausedAt).not.toBeNull();
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom paused “Kneel and write lines”");
+    expect(await days("2026-10-16", "2026-10-18")).toHaveLength(0);
+    expect((await sub.get(`/relationships/${relId}/tasks`)).body[0].pausedAt).not.toBeNull();
+
+    // Two days pass: nothing missed, skipped or counted.
+    ctx.clock.now = new Date("2026-10-18T12:00:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, { materializeDays: 14, reminderLeadMinutes: 30 });
+    expect((await dom.get(`/tasks/${t.id}/history`)).body).toEqual([]);
+
+    const resumed = await dom.post(`/tasks/${t.id}/resume`, {});
+    expect(resumed.body.pausedAt).toBeNull();
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom resumed “Kneel and write lines”");
+    expect((await days("2026-10-16", "2026-10-19")).map((o) => o.status)).toEqual(["pending", "pending"]);
+    ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+  });
   it("leaves tasks due when a Dominant says no to skipping them", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId));

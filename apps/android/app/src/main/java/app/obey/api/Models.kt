@@ -419,6 +419,8 @@ data class Task(
     /** Set when this one-off task is a consequence handed out on its own. */
     val assignedConsequenceId: String? = null,
     val active: Boolean,
+    /** Set while a Dominant has it paused: nothing comes due until they resume it. */
+    val pausedAt: String? = null,
     /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
     val draft: Boolean = false,
     val createdBy: String,

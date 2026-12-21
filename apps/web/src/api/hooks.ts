@@ -354,6 +354,15 @@ export function useSendDrafts(rel: string) {
   });
 }
 
+/** A Dominant pauses a task until they resume it, or resumes it. */
+export function usePauseTask(rel: string) {
+  const invalidate = useInvalidateRel(rel);
+  return useMutation({
+    mutationFn: ({ id, pause }: { id: string; pause: boolean }) => api<Task>(`/tasks/${id}/${pause ? "pause" : "resume"}`, { method: "POST", body: {} }),
+    onSuccess: () => invalidate(),
+  });
+}
+
 export function useDeleteTask(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({

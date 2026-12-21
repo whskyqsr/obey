@@ -34,7 +34,7 @@ const maxDate = (a: PlainDate, b: PlainDate) => (a > b ? a : b);
  * (series, original_date) key means re-running never duplicates or resurrects a moved occurrence.
  */
 export async function materializeSeries(db: Tx, series: Series, through: PlainDate, now: Date): Promise<void> {
-  if (!series.active || series.draft) return;
+  if (!series.active || series.draft || series.pausedAt) return;
   const { schedule } = series;
   let dates: PlainDate[];
   if (!schedule.rule) {
@@ -57,6 +57,30 @@ export async function materializeSeries(db: Tx, series: Series, through: PlainDa
       }),
     )
     .onConflictDoNothing();
+}
+
+/**
+ * Makes a resumed task's due dates again. One that repeats from its last completion gets its next one today (or
+ * tomorrow, once today's time has passed), since its pending one went when it was paused.
+ */
+export async function resumeSeries(db: Tx, series: Series, through: PlainDate, now: Date): Promise<void> {
+  if (series.schedule.rule && series.schedule.anchor === "completion") {
+    const [open] = await db
+      .select({ id: occurrences.id })
+      .from(occurrences)
+      .where(and(eq(occurrences.seriesId, series.id), eq(occurrences.status, "pending")))
+      .limit(1);
+    if (open) return;
+    const today = localDate(now, series.timezone);
+    for (const date of [today, addDays(today, 1), addDays(today, 2)]) {
+      const due = dueInstant(date, series.dueTime, series.timezone);
+      if (due <= now) continue;
+      const made = await db.insert(occurrences).values({ seriesId: series.id, originalDate: date, dueAt: due, originalDueAt: due }).onConflictDoNothing().returning({ id: occurrences.id });
+      if (made.length) return;
+    }
+    return;
+  }
+  await materializeSeries(db, series, through, now);
 }
 
 export async function materializeRelationship(db: Tx, relationshipId: string, through: PlainDate, now: Date) {

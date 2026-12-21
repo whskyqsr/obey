@@ -428,6 +428,13 @@
       "when": 1797870405045,
       "tag": "0060_plan_kept_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797872374750,
+      "tag": "0061_task_paused_at",
+      "breakpoints": true
     }
   ]
 }

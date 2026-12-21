@@ -1,12 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { Occurrence, Task } from "../api/types";
-import { useDeleteTask, useOccurrences, useTaskStats, useTasks } from "../api/hooks";
+import { useDeleteTask, usePauseTask, useOccurrences, useTaskStats, useTasks } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { MarkdownEditor } from "../components/MarkdownEditor";
 import { OccurrenceCard, isOverdue } from "../components/OccurrenceCard";
 import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { TaskHistory } from "../components/TaskHistory";
-import { BackLink, Diamond, type DiamondState, ErrorBox, IconButton, Loading, OverflowMenu, useSnackbar, cx } from "../components/ui";
+import { BackLink, Button, Diamond, type DiamondState, ErrorBox, IconButton, Loading, OverflowMenu, useSnackbar, cx } from "../components/ui";
 import { addDays, daysBetween, fmtClock, fmtDate, fmtRelative, localDateOf, startOfWeek, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
@@ -38,6 +38,9 @@ function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
   const navigate = useNavigate();
   const snack = useSnackbar();
   const del = useDeleteTask(rel.id);
+  const pause = usePauseTask(rel.id);
+  const setPaused = (paused: boolean) =>
+    pause.mutate({ id: task.id, pause: paused }, { onSuccess: () => snack(paused ? "Paused" : "Resumed"), onError: (e) => snack(errorMessage(e)) });
   const [confirm, confirmEl] = useConfirm();
   const { byTask, query } = useCurrentOccurrences();
   const stats = useTaskStats(rel.id, task.id);
@@ -46,6 +49,9 @@ function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
 
   const menu = [
     ...(isDom ? [{ label: "Edit", icon: "edit", onClick: () => navigate({ to: "/tasks/$taskId/edit", params: { taskId: task.id } }) }] : []),
+    ...(isDom
+      ? [task.pausedAt ? { label: "Resume", icon: "play_arrow", onClick: () => setPaused(false) } : { label: "Pause", icon: "pause", onClick: () => setPaused(true) }]
+      : []),
     ...(isDom
       ? [
           {
@@ -76,7 +82,7 @@ function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
     task.assignedConsequenceId ? "consequence" : null,
     task.approvalRequired ? "approved by you" : null,
     task.proofRequired ? "with a photo" : null,
-    !task.active ? "paused" : null,
+    task.pausedAt ? "paused" : null,
   ].filter(Boolean);
   return (
     <div className="flex flex-col">
@@ -91,8 +97,18 @@ function TaskView({ task, onClose }: { task: Task; onClose?: () => void }) {
         <p className="mt-4 text-label-medium tracking-[0.12em] text-on-surface-variant uppercase">{eyebrow.join(" · ")}</p>
         <h1 className="mt-1 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">{task.title}</h1>
 
+        {task.pausedAt && (
+          <div className="mt-4 flex items-center gap-3">
+            <p className="flex-1 text-body-large text-on-surface-variant">Paused since {fmtDate(localDateOf(new Date(task.pausedAt)))}.</p>
+            {isDom && (
+              <Button variant="outlined" busy={pause.isPending} onClick={() => setPaused(false)}>
+                Resume
+              </Button>
+            )}
+          </div>
+        )}
         {query.isLoading && <Loading />}
-        {query.data && !current.length && <p className="mt-4 text-body-large text-on-surface-variant">Nothing due in the next week.</p>}
+        {query.data && !current.length && !task.pausedAt && <p className="mt-4 text-body-large text-on-surface-variant">Nothing due in the next week.</p>}
         <div className="mt-2 flex flex-col divide-y divide-outline-variant">
           {current.map((o) => (
             <OccurrenceCard key={o.id} o={o} plain linkTask={false} />

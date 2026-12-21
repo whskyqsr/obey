@@ -33,7 +33,7 @@ export function TasksPage() {
       .filter((t) => !t.draft)
       .filter((t) => !needle || t.title.toLowerCase().includes(needle) || t.summary.toLowerCase().includes(needle))
       .filter((t) =>
-        filter === "mine" ? t.assigneeId === me.user.id : filter === "theirs" ? t.assigneeId !== me.user.id : filter === "paused" ? !t.active : true,
+        filter === "mine" ? t.assigneeId === me.user.id : filter === "theirs" ? t.assigneeId !== me.user.id : filter === "paused" ? !!t.pausedAt : true,
       )
       .sort((a, b) => Number(b.active) - Number(a.active) || a.title.localeCompare(b.title));
   }, [tasks.data, q, filter, me.user.id]);
@@ -86,7 +86,7 @@ export function TasksPage() {
                     {!mine && others.length > 1 ? ` · ${memberName(t.assigneeId)}` : ""}
                   </span>
                 </span>
-                {!t.active && <span className="shrink-0 text-body-small text-on-surface-variant">paused</span>}
+                {t.pausedAt && <span className="shrink-0 text-body-small text-on-surface-variant">paused</span>}
               </button>
               <NowStatus occurrences={byTask.get(t.id) ?? []} mine={mine} onComplete={setCompleting} />
             </li>

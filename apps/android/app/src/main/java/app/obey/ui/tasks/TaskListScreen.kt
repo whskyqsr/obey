@@ -186,7 +186,7 @@ fun TaskListScreen(
                     when (filter) {
                         "mine" -> it.assigneeId == me
                         "theirs" -> it.assigneeId != me
-                        "paused" -> !it.active
+                        "paused" -> it.pausedAt != null
                         else -> true
                     }
                 }
@@ -222,7 +222,7 @@ fun TaskListScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (!t.active) Text("paused", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (t.pausedAt != null) Text("paused", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             NowStatus(current[t.id].orEmpty(), mine = t.assigneeId == me, onComplete = { o -> if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }, onCount = { o -> if (o.readyToSend) noting = o else vm.count(o, by = 1) { noting = it } })
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

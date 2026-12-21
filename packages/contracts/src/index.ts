@@ -291,6 +291,8 @@ export const task = taskInput.extend({
   /** Set when this task is a consequence assigned on its own, not a regular task. */
   assignedConsequenceId: id.nullable().default(null),
   active: z.boolean(),
+  /** Set while a Dominant has it paused: nothing comes due until they resume it. */
+  pausedAt: z.string().nullable().default(null),
   /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
   draft: z.boolean().default(false),
   createdBy: id,

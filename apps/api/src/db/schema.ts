@@ -333,6 +333,8 @@ export const taskSeries = pgTable(
       .default("default"),
     reminderText: text("reminder_text"),
     active: boolean("active").notNull().default(true),
+    /** Paused by a Dominant until they resume it: nothing comes due meanwhile, and nothing counts. */
+    pausedAt: ts("paused_at"),
     /** Added from a kit and waiting for the Dominant to look it over: no occurrences, and hidden from the assignee. */
     draft: boolean("draft").notNull().default(false),
     /** Set on the consequence handed out automatically for this missed occurrence; unique, so it's issued once. */

@@ -39,6 +39,7 @@ export const taskDto = (s: Series) => ({
   summary: describe(s.schedule),
   assignedConsequenceId: s.assignedConsequenceId,
   active: s.active,
+  pausedAt: isoOrNull(s.pausedAt),
   draft: s.draft,
   createdBy: s.createdBy,
   createdAt: iso(s.createdAt),
