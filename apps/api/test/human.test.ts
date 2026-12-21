@@ -146,6 +146,26 @@ describe("telling the Dominant I'm home", () => {
   });
 });
 
+describe("on-time stats", () => {
+  it("count a curfew night as on time when they got home before curfew, though it completes the next morning", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const home = { lat: 40.7128, lng: -74.006 };
+    const place = (await dom.post(`/relationships/${relId}/places`, { name: "Home", ...home })).body;
+    await dom.put(`/relationships/${relId}/curfew`, { enabled: true, assigneeId: subId, placeId: place.id, time: "22:00", until: "06:00", timezone: NY });
+    const night = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16&curfew=include`)).body.find((o: { curfew: boolean }) => o.curfew);
+    try {
+      ctx.clock.now = new Date("2026-10-17T01:15:00Z");
+      await sub.post(`/occurrences/${night.id}/arrive`, { kind: "enter", ...home, accuracyM: 30 });
+      ctx.clock.now = new Date("2026-10-17T10:30:00Z");
+      await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+      const stats = (await dom.get(`/relationships/${relId}/stats?days=7&zone=${encodeURIComponent(NY)}`)).body;
+      expect(stats.totals).toMatchObject({ done: 1, onTime: 1 });
+    } finally {
+      ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+    }
+  });
+});
+
 describe("redeemed rewards", () => {
   it("spend points at once and wait for the Dominant to mark them redeemed", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
