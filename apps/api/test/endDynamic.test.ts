@@ -32,8 +32,9 @@ describe("ending a dynamic", () => {
     // Asked for more time.
     expect((await sub.post(`/occurrences/${second.id}/reschedule`, { delayHours: 24, reason: "Working late" })).body.applied).toBe(false);
     // Asked to pause tasks during a plan.
-    const plan = { title: "Night out", startsAt: "2026-10-18T19:00:00-04:00", endsAt: "2026-10-18T23:00:00-04:00", pauseTasks: true };
-    expect((await sub.post(`/relationships/${relId}/events`, plan)).body.pauseStatus).toBe("asked");
+    const plan = { title: "Night out", startsAt: "2026-10-18T19:00:00-04:00", endsAt: "2026-10-18T23:00:00-04:00" };
+    const asked = (await sub.post(`/relationships/${relId}/events`, plan)).body;
+    await ctx.db.execute(sql`update calendar_events set pause_tasks = true, pause_status = 'asked' where id = ${asked.id}`);
     // An agreement waiting to be agreed.
     const { sections } = (await dom.get(`/relationships/${relId}/agreement/template`)).body;
     expect((await dom.post(`/relationships/${relId}/agreement`, { sections })).status).toBe(201);

@@ -442,6 +442,13 @@
       "when": 1797873670146,
       "tag": "0062_updates",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797873671146,
+      "tag": "0063_plans_skip_switch_off",
+      "breakpoints": true
     }
   ]
 }
