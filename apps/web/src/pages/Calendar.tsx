@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEvents, useOccurrences } from "../api/hooks";
 import type { CalendarEvent, Occurrence } from "../api/types";
-import { EventDialog, eventOn } from "../components/EventDialog";
+import { EventDialog, eventOn, eventWhen } from "../components/EventDialog";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { OccurrenceCard, isOverdue } from "../components/OccurrenceCard";
 import { Button, Diamond, Dialog, type DiamondState, ErrorBox, Fab, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
@@ -32,7 +32,8 @@ export function CalendarPage() {
   // Desktop gets a real calendar: an hourly week and a month with plans spanning their days.
   const desk = useMediaQuery("(min-width: 1024px)");
   const [anchor, setAnchor] = useState(today());
-  const [selected, setSelected] = useState(today());
+  // The month opens on the whole month; tap a day to see just it, and tap it again (or "All month") to go back.
+  const [selected, setSelected] = useState<string | null>(null);
 
   const days = view === "week" ? daysBetween(startOfWeek(anchor, weekStart), addDays(startOfWeek(anchor, weekStart), 6)) : monthGrid(anchor, weekStart);
   const from = days[0]!;
@@ -57,7 +58,10 @@ export function CalendarPage() {
     return map;
   }, [occ.data]);
 
-  const step = (dir: 1 | -1) => setAnchor((a) => (view === "week" ? addDays(a, 7 * dir) : addMonths(a, dir)));
+  const step = (dir: 1 | -1) => {
+    setAnchor((a) => (view === "week" ? addDays(a, 7 * dir) : addMonths(a, dir)));
+    if (view === "month") setSelected(null);
+  };
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
   // "Oct 18–24", or "Oct 25–Nov 1" across a month.
   const range = `${fmtDate(from, { month: "short", day: "numeric" })}–${sameMonth ? Number(to.slice(8)) : fmtDate(to, { month: "short", day: "numeric" })}`;
@@ -71,7 +75,7 @@ export function CalendarPage() {
   // Phone week rows start closed; tap a day to open it.
   const [openDay, setOpenDay] = useState("");
   const month = anchor.slice(0, 7);
-  const selectedItems = byDay.get(selected) ?? [];
+  const selectedItems = selected ? (byDay.get(selected) ?? []) : [];
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = occ.data?.find((o) => o.id === detailId);
   // Like a new calendar event: on the picked day in month view, else today if it's on screen, else the week's first day.
@@ -84,13 +88,13 @@ export function CalendarPage() {
       aria-label={view === "month" ? "Back to this month" : "Back to this week"}
       onClick={() => {
         setAnchor(t);
-        setSelected(t);
+        setSelected(null);
       }}
     >
       {view === "month" ? "This month" : "This week"}
     </Button>
   );
-  const newTaskDay = view === "month" ? selected : days.includes(t) ? t : from;
+  const newTaskDay = view === "month" ? (selected ?? (t.startsWith(month) ? t : `${month}-01`)) : days.includes(t) ? t : from;
 
   return (
     <>
@@ -157,7 +161,7 @@ export function CalendarPage() {
                   <button
                     key={d}
                     type="button"
-                    onClick={() => setSelected(d)}
+                    onClick={() => setSelected(on ? null : d)}
                     aria-pressed={on}
                     aria-label={fmtDate(d, { weekday: "long", month: "long", day: "numeric" })}
                     className={cx(
@@ -184,9 +188,24 @@ export function CalendarPage() {
             </div>
           </div>
           <section className="mt-6 border-t border-outline-variant pt-5 lg:mt-0 lg:border-t-0 lg:pt-2">
-            <h2 className="eyebrow mb-2">{fmtDate(selected, { weekday: "long", month: "short", day: "numeric" })}</h2>
+            <div className="mb-2 flex min-h-8 items-center justify-between gap-4">
+              <h2 className="eyebrow">{selected ? fmtDate(selected, { weekday: "long", month: "short", day: "numeric" }) : "All month"}</h2>
+              {selected && (
+                <Button variant="text" className="-my-2 -mr-3 px-3" onClick={() => setSelected(null)}>
+                  All month
+                </Button>
+              )}
+            </div>
             {occ.isLoading ? (
               <Loading />
+            ) : !selected ? (
+              <MonthOverview
+                month={month}
+                occurrences={(occ.data ?? []).filter((o) => o.status !== "cancelled")}
+                events={events.data ?? []}
+                onOpenTask={(o) => void navigate({ to: "/tasks/$taskId", params: { taskId: o.seriesId } })}
+                onOpenPlan={setPlan}
+              />
             ) : selectedItems.length || eventsOn(selected).length ? (
               <div className="flex flex-col">
                 {eventsOn(selected).map((e) => (
@@ -274,7 +293,7 @@ export function CalendarPage() {
       </Dialog>
       <EventDialog
         event={plan ?? null}
-        day={view === "month" ? selected : days.includes(t) ? t : from}
+        day={newTaskDay}
         open={plan !== undefined}
         onClose={() => setPlan(undefined)}
       />
@@ -298,17 +317,84 @@ export function CalendarPage() {
 }
 
 /** A plan: a rule down its side in its person's colour, so it never reads as a task. */
-function EventItem({ e, onOpen, large }: { e: CalendarEvent; onOpen(): void; large?: boolean }) {
+function EventItem({ e, onOpen, large, when }: { e: CalendarEvent; onOpen(): void; large?: boolean; when?: string }) {
   const { rel } = useRel();
   return (
     <button type="button" onClick={onOpen} className={cx("state-layer state-row flex w-full text-left", large ? "border-b border-outline-variant py-3" : "py-1")}>
       <span className={cx("min-w-0 flex-1 border-l-2", planTone(e, rel).rule, large ? "pl-4" : "pl-2")}>
         <span className={cx("line-clamp-2 block break-words text-on-surface", large ? "text-body-large" : "text-body-small")}>{e.title}</span>
         <span className={cx("block text-on-surface-variant", large ? "text-body-medium" : "text-label-small")}>
-          {e.allDay ? "All day" : `${fmtTime(e.startsAt)}–${fmtTime(e.endsAt)}`}
+          {when ?? (e.allDay ? "All day" : `${fmtTime(e.startsAt)}–${fmtTime(e.endsAt)}`)}
         </span>
       </span>
     </button>
+  );
+}
+
+/**
+ * The whole month at a glance, before a day is picked: its plans with their dates, then each task once, with how often it
+ * comes up ("every day", "4 times", or its date) or how many were missed.
+ */
+function MonthOverview({
+  month,
+  occurrences,
+  events,
+  onOpenTask,
+  onOpenPlan,
+}: {
+  month: string;
+  occurrences: Occurrence[];
+  events: CalendarEvent[];
+  onOpenTask(o: Occurrence): void;
+  onOpenPlan(e: CalendarEvent): void;
+}) {
+  const first = `${month}-01`;
+  const last = addDays(addMonths(first, 1), -1);
+  const lastDay = (e: CalendarEvent) => localDateOf(new Date(new Date(e.endsAt).getTime() - 1));
+  const plans = events
+    .filter((e) => localDateOf(new Date(e.startsAt)) <= last && lastDay(e) >= first)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const tasks = useMemo(() => {
+    const bySeries = new Map<string, Occurrence[]>();
+    for (const o of occurrences) {
+      if (!localDateOf(new Date(o.dueAt)).startsWith(month)) continue;
+      bySeries.set(o.seriesId, [...(bySeries.get(o.seriesId) ?? []), o]);
+    }
+    return [...bySeries.values()].map((list) => list.sort((a, b) => a.dueAt.localeCompare(b.dueAt))).sort((a, b) => a[0]!.dueAt.localeCompare(b[0]!.dueAt));
+  }, [occurrences, month]);
+  if (!plans.length && !tasks.length) return <p className="py-3 text-body-medium text-on-surface-variant">Nothing this month.</p>;
+  const daysInMonth = Number(last.slice(8));
+  return (
+    <div className="flex flex-col">
+      {plans.map((e) => (
+        <EventItem key={`${e.id}-${e.startsAt}`} e={e} onOpen={() => onOpenPlan(e)} large when={eventWhen(e)} />
+      ))}
+      {tasks.map((list) => {
+        const o = list[0]!;
+        const missed = list.filter((x) => dayState(x) === "owed").length;
+        const days = new Set(list.map((x) => localDateOf(new Date(x.dueAt)))).size;
+        const how =
+          missed > 0
+            ? `${missed} missed`
+            : days === daysInMonth
+              ? "every day"
+              : list.length === 1
+                ? fmtDate(localDateOf(new Date(o.dueAt)), { weekday: "short", month: "short", day: "numeric" })
+                : `${list.length} times`;
+        return (
+          <button
+            key={o.seriesId}
+            type="button"
+            onClick={() => onOpenTask(o)}
+            className="state-layer state-row flex w-full items-center gap-4 border-b border-outline-variant py-3.5 text-left last:border-b-0"
+          >
+            <Diamond state={monthState(list) ?? "open"} size={16} />
+            <span className="min-w-0 flex-1 text-body-large break-words text-on-surface">{o.title}</span>
+            <span className={cx("shrink-0 text-body-medium", missed ? "text-error" : "text-on-surface-variant")}>{how}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

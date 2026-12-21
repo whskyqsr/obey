@@ -253,6 +253,12 @@ fun PlanRow(e: CalendarEvent, day: LocalDate, tone: PlanTone, onOpen: () -> Unit
     PlanLine(e.title, e.dayLabel(day), tone.dot, onOpen)
 }
 
+/** A plan in the month's list, with its dates and times. */
+@Composable
+fun PlanSpanRow(e: CalendarEvent, tone: PlanTone, onOpen: () -> Unit) {
+    PlanLine(e.title, e.whenLabel(), tone.dot, onOpen)
+}
+
 /** An all-day or multi-day plan above a day's tasks, ruled the same way as [PlanRow]. */
 @Composable
 fun PlanChip(e: CalendarEvent, day: LocalDate, tone: PlanTone, onOpen: () -> Unit, modifier: Modifier = Modifier) {
