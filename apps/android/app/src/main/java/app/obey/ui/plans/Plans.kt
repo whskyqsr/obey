@@ -569,7 +569,9 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                             { choosingRepeat = true },
                             check = true,
                         )
-                        app.obey.ui.common.LettersChip("Skip tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
+                        // Plans no longer skip everything at once (Jake, 2026-12-21: each task is kept, moved or skipped from
+                        // the plan's list); one made that way can still be switched off.
+                        if (draft.pause) app.obey.ui.common.LettersChip("Skip tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
                     }
                 }
                 if (current?.seriesId != null) {
@@ -729,7 +731,9 @@ private class ClashPlan(items: List<Occurrence>, session: Session, private val e
     private val involved = e.withPartner || e.authorId == session.userId
     private val me = session.userId
     fun canMove(o: Occurrence) = !subBlocked && (isDom || o.assigneeId == me)
-    fun canAct(o: Occurrence) = involved || canMove(o)
+    // Skipping always goes to a Dominant when a sub asks, so it doesn't depend on the dynamic's moving rule.
+    fun canSkip(o: Occurrence) = isDom || o.assigneeId == me
+    fun canAct(o: Occurrence) = involved || canMove(o) || canSkip(o)
     fun choiceOf(o: Occurrence) = form.choices[o.id]
     fun timeOf(o: Occurrence) = form.times[o.id] ?: afterPlan(o.dueAt, e)
     val picked = items.filter { canAct(it) && choiceOf(it) != null }
@@ -738,9 +742,13 @@ private class ClashPlan(items: List<Occurrence>, session: Session, private val e
     // One tap for the lot: a long plan can run into dozens of tasks.
     val actionable = items.filter { canAct(it) }
     val allMovable = actionable.all { canMove(it) }
+    val allSkippable = actionable.all { canSkip(it) }
 
     fun moveAll(vm: PlanViewModel, onChanged: () -> Unit) =
         vm.sortOut(e.id, emptyList(), actionable.map { PlanRescheduleItem(it.id, "move", afterPlan(it.dueAt, e).iso()) }, null) { onChanged() }
+
+    fun skipAll(vm: PlanViewModel, onChanged: () -> Unit) =
+        vm.sortOut(e.id, emptyList(), actionable.map { PlanRescheduleItem(it.id, "cancel") }, null) { onChanged() }
 
     fun keepAll(vm: PlanViewModel, onChanged: () -> Unit) = vm.sortOut(e.id, actionable.map { it.id }, emptyList(), null) { onChanged() }
 
@@ -872,8 +880,8 @@ private fun CurfewNotice(night: app.obey.api.CurfewCheckNight, end: Instant, can
 private val NUMBER_WORDS = mapOf(2 to "Two", 3 to "Three", 4 to "Four", 5 to "Five", 6 to "Six", 7 to "Seven", 8 to "Eight", 9 to "Nine", 10 to "Ten")
 
 /**
- * The tasks a plan runs into (mockup 58): move them all to after the plan, pick new times one by one, or keep them as
- * they are. A Dominant's choices apply at once; a sub's go out as one request.
+ * The tasks a plan runs into (mockup 58): move them all to after the plan, skip them, choose for each (keep, move or
+ * skip), or keep them as they are. A Dominant's choices apply at once; a sub's go out as one request.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -911,10 +919,8 @@ private fun ClashSheet(
                     if (pickingTimes && plan.canAct(o)) {
                         FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             app.obey.ui.common.LettersChip("Keep", plan.choiceOf(o) == ClashChoice.Keep, { form.choices[o.id] = ClashChoice.Keep })
-                            if (plan.canMove(o)) {
-                                app.obey.ui.common.LettersChip("Move", plan.choiceOf(o) == ClashChoice.Move, { form.choices[o.id] = ClashChoice.Move })
-                                app.obey.ui.common.LettersChip(if (plan.isDom) "Skip" else "Ask to skip", plan.choiceOf(o) == ClashChoice.Cancel, { form.choices[o.id] = ClashChoice.Cancel })
-                            }
+                            if (plan.canMove(o)) app.obey.ui.common.LettersChip("Move", plan.choiceOf(o) == ClashChoice.Move, { form.choices[o.id] = ClashChoice.Move })
+                            if (plan.canSkip(o)) app.obey.ui.common.LettersChip(if (plan.isDom) "Skip" else "Ask to skip", plan.choiceOf(o) == ClashChoice.Cancel, { form.choices[o.id] = ClashChoice.Cancel })
                         }
                         if (plan.choiceOf(o) == ClashChoice.Move) {
                             TextButton(onClick = { picking = o }, modifier = Modifier.padding(start = 20.dp)) {
@@ -929,15 +935,29 @@ private fun ClashSheet(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val full = Modifier.fillMaxWidth().height(48.dp)
                 if (!pickingTimes) {
+                    val outlined = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface)
+                    val outlinedColors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface)
                     if (plan.allMovable && plan.actionable.isNotEmpty()) {
                         Button(onClick = { plan.moveAll(vm) { onChanged(); onDismiss() } }, enabled = !busy, modifier = full) { Text("Move ${if (n == 1) "it" else "them"} to after ${formatTime(e.endsAt)}") }
+                    }
+                    if (plan.allSkippable && plan.actionable.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { plan.skipAll(vm) { onChanged(); onDismiss() } },
+                            enabled = !busy,
+                            modifier = full,
+                            shape = MaterialTheme.shapes.small,
+                            border = outlined,
+                            colors = outlinedColors,
+                        ) { Text("${if (plan.isDom) "Skip" else "Ask to skip"} ${if (n == 1) "it" else "them"}") }
+                    }
+                    if (plan.actionable.isNotEmpty()) {
                         OutlinedButton(
                             onClick = { pickingTimes = true },
                             modifier = full,
                             shape = MaterialTheme.shapes.small,
                             border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
                             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                        ) { Text(if (n == 1) "Pick a new time" else "Pick new times one by one") }
+                        ) { Text(if (n == 1) "Choose for it" else "Choose for each") }
                     }
                     if (plan.actionable.isNotEmpty()) {
                         TextButton(onClick = { plan.keepAll(vm) { onChanged(); onDismiss() } }, enabled = !busy, modifier = full) { Text(if (n == 1) "Keep it as it is" else "Keep them as they are", color = c.onSurface) }
