@@ -306,6 +306,7 @@ export const agreementRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       title: "Fealty",
       body: done ? `${req.user.displayName} agreed. Version ${v.number} of your agreement is in force` : `${req.user.displayName} agreed to version ${v.number} of your agreement`,
       data: { type: "agreement_agreed", versionId: v.id },
+      update: { relationshipId: v.relationshipId, byId: req.user.id },
     });
     return versionDto(db, done ?? v);
   });

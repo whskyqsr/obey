@@ -137,7 +137,12 @@ export const pointsRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       }
       return u;
     });
-    const push = { title: "Fealty", body: `${req.user.displayName} redeemed your reward`, data: { type: "reward_honored", rewardId: entry.rewardId ?? "" } };
+    const push = {
+      title: "Fealty",
+      body: `${req.user.displayName} redeemed your reward`,
+      data: { type: "reward_honored", rewardId: entry.rewardId ?? "" },
+      update: { relationshipId: entry.relationshipId, byId: req.user.id, body: `${req.user.displayName} gave you ${entry.note || "your reward"}${note ? `: “${note}”` : ""}` },
+    };
     await sendWithWords(db, deps.notifier, [entry.userId], push, note ? { ...push, body: `${push.body}: “${note}”` } : null);
     return ledgerDto(updated);
   });

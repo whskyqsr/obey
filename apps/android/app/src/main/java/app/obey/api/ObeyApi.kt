@@ -454,6 +454,13 @@ interface ObeyApi {
     @POST("relationships/{id}/library-changes/seen")
     suspend fun seenLibraryChanges(@Path("id") relationshipId: String, @Body body: SeenLibraryChangesInput)
 
+    /** A partner's answers and changes from the last week that I haven't hidden, newest first. */
+    @GET("relationships/{id}/updates")
+    suspend fun updates(@Path("id") relationshipId: String): List<Update>
+
+    @POST("relationships/{id}/updates/hide")
+    suspend fun hideUpdates(@Path("id") relationshipId: String, @Body body: HideUpdatesInput)
+
     // Notes
     @GET("relationships/{id}/notes")
     suspend fun notes(@Path("id") relationshipId: String): List<Note>

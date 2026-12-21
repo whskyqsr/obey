@@ -138,6 +138,7 @@ class TodayViewModel @Inject constructor(
             launch { loadForDom(relId) }
             launch { loadAgreement(relId) }
             launch { loadLibraryChanges(relId) }
+            launch { loadUpdates(relId) }
             launch { loadScenes(relId) }
             try {
                 val snap = snapshot(relId)
@@ -331,6 +332,26 @@ class TodayViewModel @Inject constructor(
         api.seenLibraryChanges(relId, app.obey.api.SeenLibraryChangesInput(ids))
         message?.let { say(it) }
         loadLibraryChanges(relId)
+    }
+
+    private val _updates = MutableStateFlow<List<app.obey.api.Update>>(emptyList())
+    /** A partner's answers and changes (approved, said no, gave a reward), so a push swiped away isn't lost; newest first. */
+    val updates: StateFlow<List<app.obey.api.Update>> = _updates.asStateFlow()
+
+    private suspend fun loadUpdates(relId: String) {
+        if (sessions.session?.relationship?.ended == true) {
+            _updates.value = emptyList()
+            return
+        }
+        runCatching { api.updates(relId) }.onSuccess { _updates.value = it }
+    }
+
+    /** Hides these updates from Today, one or all of them. */
+    fun hideUpdates(ids: List<String>) = action {
+        val relId = sessions.requireRelationshipId()
+        _updates.value = _updates.value.filter { it.id !in ids }
+        api.hideUpdates(relId, app.obey.api.HideUpdatesInput(ids))
+        loadUpdates(relId)
     }
 
     private val _scenes = MutableStateFlow<app.obey.ui.scenes.TodayScenes?>(null)

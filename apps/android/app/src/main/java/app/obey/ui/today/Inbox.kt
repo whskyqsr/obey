@@ -168,6 +168,18 @@ internal fun librarySummary(list: List<LibraryChange>, nameOf: (String) -> Strin
     return if (by.size == 1 && first != null) "${nameOf(first)} $parts" else "Changes: $parts"
 }
 
+/** A partner's answer or change, as the push said it but naming the task. [onOpen] opens the task it's about, if any. */
+@Composable
+fun UpdateRow(update: app.obey.api.Update, onOpen: (() -> Unit)?, onHide: () -> Unit) {
+    ListItem(
+        modifier = if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier,
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        headlineContent = { Text(update.body) },
+        supportingContent = { Text(dayAndTime(update.createdAt)) },
+        trailingContent = { IconButton(onClick = onHide) { Icon(Icons.Outlined.Close, "Hide") } },
+    )
+}
+
 /** A rule or protocol someone else changed, until it's marked seen. [onOpen] is null for one that was removed. */
 @Composable
 fun LibraryChangeRow(change: LibraryChange, name: String, onOpen: (() -> Unit)?, onSeen: () -> Unit) {

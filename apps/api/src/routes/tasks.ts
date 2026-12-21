@@ -272,7 +272,12 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     }
     const series = (await db.transaction((tx) => issueConsequence(tx, c, { ...body, createdBy: req.user.id }, deps.now())))!;
     if (series.assigneeId !== req.user.id)
-      await notifier.send([series.assigneeId], { title: "Fealty", body: `${req.user.displayName} gave you a consequence`, data: { type: "task_assigned", taskId: series.id } });
+      await notifier.send([series.assigneeId], {
+        title: "Fealty",
+        body: `${req.user.displayName} gave you a consequence`,
+        data: { type: "task_assigned", taskId: series.id },
+        update: { relationshipId: series.relationshipId, byId: req.user.id, body: `${req.user.displayName} gave you a consequence: ${series.title}`, taskId: series.id },
+      });
     reply.status(201);
     return taskDto(series);
   });
@@ -563,6 +568,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         title: "Fealty",
         body: `${req.user.displayName} updated your task history`,
         data: { type: "occurrence_edited", occurrenceId: occ.id },
+        update: { relationshipId: series.relationshipId, byId: req.user.id, body: `${req.user.displayName} changed ${series.title} in its history`, taskId: series.id },
       });
     }
     return occurrenceDto(updated, series);
@@ -695,6 +701,12 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       title: "Fealty",
       body: body.approve ? `${req.user.displayName} approved your task` : `${req.user.displayName} sent your task back`,
       data: { type: "occurrence_reviewed", occurrenceId: occ.id },
+      update: {
+        relationshipId: series.relationshipId,
+        byId: req.user.id,
+        body: `${req.user.displayName} ${body.approve ? `approved ${series.title}` : `sent ${series.title} back`}${body.comment ? `: “${body.comment}”` : ""}`,
+        taskId: series.id,
+      },
     };
     // The comment left with the review rides along for someone who lets partners' words onto their lock screen.
     await sendWithWords(db, notifier, [series.assigneeId], push, body.comment ? { ...push, body: `${push.body}: “${body.comment}”` } : null);
@@ -713,7 +725,12 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         data: { type: "reschedule_requested", requestId: result.request.id },
       });
     } else if (req.user.id !== series.assigneeId) {
-      await notifier.send([series.assigneeId], { title: "Fealty", body: `${req.user.displayName} changed a deadline`, data: { type: "rescheduled", occurrenceId: result.occurrence.id } });
+      await notifier.send([series.assigneeId], {
+        title: "Fealty",
+        body: `${req.user.displayName} changed a deadline`,
+        data: { type: "rescheduled", occurrenceId: result.occurrence.id },
+        update: { relationshipId: rel.id, byId: req.user.id, body: `${req.user.displayName} changed the deadline for ${series.title}`, taskId: series.id },
+      });
     } else if (result.request.usedAllowance) {
       await tellDelay(rel, req.user, result.request.reason);
     }
@@ -742,6 +759,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         title: "Fealty",
         body: `${req.user.displayName} skipped “${series.title}” for you`,
         data: { type: "rescheduled", occurrenceId: occ.id },
+        update: { relationshipId: rel.id, byId: req.user.id, body: `${req.user.displayName} skipped ${series.title} for you`, taskId: series.id },
       });
     }
     return {
@@ -825,7 +843,13 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       });
     }
     const changedFor = [...new Set(items.filter((it, i) => result.requests[i]!.status === "applied" && it.series.assigneeId !== req.user.id).map((it) => it.series.assigneeId))];
-    if (changedFor.length) await notifier.send(changedFor, { title: "Fealty", body: `${req.user.displayName} moved some of your tasks around a plan`, data: { type: "rescheduled" } });
+    if (changedFor.length)
+      await notifier.send(changedFor, {
+        title: "Fealty",
+        body: `${req.user.displayName} moved some of your tasks around a plan`,
+        data: { type: "rescheduled" },
+        update: { relationshipId: rel!.id, byId: req.user.id },
+      });
     return {
       applied: result.asked === 0,
       groupId: result.groupId,
@@ -920,6 +944,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       title: "Fealty",
       body: dueAt && approve ? `${req.user.displayName} rescheduled your task instead` : `${req.user.displayName} ${approve ? "OK'd" : "said no to"} ${what}`,
       data: { type: "reschedule_decided", requestId: request.id },
+      update: { relationshipId: request.relationshipId, byId: req.user.id, body: decidedLine(req.user.displayName, request.kind, approve, !!dueAt, results.map((r) => r.series.title)), taskId: n === 1 ? results[0]!.series.id : null },
     };
     await sendWithWords(db, notifier, [request.requestedBy], push, dueAt && approve ? { ...push, body: `${req.user.displayName} rescheduled ${results[0]!.series.title} instead` } : null);
     const dtos = results.map((x) => ({ request: rescheduleDto(x.request, x.series.title), occurrence: occurrenceDto(x.occurrence, x.series) }));
@@ -928,3 +953,11 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     return { ...tapped, requests: dtos.map((d) => d.request), occurrences: dtos.map((d) => d.occurrence) };
   });
 };
+
+/** The in-app line for a Dominant's answer to a request for more time or a skip, naming the tasks. */
+export function decidedLine(by: string, kind: "move" | "cancel", approve: boolean, movedInstead: boolean, titles: string[]) {
+  const what = titles.length === 1 ? titles[0]! : `${titles.length} tasks`;
+  if (approve && movedInstead) return `${by} rescheduled ${what} instead`;
+  if (kind === "cancel") return `${by} ${approve ? "let you skip" : "said no to skipping"} ${what}`;
+  return `${by} ${approve ? "gave you more time for" : "said no to more time for"} ${what}`;
+}

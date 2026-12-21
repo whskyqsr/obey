@@ -181,11 +181,22 @@ export const chastityRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         .update(chastityLocks)
         .set({ status: declined ? "declined" : "cancelled", endedAt: now, endedBy: req.user.id })
         .where(eq(chastityLocks.id, lock.id));
-      if (declined) await notifier.send([lock.keyholderId], { title: "Fealty", body: `${req.user.displayName} said no to locking up`, data: { type: "chastity", relationshipId: lock.relationshipId } });
+      if (declined)
+        await notifier.send([lock.keyholderId], {
+          title: "Fealty",
+          body: `${req.user.displayName} said no to locking up`,
+          data: { type: "chastity", relationshipId: lock.relationshipId },
+          update: { relationshipId: lock.relationshipId, byId: req.user.id },
+        });
     } else if (lock.status === "active" || lock.status === "break") {
       keyholderOnly(lock, req.user.id);
       await db.transaction((tx) => endLock(tx, lock, req.user.id, "released", now));
-      await notifier.send([lock.wearerId], { title: "Fealty", body: `${req.user.displayName} released you`, data: { type: "chastity", relationshipId: lock.relationshipId } });
+      await notifier.send([lock.wearerId], {
+        title: "Fealty",
+        body: `${req.user.displayName} released you`,
+        data: { type: "chastity", relationshipId: lock.relationshipId },
+        update: { relationshipId: lock.relationshipId, byId: req.user.id },
+      });
     } else throw new HttpError(409, "this lock is already over");
     reply.status(204);
   });
@@ -199,7 +210,12 @@ export const chastityRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const e = await db.transaction((tx) => changeLockTime(tx, lock, body.minutes, { note: body.note || null, byId: req.user.id }, deps.now()));
     if (!e) throw new HttpError(409, "the lock isn't running");
     const what = lock.hideTime ? (body.minutes > 0 ? "added time to your lock" : "took time off your lock") : body.minutes > 0 ? `added ${fmtLength(body.minutes)} to your lock` : `took ${fmtLength(body.minutes)} off your lock`;
-    await notifier.send([lock.wearerId], { title: "Fealty", body: `${req.user.displayName} ${what}`, data: { type: "chastity", relationshipId: lock.relationshipId } });
+    await notifier.send([lock.wearerId], {
+      title: "Fealty",
+      body: `${req.user.displayName} ${what}`,
+      data: { type: "chastity", relationshipId: lock.relationshipId },
+      update: { relationshipId: lock.relationshipId, byId: req.user.id },
+    });
     return dto(await reread(lock.id), req.user.id);
   });
 
@@ -260,7 +276,12 @@ export const chastityRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       else await tx.update(chastityLocks).set({ status: "break", breakEndsAt: new Date(now.getTime() + minutes! * 60_000) }).where(eq(chastityLocks.id, lock.id));
     });
     const said = body.approve ? (ask.kind === "release_ask" ? "released you" : `allowed a ${minutes}-minute break`) : ask.kind === "release_ask" ? "said no to releasing you" : "said no to a break";
-    const push = { title: "Fealty", body: `${req.user.displayName} ${said}`, data: { type: "chastity", relationshipId: lock.relationshipId } };
+    const push = {
+      title: "Fealty",
+      body: `${req.user.displayName} ${said}`,
+      data: { type: "chastity", relationshipId: lock.relationshipId },
+      update: { relationshipId: lock.relationshipId, byId: req.user.id },
+    };
     // The keyholder's note rides along for a wearer who lets partners' words onto their lock screen.
     const note = body.note?.trim();
     await sendWithWords(db, notifier, [lock.wearerId], push, note ? { ...push, body: `${push.body}: “${note}”` } : null);

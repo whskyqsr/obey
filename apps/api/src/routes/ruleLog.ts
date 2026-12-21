@@ -99,6 +99,7 @@ export const ruleLogRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         title: "Fealty",
         body: entry.consequenceTaskId ? `${req.user.displayName} logged a broken rule and gave you a consequence` : `${req.user.displayName} logged a broken rule`,
         data: { type: "rule_log", entryId: entry.id },
+        update: { relationshipId: entry.relationshipId, byId: req.user.id, taskId: entry.consequenceTaskId },
       });
     } else {
       const doms = await managers(db, relationshipId, req.user.id);

@@ -56,6 +56,7 @@ import type {
   SafeCalls,
   Agreement,
   LibraryChange,
+  Update,
   Scene,
   SceneInput,
   AftercarePlan,
@@ -1052,6 +1053,21 @@ export function useSeenLibraryChanges(rel: string) {
   return useMutation({
     mutationFn: (ids: string[]) => api(`/relationships/${rel}/library-changes/seen`, { method: "POST", body: { ids } }),
     onSuccess: () => invalidate(),
+  });
+}
+
+/** A partner's answers and changes, kept after the push (see the API's routes/updates.ts). */
+export function useUpdates(rel: string, enabled = true) {
+  return useQuery({ queryKey: ["rel", rel, "updates"], queryFn: () => api<Update[]>(`/relationships/${rel}/updates`), enabled });
+}
+
+export function useHideUpdates(rel: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api(`/relationships/${rel}/updates/hide`, { method: "POST", body: { ids } }),
+    // Gone at once, so the row doesn't sit there while the list reloads.
+    onMutate: (ids) => qc.setQueryData<Update[]>(["rel", rel, "updates"], (list) => list?.filter((u) => !ids.includes(u.id))),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["rel", rel, "updates"] }),
   });
 }
 

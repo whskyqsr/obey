@@ -876,6 +876,25 @@ export const libraryChanges = pgTable(
   (t) => [index("library_changes_user_idx").on(t.userId, t.relationshipId)],
 );
 
+/** What a push told someone (a partner's answer or change), kept on their Today until they hide it; see notify.ts. */
+export const updates = pgTable(
+  "updates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    relationshipId: uuid("relationship_id")
+      .notNull()
+      .references(() => relationships.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    byId: uuid("by_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    taskId: uuid("task_id").references(() => taskSeries.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("updates_user_idx").on(t.userId, t.relationshipId, t.createdAt)],
+);
+
 /** A scene someone in the dynamic logged. */
 export const scenes = pgTable(
   "scenes",

@@ -7,7 +7,7 @@ import { type Authenticator, upsertUser } from "./auth.js";
 import type { Db } from "./db/index.js";
 import type { users } from "./db/schema.js";
 import { HttpError } from "./errors.js";
-import type { Notifier } from "./notify.js";
+import { type Notifier, withUpdates } from "./notify.js";
 import { requestScope } from "./services/access.js";
 import { AI_INTERNAL_HEADER, aiRouteAllowed, mcpRoutes } from "./mcp/server.js";
 import { oauthRoutes } from "./routes/oauth.js";
@@ -29,6 +29,7 @@ import { kitRoutes } from "./routes/kits.js";
 import { chastityRoutes } from "./routes/chastity.js";
 import { roleSwapRoutes } from "./routes/roleSwaps.js";
 import { pauseRoutes } from "./routes/pauses.js";
+import { updateRoutes } from "./routes/updates.js";
 import { verificationRoutes } from "./routes/verification.js";
 import { eventRoutes } from "./routes/events.js";
 import { libraryRoutes } from "./routes/library.js";
@@ -93,6 +94,7 @@ export function parse<T>(schema: ZodType<T>, value: unknown): T {
 }
 
 export function buildApp(deps: Deps) {
+  deps = { ...deps, notifier: withUpdates(deps.db, deps.notifier, deps.now) };
   const app = Fastify({ logger: deps.logger ?? false });
   // @fastify/cors only allows GET, HEAD and POST unless told otherwise.
   app.register(cors, { origin: deps.corsOrigins ?? true, credentials: true, methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"] });
@@ -186,6 +188,7 @@ export function buildApp(deps: Deps) {
   app.register(kitRoutes(deps));
   app.register(roleSwapRoutes(deps));
   app.register(pauseRoutes(deps));
+  app.register(updateRoutes(deps));
   app.register(chastityRoutes(deps));
   app.register(verificationRoutes(deps));
   app.register(imageryRoutes(deps));
