@@ -488,6 +488,8 @@ data class Occurrence(
     val missConfirmed: Boolean = false,
     /** In occurrence lists, a miss's consequence still to be done (its title), which a Dominant can drop while keeping the miss. */
     val missConsequence: String? = null,
+    /** In occurrence lists, still to do but paused by a plan (it'll be excused rather than missed). */
+    val planPaused: Boolean = false,
     /** A count task's bounds (both null for an ordinary task) and how many have been marked. */
     val countMin: Int? = null,
     val countMax: Int? = null,
@@ -1090,7 +1092,14 @@ data class PlanRepeat(
 )
 
 @Serializable
-data class PauseAnswerInput(val approve: Boolean)
+data class PauseAnswerInput(val approve: Boolean, val keep: List<String> = emptyList())
+
+@Serializable
+data class KeepTasksInput(val keep: List<String>)
+
+/** A task a plan's pause would cover. */
+@Serializable
+data class PausableTask(val seriesId: String, val title: String)
 
 @Serializable
 data class CalendarEvent(
@@ -1113,6 +1122,10 @@ data class CalendarEvent(
     val pauseTasks: Boolean = false,
     /** asked: waiting on a Dominant; approved: tasks during it are excused; declined: they aren't. */
     val pauseStatus: String? = null,
+    /** Tasks a Dominant kept on during it while the rest pause. */
+    val keptSeriesIds: List<String> = emptyList(),
+    /** The tasks pausing would cover, to choose which to keep. */
+    val pausable: List<PausableTask> = emptyList(),
     /** Tasks still to do that fall due during the plan, for the people it involves. */
     val conflictIds: List<String> = emptyList(),
     /** Someone else (a Dominant) moved its end; the author is shown it until they close the card. */

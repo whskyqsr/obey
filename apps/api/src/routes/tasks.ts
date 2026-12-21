@@ -29,6 +29,7 @@ import { addComment } from "./comments.js";
 import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
 import { pausedTasks } from "../services/roleSwaps.js";
 import { activePause } from "../services/pauses.js";
+import { pausedByPlans, pausingPlans } from "../services/plans.js";
 import {
   completeOccurrence,
   countOccurrence,
@@ -347,6 +348,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .orderBy(asc(occurrences.dueAt));
     const pause = await pausedTasks(db, req.params.id);
     const onHold = !!(await activePause(db, req.params.id));
+    const plans = await pausingPlans(db, req.params.id, new Date(Date.parse(q.from) - 86_400_000), new Date(Date.parse(q.to) + 2 * 86_400_000));
     const shown = rows.filter(({ occ, series }) => {
       const d = localDate(occ.dueAt, series.timezone);
       // A role swap's paused tasks drop out of sight while they wait; whatever came due during it was excused.
@@ -358,7 +360,11 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       db,
       shown.filter(({ occ }) => occ.status === "missed").map(({ occ }) => occ.id),
     );
-    return shown.map(({ occ, series }) => occurrenceDto(occ, series, consequence.get(occ.id) ?? null));
+    return shown.map(({ occ, series }) => ({
+      ...occurrenceDto(occ, series, consequence.get(occ.id) ?? null),
+      // Still to do, but a plan's approved pause will excuse it (curfew nights are settled their own way).
+      planPaused: occ.status === "pending" && !series.curfewUntil && pausedByPlans(plans, series.assigneeId, series.id, occ.dueAt, series.timezone),
+    }));
   });
 
   /** Finished occurrences of a task, newest first, including those from before a "this and following" split. */

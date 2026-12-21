@@ -13,7 +13,7 @@ import { nightForPlan } from "../services/curfew.js";
 import { sendWithWords } from "../notify.js";
 
 type Event = typeof calendarEvents.$inferSelect;
-type Due = { id: string; dueAt: Date; assigneeId: string; timezone: string };
+type Due = { id: string; seriesId: string; title: string; dueAt: Date; assigneeId: string; timezone: string };
 const DAY = 86_400_000;
 
 /** All-day tasks are due at the very end of their day (23:59:59.999 local); nothing else lands on .999. */
@@ -41,7 +41,14 @@ const reach = (e: Pick<Event, "startsAt" | "endsAt" | "allDay">) =>
 
 async function pendingBetween(db: Tx, relationshipId: string, from: Date, to: Date): Promise<Due[]> {
   return db
-    .select({ id: occurrences.id, dueAt: occurrences.dueAt, assigneeId: taskSeries.assigneeId, timezone: taskSeries.timezone })
+    .select({
+      id: occurrences.id,
+      seriesId: occurrences.seriesId,
+      title: taskSeries.title,
+      dueAt: occurrences.dueAt,
+      assigneeId: taskSeries.assigneeId,
+      timezone: taskSeries.timezone,
+    })
     .from(occurrences)
     .innerJoin(taskSeries, eq(occurrences.seriesId, taskSeries.id))
     .where(
@@ -56,7 +63,22 @@ async function pendingBetween(db: Tx, relationshipId: string, from: Date, to: Da
     );
 }
 
-const eventDto = (e: Event, due: Due[]) => ({
+type Pausable = { seriesId: string; title: string };
+
+/**
+ * The tasks a plan with paused tasks would pause, one line per task: everything still to do that falls due during it
+ * (all-day tasks too) for whoever it involves. Over each of [events] for a repeating plan.
+ */
+const pausableDuring = (events: Event[], due: Due[]): Pausable[] => {
+  const out = new Map<string, Pausable>();
+  for (const e of events) {
+    if (!e.pauseTasks) continue;
+    for (const o of due) if ((e.withPartner || o.assigneeId === e.authorId) && during(e, o)) out.set(o.seriesId, { seriesId: o.seriesId, title: o.title });
+  }
+  return [...out.values()].sort((a, b) => a.title.localeCompare(b.title));
+};
+
+const eventDto = (e: Event, due: Due[], pausable: Pausable[] = pausableDuring([e], due)) => ({
   id: e.id,
   relationshipId: e.relationshipId,
   authorId: e.authorId,
@@ -72,7 +94,9 @@ const eventDto = (e: Event, due: Due[]) => ({
   repeat: e.repeat ?? null,
   pauseTasks: e.pauseTasks,
   pauseStatus: e.pauseStatus ?? null,
-  // Tasks a plan has paused are excused, so they don't clash with it.
+  keptSeriesIds: e.keptSeriesIds,
+  pausable,
+  // Tasks a plan has paused are excused, so they don't clash with it; ones a Dominant kept on were kept on purpose.
   conflictIds: e.pauseStatus === "approved" ? [] : clashes(e, due).map((o) => o.id),
   changedBy: e.changedBy,
   previousEndsAt: e.previousEndsAt?.toISOString() ?? null,
@@ -399,13 +423,38 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         ),
       )
       .orderBy(calendarEvents.startsAt);
+    if (!rows.length) return [];
+    // The tasks it would pause, over every repeat still asking, so the Dominant can keep some on.
+    const from = new Date(Math.min(...rows.map((e) => reach(e).from.getTime())));
+    const to = new Date(Math.max(...rows.map((e) => reach(e).to.getTime())));
+    const due = await pendingBetween(db, req.params.id, from, to);
     const seen = new Set<string>();
-    return rows.filter((e) => (e.seriesId ? !seen.has(e.seriesId) && !!seen.add(e.seriesId) : true)).map((e) => eventDto(e, []));
+    return rows
+      .filter((e) => (e.seriesId ? !seen.has(e.seriesId) && !!seen.add(e.seriesId) : true))
+      .map((e) => eventDto(e, due, pausableDuring(e.seriesId ? rows.filter((r) => r.seriesId === e.seriesId) : [e], due)));
   });
 
-  /** A Dominant answers an ask to pause tasks during a plan; for a repeating plan, every repeat still asking. */
+  /** The tasks of [relationshipId] among [keep], so a plan only ever keeps its own dynamic's tasks on. */
+  async function ownTasks(relationshipId: string, keep: string[]) {
+    if (!keep.length) return [];
+    const rows = await db
+      .select({ id: taskSeries.id, title: taskSeries.title })
+      .from(taskSeries)
+      .where(and(eq(taskSeries.relationshipId, relationshipId), inArray(taskSeries.id, keep)));
+    return rows;
+  }
+
+  /** "Water plants" for one task kept on, "2 tasks" for more. */
+  const keptWords = (kept: { title: string }[]) => (kept.length === 1 ? kept[0]!.title : `${kept.length} tasks`);
+
+  const keepInput = z.array(z.string().uuid()).max(200).default([]);
+
+  /**
+   * A Dominant answers an ask to pause tasks during a plan; for a repeating plan, every repeat still asking. [keep] are
+   * tasks that stay on during it while the rest pause.
+   */
   app.post<{ Params: { id: string } }>("/events/:id/pause", async (req) => {
-    const { approve } = z.object({ approve: z.boolean() }).parse(req.body);
+    const { approve, keep } = z.object({ approve: z.boolean(), keep: keepInput }).parse(req.body);
     if (!z.string().uuid().safeParse(req.params.id).success) throw notFound();
     const [e] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, req.params.id));
     if (!e) throw notFound();
@@ -413,6 +462,7 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     if (!canManage(m.role)) throw forbidden("only a Dominant can answer this");
     if (e.authorId === req.user.id) throw forbidden("someone else answers your own ask");
     if (e.pauseStatus !== "asked") throw new HttpError(409, "this has already been answered");
+    const kept = approve ? await ownTasks(e.relationshipId, keep) : [];
     const ids = e.seriesId
       ? (
           await db
@@ -423,11 +473,46 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       : [e.id];
     await db
       .update(calendarEvents)
-      .set({ pauseStatus: approve ? "approved" : "declined", pauseDecidedBy: req.user.id, updatedAt: deps.now() })
+      .set({ pauseStatus: approve ? "approved" : "declined", pauseDecidedBy: req.user.id, keptSeriesIds: kept.map((t) => t.id), updatedAt: deps.now() })
       .where(inArray(calendarEvents.id, ids));
-    const said = approve ? "OK'd pausing your tasks during" : "said no to pausing your tasks during";
-    const push = { title: "Fealty", body: `${req.user.displayName} ${said} your plan`, data: { type: "event_changed", eventId: e.id }, tag: planTag(e) };
-    await sendWithWords(db, notifier, [e.authorId], push, { ...push, body: `${req.user.displayName} ${said} ${e.title}` });
+    const name = req.user.displayName;
+    const body = (plan: string) =>
+      !approve
+        ? `${name} said no to pausing your tasks during ${plan}`
+        : kept.length
+          ? `${name} paused your tasks during ${plan}, except ${keptWords(kept)}`
+          : `${name} OK'd pausing your tasks during ${plan}`;
+    const push = { title: "Fealty", body: body("your plan"), data: { type: "event_changed", eventId: e.id }, tag: planTag(e) };
+    await sendWithWords(db, notifier, [e.authorId], push, { ...push, body: body(e.title) });
+    const [updated] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, e.id));
+    return withConflicts(updated!);
+  });
+
+  /**
+   * A Dominant changes which tasks stay on during a plan whose tasks are paused (their own plan too); for a repeating
+   * plan, every repeat that's paused.
+   */
+  app.put<{ Params: { id: string } }>("/events/:id/kept", async (req) => {
+    const { keep } = z.object({ keep: keepInput }).parse(req.body);
+    if (!z.string().uuid().safeParse(req.params.id).success) throw notFound();
+    const [e] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, req.params.id));
+    if (!e) throw notFound();
+    const m = await requireMember(db, e.relationshipId, req.user.id);
+    if (!canManage(m.role)) throw forbidden("only a Dominant can choose which tasks stay on");
+    if (e.pauseStatus !== "approved") throw new HttpError(409, "tasks aren't paused during this plan");
+    const kept = await ownTasks(e.relationshipId, keep);
+    const keptIds = kept.map((t) => t.id);
+    const same = keptIds.length === e.keptSeriesIds.length && keptIds.every((id) => e.keptSeriesIds.includes(id));
+    await db
+      .update(calendarEvents)
+      .set({ keptSeriesIds: keptIds, updatedAt: deps.now() })
+      .where(e.seriesId ? and(eq(calendarEvents.seriesId, e.seriesId), eq(calendarEvents.pauseStatus, "approved")) : eq(calendarEvents.id, e.id));
+    if (!same && e.authorId !== req.user.id) {
+      const name = req.user.displayName;
+      const body = (plan: string) => (kept.length ? `${name} kept ${keptWords(kept)} on during ${plan}` : `${name} paused all your tasks during ${plan}`);
+      const push = { title: "Fealty", body: body("your plan"), data: { type: "event_changed", eventId: e.id }, tag: planTag(e) };
+      await sendWithWords(db, notifier, [e.authorId], push, { ...push, body: body(e.title) });
+    }
     const [updated] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, e.id));
     return withConflicts(updated!);
   });

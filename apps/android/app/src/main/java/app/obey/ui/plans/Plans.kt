@@ -219,9 +219,16 @@ class PlanViewModel @Inject constructor(
     }
 
     /** A Dominant pausing the tasks during someone's plan, or not. */
-    fun answerPause(e: CalendarEvent, approve: Boolean, onDone: (CalendarEvent) -> Unit) = action {
-        val updated = api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve))
-        say(if (approve) "Tasks paused" else "Tasks stay on")
+    fun answerPause(e: CalendarEvent, approve: Boolean, keep: List<String>, onDone: (CalendarEvent) -> Unit) = action {
+        val updated = api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve, keep))
+        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are paused" else "Tasks paused")
+        onDone(updated)
+    }
+
+    /** A Dominant changing which tasks stay on during a plan whose tasks are paused. */
+    fun keepTasks(e: CalendarEvent, keep: List<String>, onDone: (CalendarEvent) -> Unit) = action {
+        val updated = api.keepTasks(e.id, app.obey.api.KeepTasksInput(keep))
+        say("Saved")
         onDone(updated)
     }
 
@@ -413,24 +420,21 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     current.repeat?.let { Text(repeatLine(it.every, LocalDate.parse(it.until)), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
                     current.noteMd?.let { Text(it, Modifier.fillMaxWidth().drawBehind { drawRect(c.outlineVariant, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp)) }
                     if (current.pauseTasks) {
+                        val kept = current.pausable.filter { it.seriesId in current.keptSeriesIds }.map { it.title }
                         val line = when (current.pauseStatus) {
-                            "approved" -> "Tasks during it are paused."
+                            "approved" -> if (kept.isEmpty()) "Tasks during it are paused." else "Tasks during it are paused, except ${app.obey.ui.today.listed(kept)}."
                             "asked" -> if (mine) "Waiting for $askWho to pause tasks during it." else "${session?.nameOf(current.authorId) ?: "They"} asks to pause tasks during it."
                             else -> if (mine) "$askWho said no to pausing tasks during it." else "You said no to pausing tasks during it."
                         }
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
-                    if (!mine && session?.canManage == true && current.pauseStatus == "asked") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            app.obey.ui.common.Button(onClick = { vm.answerPause(current, true) { saved = it; onChanged() } }, enabled = !busy) { Text("Pause them") }
-                            OutlinedButton(
-                                onClick = { vm.answerPause(current, false) { saved = it; onChanged() } },
-                                enabled = !busy,
-                                shape = MaterialTheme.shapes.small,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
-                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                            ) { Text("Not now") }
-                        }
+                    if (session?.canManage == true && ((!mine && current.pauseStatus == "asked") || current.pauseStatus == "approved")) {
+                        app.obey.ui.today.PauseAnswer(
+                            current,
+                            busy = busy,
+                            onAnswer = { approve, keep -> vm.answerPause(current, approve, keep) { saved = it; onChanged() } },
+                            onKeep = { keep -> vm.keepTasks(current, keep) { saved = it; onChanged() } },
+                        )
                     }
                     pending?.let { WaitingOn(askWho, it) }
                     if (removing) {

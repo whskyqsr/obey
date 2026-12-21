@@ -269,7 +269,7 @@ fun PlanEndSheet(clash: CurfewClash, to: String, busy: Boolean, onDismiss: () ->
 
 /** A plan someone asked to pause their tasks during: pause them, or not. */
 @Composable
-fun PauseAskCard(event: CalendarEvent, onAnswer: (Boolean) -> Unit) {
+fun PauseAskCard(event: CalendarEvent, onAnswer: (Boolean, List<String>) -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
@@ -281,14 +281,65 @@ fun PauseAskCard(event: CalendarEvent, onAnswer: (Boolean) -> Unit) {
                 color = c.onSurfaceVariant,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            app.obey.ui.common.Button(onClick = { onAnswer(true) }) { Text("Pause them") }
-            androidx.compose.material3.OutlinedButton(
-                onClick = { onAnswer(false) },
-                shape = MaterialTheme.shapes.small,
-                border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-            ) { Text("Not now") }
+        PauseAnswer(event, busy = false, onAnswer = onAnswer, onKeep = null)
+    }
+}
+
+/** "Take pills", "Take pills and Lines", "Take pills, Lines and Plank". */
+fun listed(words: List<String>): String = if (words.size < 2) words.firstOrNull().orEmpty() else words.dropLast(1).joinToString(", ") + " and " + words.last()
+
+/**
+ * A Dominant's answer to an ask to pause tasks during a plan (pause them, keep some on, or not now), or, once they're
+ * paused, their change to which tasks stay on ([onKeep]; null hides it).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PauseAnswer(event: CalendarEvent, busy: Boolean, onAnswer: (Boolean, List<String>) -> Unit, onKeep: ((List<String>) -> Unit)?) {
+    val c = MaterialTheme.colorScheme
+    var picking by remember(event.id) { mutableStateOf(false) }
+    var keep by remember(event.id, event.keptSeriesIds) { mutableStateOf(event.keptSeriesIds) }
+    val asked = event.pauseStatus == "asked"
+    if (!picking) {
+        if (!asked) {
+            if (onKeep != null && event.pausable.isNotEmpty()) {
+                TextButton(onClick = { keep = event.keptSeriesIds; picking = true }, enabled = !busy) { Text("Keep some tasks on", color = c.onSurface) }
+            }
+            return
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onAnswer(true, emptyList()) }, enabled = !busy) { Text("Pause them") }
+            if (event.pausable.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { keep = event.keptSeriesIds; picking = true },
+                    enabled = !busy,
+                    shape = MaterialTheme.shapes.small,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
+                ) { Text("Keep some on") }
+            }
+            TextButton(onClick = { onAnswer(false, emptyList()) }, enabled = !busy) { Text("Not now", color = c.onSurface) }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        app.obey.ui.common.Eyebrow("Keep on")
+        event.pausable.forEach { t ->
+            val on = t.seriesId in keep
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                app.obey.ui.common.DiamondCheckbox(
+                    checked = on,
+                    onCheckedChange = { keep = if (it) keep + t.seriesId else keep - t.seriesId },
+                )
+                Text(t.title, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (asked) {
+                Button(onClick = { picking = false; onAnswer(true, keep) }, enabled = !busy) { Text(if (keep.isEmpty()) "Pause them" else "Pause the rest") }
+            } else {
+                Button(onClick = { picking = false; onKeep?.invoke(keep) }, enabled = !busy) { Text("Save") }
+            }
+            TextButton(onClick = { picking = false }, enabled = !busy) { Text("Back", color = c.onSurface) }
         }
     }
 }

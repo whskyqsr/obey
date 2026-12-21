@@ -388,10 +388,10 @@ class TodayViewModel @Inject constructor(
     /** Plans someone asked to pause their tasks during, for a Dominant. */
     val pauseAsks: StateFlow<List<app.obey.api.CalendarEvent>> = _pauseAsks.asStateFlow()
 
-    fun answerPause(e: app.obey.api.CalendarEvent, approve: Boolean) = action {
+    fun answerPause(e: app.obey.api.CalendarEvent, approve: Boolean, keep: List<String> = emptyList()) = action {
         _pauseAsks.value = _pauseAsks.value.filter { it.id != e.id }
-        api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve))
-        say(if (approve) "Tasks paused" else "Tasks stay on")
+        api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve, keep))
+        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are paused" else "Tasks paused")
     }
 
     fun seenDelay(d: app.obey.api.DelayUsed) = action {

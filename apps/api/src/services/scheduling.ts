@@ -562,7 +562,7 @@ export async function markMissed(db: Tx, now: Date) {
       (await pausedBetween(db, series.relationshipId, occ.dueAt, now)) ||
       (series.placeId !== null && !series.curfewUntil && (await locationPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt))) ||
       (await tasksPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt)) ||
-      (!series.curfewUntil && (await planPausedAt(db, series.relationshipId, series.assigneeId, occ.dueAt, series.timezone)));
+      (!series.curfewUntil && (await planPausedAt(db, series.relationshipId, series.assigneeId, series.id, occ.dueAt, series.timezone)));
     // A count task kept within its bounds is done at the deadline ("no more than 3" has nothing to reach before then).
     // One that needs approval goes to the Dominant then, unless they already sent it back; one that only asked for proof,
     // a mood or an entry the assignee never sent is still done, since the count was kept.
@@ -652,7 +652,7 @@ export async function claimReminders(db: Tx, now: Date, leadMinutes: number) {
     const s = byId.get(occ.seriesId)!;
     if (await pausedBetween(db, s.relationshipId, now, now)) continue;
     if (await tasksPausedAt(db, s.relationshipId, s.assigneeId, occ.dueAt)) continue;
-    if (!s.curfewUntil && (await planPausedAt(db, s.relationshipId, s.assigneeId, occ.dueAt, s.timezone))) continue;
+    if (!s.curfewUntil && (await planPausedAt(db, s.relationshipId, s.assigneeId, s.id, occ.dueAt, s.timezone))) continue;
     out.push({ occ, series: s });
   }
   return out;

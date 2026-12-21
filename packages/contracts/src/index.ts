@@ -341,6 +341,8 @@ export const occurrence = z.object({
   missConfirmed: z.boolean().default(false),
   /** A low check-in (mood 1 or 2) a Dominant has replied to or marked seen. */
   moodSeen: z.boolean().default(false),
+  /** In occurrence lists, still to do but paused by a plan (it'll be excused rather than missed). */
+  planPaused: z.boolean().default(false),
   /** In occurrence lists, a miss's consequence still to be done (its title), which a Dominant can drop while keeping the miss. */
   missConsequence: z.string().nullable().default(null),
   /** A count task's bounds (both null for an ordinary task) and how many have been marked. */
@@ -1165,6 +1167,10 @@ export const calendarEvent = z.object({
   pauseTasks: z.boolean().default(false),
   /** asked: waiting on a Dominant; approved: tasks during it are excused; declined: they aren't. */
   pauseStatus: z.enum(["asked", "approved", "declined"]).nullable().default(null),
+  /** Tasks a Dominant kept on during it while the rest pause. */
+  keptSeriesIds: z.array(id).default([]),
+  /** The tasks pausing would cover (still to do, due during it, for the people it involves), to choose which to keep. */
+  pausable: z.array(z.object({ seriesId: id, title: z.string() })).default([]),
   /** Timed tasks still to do that fall due during the event, for the people it involves. */
   conflictIds: z.array(id),
   /** Set when someone other than the author changed it (a Dominant moving its end). */

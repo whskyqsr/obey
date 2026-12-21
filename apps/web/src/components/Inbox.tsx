@@ -25,7 +25,7 @@ import { useRel } from "../lib/relationship";
 import { useNeedsYou } from "../lib/today";
 import { Clash } from "./CurfewStrip";
 import { useNoteAfter } from "./DecisionNote";
-import { EventDialog, eventOn, eventWhen, repeatLine } from "./EventDialog";
+import { EventDialog, PauseAnswer, eventOn, eventWhen, repeatLine } from "./EventDialog";
 import { MOOD_LABELS } from "./Mood";
 import { MoodRow, RedemptionCard, SceneCheckRow } from "./NeedsYou";
 import { MissActions, MissCard, RowGroup, TaskRow } from "./TaskRow";
@@ -502,13 +502,8 @@ function DelayRow({ d, onSeen }: { d: DelayUsed; onSeen(): void }) {
   );
 }
 
-/** A plan someone asked to pause their tasks during: pause them, or not. */
+/** A plan someone asked to pause their tasks during: pause them, keep some on, or not. */
 function PauseAskRow({ e }: { e: CalendarEvent }) {
-  const { rel } = useRel();
-  const answer = useAnswerPause(rel.id);
-  const snack = useSnackbar();
-  const decide = (approve: boolean) =>
-    answer.mutate({ id: e.id, approve }, { onSuccess: () => snack(approve ? "Tasks paused" : "Tasks stay on"), onError: (err) => snack(errorMessage(err)) });
   return (
     <div className="flex flex-col gap-3 py-3">
       <div>
@@ -518,14 +513,7 @@ function PauseAskRow({ e }: { e: CalendarEvent }) {
           {e.repeat && ` · ${repeatLine(e.repeat)}`}
         </div>
       </div>
-      <div className="flex gap-2">
-        <Button busy={answer.isPending} onClick={() => decide(true)}>
-          Pause them
-        </Button>
-        <Button variant="outlined" disabled={answer.isPending} onClick={() => decide(false)}>
-          Not now
-        </Button>
-      </div>
+      <PauseAnswer e={e} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, lte, or } from "drizzle-orm";
+import { and, eq, gt, gte, lte, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { dueInstant, localDate, shiftLocal } from "@obey/recurrence";
 import type { PlanRepeat } from "@obey/contracts";
@@ -74,10 +74,11 @@ export function allDayDates(startsAt: Date, endsAt: Date, zones: (string | null 
 }
 
 /**
- * Whether a plan with approved paused tasks covered [at] for [userId]: one they made, or one they're in on. An all-day
- * plan covers the whole of its days where the task is, read in the task's own [zone].
+ * Whether a plan with approved paused tasks covered [at] for [userId]'s task [seriesId]: one they made, or one they're
+ * in on, unless a Dominant kept that task on. An all-day plan covers the whole of its days where the task is, read in
+ * the task's own [zone].
  */
-export async function planPausedAt(db: Tx, relationshipId: string, userId: string, at: Date, zone: string): Promise<boolean> {
+export async function planPausedAt(db: Tx, relationshipId: string, userId: string, seriesId: string, at: Date, zone: string): Promise<boolean> {
   const day = localDate(at, zone);
   const [row] = await db
     .select({ id: calendarEvents.id })
@@ -91,8 +92,49 @@ export async function planPausedAt(db: Tx, relationshipId: string, userId: strin
           and(eq(calendarEvents.allDay, true), lte(calendarEvents.startDate, day), gte(calendarEvents.endDate, day)),
         ),
         or(eq(calendarEvents.authorId, userId), eq(calendarEvents.withPartner, true)),
+        sql`not (${calendarEvents.keptSeriesIds} @> ${JSON.stringify([seriesId])}::jsonb)`,
       ),
     )
     .limit(1);
   return !!row;
+}
+
+type PausingPlan = Pick<
+  typeof calendarEvents.$inferSelect,
+  "authorId" | "withPartner" | "allDay" | "startsAt" | "endsAt" | "startDate" | "endDate" | "keptSeriesIds"
+>;
+
+/** Plans with approved paused tasks that overlap [from, to), for marking the tasks they pause. */
+export async function pausingPlans(db: Tx, relationshipId: string, from: Date, to: Date): Promise<PausingPlan[]> {
+  return db
+    .select({
+      authorId: calendarEvents.authorId,
+      withPartner: calendarEvents.withPartner,
+      allDay: calendarEvents.allDay,
+      startsAt: calendarEvents.startsAt,
+      endsAt: calendarEvents.endsAt,
+      startDate: calendarEvents.startDate,
+      endDate: calendarEvents.endDate,
+      keptSeriesIds: calendarEvents.keptSeriesIds,
+    })
+    .from(calendarEvents)
+    .where(
+      and(
+        eq(calendarEvents.relationshipId, relationshipId),
+        eq(calendarEvents.pauseStatus, "approved"),
+        lte(calendarEvents.startsAt, to),
+        gt(calendarEvents.endsAt, new Date(from.getTime() - 2 * 86_400_000)),
+      ),
+    );
+}
+
+/** Whether one of [plans] pauses a task due at [at]: the same test as planPausedAt, without a query per task. */
+export function pausedByPlans(plans: PausingPlan[], userId: string, seriesId: string, at: Date, zone: string): boolean {
+  const day = localDate(at, zone);
+  return plans.some(
+    (e) =>
+      (e.authorId === userId || e.withPartner) &&
+      !e.keptSeriesIds.includes(seriesId) &&
+      (e.allDay && e.startDate && e.endDate ? e.startDate <= day && e.endDate >= day : !e.allDay && e.startsAt <= at && e.endsAt > at),
+  );
 }

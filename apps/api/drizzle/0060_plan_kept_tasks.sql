@@ -1,0 +1,1 @@
+ALTER TABLE "calendar_events" ADD COLUMN "kept_series_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

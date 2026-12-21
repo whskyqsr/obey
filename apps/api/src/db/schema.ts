@@ -573,6 +573,8 @@ export const calendarEvents = pgTable(
     /** asked: waiting on a Dominant; approved: tasks pause; declined: they don't. Null when pauseTasks is off. */
     pauseStatus: text("pause_status").$type<"asked" | "approved" | "declined">(),
     pauseDecidedBy: uuid("pause_decided_by").references(() => users.id, { onDelete: "set null" }),
+    /** Tasks (series ids) a Dominant kept on while the rest pause; they're due during the plan as usual. */
+    keptSeriesIds: jsonb("kept_series_ids").$type<string[]>().notNull().default([]),
     /** Tasks someone said are fine alongside this plan; they no longer count as clashes. */
     dismissedIds: jsonb("dismissed_ids").$type<string[]>().notNull().default([]),
     /** Someone other than the author changed the plan (a Dominant moving its end); the author is told until they've seen it. */

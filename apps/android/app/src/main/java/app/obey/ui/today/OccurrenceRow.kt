@@ -107,6 +107,7 @@ fun OccurrenceRow(
             OccurrenceStatus.Submitted -> add("awaiting approval")
             OccurrenceStatus.Missed -> if (!occurrence.isCounted && occurrence.leftAt == null) add("missed")
             OccurrenceStatus.Excused -> add("excused")
+            OccurrenceStatus.Pending -> if (occurrence.planPaused) add("paused")
             else -> Unit
         }
     }.joinToString(" · ")

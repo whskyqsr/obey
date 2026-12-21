@@ -1877,6 +1877,42 @@ describe("calendar events", () => {
     expect((await occ()).status).toBe("excused");
     ctx.clock.now = new Date("2026-10-16T12:00:00Z");
   });
+  it("lets a Dominant keep some tasks on while the rest pause", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const lines = (await dom.post(`/relationships/${relId}/tasks`, task(subId))).body; // 21:00
+    const pills = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Take pills", dueTime: "22:00" }))).body;
+    const status = async () =>
+      Object.fromEntries(
+        ((await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body as { title: string; status: string }[]).map((o) => [o.title, o.status]),
+      );
+    const asked = await sub.post(`/relationships/${relId}/events`, { title: "Night out", startsAt: "2026-10-16T19:00:00-04:00", endsAt: "2026-10-16T23:00:00-04:00", pauseTasks: true });
+
+    const [ask] = (await dom.get(`/relationships/${relId}/events/pause-asks`)).body;
+    expect(ask.pausable).toEqual([
+      { seriesId: lines.id, title: "Kneel and write lines" },
+      { seriesId: pills.id, title: "Take pills" },
+    ]);
+    // Only this dynamic's tasks can be kept on.
+    const ok = await dom.post(`/events/${asked.body.id}/pause`, { approve: true, keep: [pills.id, crypto.randomUUID()] });
+    expect(ok.body).toMatchObject({ pauseStatus: "approved", keptSeriesIds: [pills.id], conflictIds: [] });
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom paused your tasks during your plan, except Take pills");
+    // The day's list says which are paused; the one kept on isn't.
+    const day = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body as { title: string; planPaused: boolean }[];
+    expect(Object.fromEntries(day.map((o) => [o.title, o.planPaused]))).toEqual({ "Kneel and write lines": true, "Take pills": false });
+
+    // The sub can't change it; the Dominant can, and the sub hears.
+    expect((await sub.put(`/events/${asked.body.id}/kept`, { keep: [] })).status).toBe(403);
+    const both = await dom.put(`/events/${asked.body.id}/kept`, { keep: [pills.id, lines.id] });
+    expect(both.body.keptSeriesIds.sort()).toEqual([lines.id, pills.id].sort());
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom kept 2 tasks on during your plan");
+    await dom.put(`/events/${asked.body.id}/kept`, { keep: [pills.id] });
+    expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Dom kept Take pills on during your plan");
+
+    ctx.clock.now = new Date("2026-10-17T03:01:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, { materializeDays: 14, reminderLeadMinutes: 30 });
+    expect(await status()).toEqual({ "Kneel and write lines": "excused", "Take pills": "missed" });
+    ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+  });
   it("leaves tasks due when a Dominant says no to pausing them", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId));

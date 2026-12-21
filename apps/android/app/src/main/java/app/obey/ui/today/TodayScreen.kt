@@ -447,7 +447,7 @@ fun TodayScreen(
                             title = if (pauseAsks.map { it.authorId }.toSet().size == 1) "${nameOr(pauseAsks[0].authorId)} asks to pause tasks" else "Asks to pause tasks",
                             subtitle = pauseAsks.joinToString(", ") { it.title },
                             count = pauseAsks.size,
-                            body = { pauseAsks.forEach { e -> PauseAskCard(e) { approve -> vm.answerPause(e, approve) } } },
+                            body = { pauseAsks.forEach { e -> PauseAskCard(e) { approve, keep -> vm.answerPause(e, approve, keep) } } },
                         ),
                     )
                     if (planChanges.isNotEmpty()) add(

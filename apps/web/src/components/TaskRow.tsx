@@ -88,6 +88,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
     o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : null,
     o.status === "submitted" ? "waiting for approval" : null,
     o.status === "excused" ? "excused" : null,
+    o.planPaused ? "paused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
     !mine && rel.members.length > 2 ? memberName(o.assigneeId) : null,
     o.rescheduled ? "moved" : null,

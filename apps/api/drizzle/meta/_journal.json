@@ -421,6 +421,13 @@
       "when": 1796485382459,
       "tag": "0059_all_day_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797870405045,
+      "tag": "0060_plan_kept_tasks",
+      "breakpoints": true
     }
   ]
 }
