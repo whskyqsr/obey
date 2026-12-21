@@ -419,6 +419,8 @@ data class Task(
     /** Set when this one-off task is a consequence handed out on its own. */
     val assignedConsequenceId: String? = null,
     val active: Boolean,
+    /** Set while a Dominant has it paused: nothing comes due until they resume it. */
+    val pausedAt: String? = null,
     /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
     val draft: Boolean = false,
     val createdBy: String,
@@ -1090,7 +1092,14 @@ data class PlanRepeat(
 )
 
 @Serializable
-data class PauseAnswerInput(val approve: Boolean)
+data class PauseAnswerInput(val approve: Boolean, val keep: List<String> = emptyList())
+
+@Serializable
+data class KeepTasksInput(val keep: List<String>)
+
+/** A task a plan would skip. */
+@Serializable
+data class PausableTask(val seriesId: String, val title: String)
 
 @Serializable
 data class CalendarEvent(
@@ -1111,8 +1120,12 @@ data class CalendarEvent(
     val seriesId: String? = null,
     val repeat: PlanRepeat? = null,
     val pauseTasks: Boolean = false,
-    /** asked: waiting on a Dominant; approved: tasks during it are excused; declined: they aren't. */
+    /** asked: waiting on a Dominant; approved: tasks during it are skipped; declined: they aren't. */
     val pauseStatus: String? = null,
+    /** Tasks a Dominant kept on during it while the rest are skipped. */
+    val keptSeriesIds: List<String> = emptyList(),
+    /** The tasks it would skip, to choose which to keep on. */
+    val pausable: List<PausableTask> = emptyList(),
     /** Tasks still to do that fall due during the plan, for the people it involves. */
     val conflictIds: List<String> = emptyList(),
     /** Someone else (a Dominant) moved its end; the author is shown it until they close the card. */

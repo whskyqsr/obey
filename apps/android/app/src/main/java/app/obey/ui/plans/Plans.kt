@@ -219,9 +219,16 @@ class PlanViewModel @Inject constructor(
     }
 
     /** A Dominant pausing the tasks during someone's plan, or not. */
-    fun answerPause(e: CalendarEvent, approve: Boolean, onDone: (CalendarEvent) -> Unit) = action {
-        val updated = api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve))
-        say(if (approve) "Tasks paused" else "Tasks stay on")
+    fun answerPause(e: CalendarEvent, approve: Boolean, keep: List<String>, onDone: (CalendarEvent) -> Unit) = action {
+        val updated = api.answerPause(e.id, app.obey.api.PauseAnswerInput(approve, keep))
+        say(if (!approve) "Tasks stay on" else if (keep.isNotEmpty()) "The rest are skipped" else "Tasks skipped")
+        onDone(updated)
+    }
+
+    /** A Dominant changing which tasks stay on during a plan whose tasks are paused. */
+    fun keepTasks(e: CalendarEvent, keep: List<String>, onDone: (CalendarEvent) -> Unit) = action {
+        val updated = api.keepTasks(e.id, app.obey.api.KeepTasksInput(keep))
+        say("Saved")
         onDone(updated)
     }
 
@@ -419,24 +426,28 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     current.repeat?.let { Text(repeatLine(it.every, LocalDate.parse(it.until)), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant) }
                     current.noteMd?.let { Text(it, Modifier.fillMaxWidth().drawBehind { drawRect(c.outlineVariant, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp)) }
                     if (current.pauseTasks) {
+                        val kept = current.pausable.filter { it.seriesId in current.keptSeriesIds }.map { it.title }
+                        // Names what it skips while there's still something to come; kept tasks stay on.
+                        val skipped = current.pausable.filter { it.seriesId !in current.keptSeriesIds }.map { it.title }
+                        val stays = if (kept.isEmpty()) "" else " ${app.obey.ui.today.listed(kept)} ${if (kept.size == 1) "stays" else "stay"} on."
                         val line = when (current.pauseStatus) {
-                            "approved" -> "Tasks during it are paused."
-                            "asked" -> if (mine) "Waiting for $askWho to pause tasks during it." else "${session?.nameOf(current.authorId) ?: "They"} asks to pause tasks during it."
-                            else -> if (mine) "$askWho said no to pausing tasks during it." else "You said no to pausing tasks during it."
+                            "approved" -> when {
+                                skipped.isNotEmpty() -> "Skips ${app.obey.ui.today.listed(skipped)}.$stays"
+                                kept.isEmpty() -> "Tasks during it are skipped."
+                                else -> "Tasks during it are skipped, except ${app.obey.ui.today.listed(kept)}."
+                            }
+                            "asked" -> if (mine) "Waiting for $askWho to skip tasks during it." else "${session?.nameOf(current.authorId) ?: "They"} asks to skip tasks during it."
+                            else -> if (mine) "$askWho said no to skipping tasks during it." else "You said no to skipping tasks during it."
                         }
                         Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
-                    if (!mine && session?.canManage == true && current.pauseStatus == "asked") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            app.obey.ui.common.Button(onClick = { vm.answerPause(current, true) { saved = it; onChanged() } }, enabled = !busy) { Text("Pause them") }
-                            OutlinedButton(
-                                onClick = { vm.answerPause(current, false) { saved = it; onChanged() } },
-                                enabled = !busy,
-                                shape = MaterialTheme.shapes.small,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
-                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                            ) { Text("Not now") }
-                        }
+                    if (session?.canManage == true && ((!mine && current.pauseStatus == "asked") || current.pauseStatus == "approved")) {
+                        app.obey.ui.today.PauseAnswer(
+                            current,
+                            busy = busy,
+                            onAnswer = { approve, keep -> vm.answerPause(current, approve, keep) { saved = it; onChanged() } },
+                            onKeep = { keep -> vm.keepTasks(current, keep) { saved = it; onChanged() } },
+                        )
                     }
                     pending?.let { WaitingOn(askWho, it) }
                     if (removing) {
@@ -558,7 +569,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                             { choosingRepeat = true },
                             check = true,
                         )
-                        app.obey.ui.common.LettersChip("Pause tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
+                        app.obey.ui.common.LettersChip("Skip tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
                     }
                 }
                 if (current?.seriesId != null) {

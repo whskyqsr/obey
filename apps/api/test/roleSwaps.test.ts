@@ -53,8 +53,8 @@ describe("swapping roles", () => {
     expect(await titles()).toEqual(["Foot rub"]);
     ctx.clock.now = new Date("2026-10-17T16:00:00Z");
     await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
-    const [checkIn] = (await dom.get(`/relationships/${relId}/occurrences?from=2026-10-17&to=2026-10-17`)).body.filter((o: { title: string }) => o.title === "Morning check-in");
-    expect(checkIn.status).toBe("excused");
+    // Skipped, as if by hand: gone from the day, no penalty.
+    expect(await titles()).toEqual(["Foot rub"]);
 
     // Time's up: roles go back, the swap's task stops, and the old task picks up again.
     ctx.clock.now = new Date("2026-10-18T00:01:00Z");

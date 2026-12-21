@@ -57,7 +57,11 @@ private val HistoryEntry.label: String
 
 /** Past occurrences of a task; with [onEdit] (a Dominant), tapping one opens a correction dialog. */
 @Composable
-fun TaskHistorySection(history: List<HistoryEntry>, onEdit: ((HistoryEntry, OccurrenceStatus, Instant?, String) -> Unit)?) {
+fun TaskHistorySection(
+    history: List<HistoryEntry>,
+    onEdit: ((HistoryEntry, OccurrenceStatus, Instant?, String) -> Unit)?,
+    onUnskip: ((HistoryEntry) -> Unit)? = null,
+) {
     var editing by remember { mutableStateOf<HistoryEntry?>(null) }
     val showPoints = LocalFeatures.current.points
     if (history.isEmpty()) {
@@ -69,7 +73,7 @@ fun TaskHistorySection(history: List<HistoryEntry>, onEdit: ((HistoryEntry, Occu
     }
     history.forEach { h ->
         ListItem(
-            modifier = if (onEdit != null && h.status != OccurrenceStatus.Cancelled) Modifier.clickable { editing = h } else Modifier,
+            modifier = if (onEdit != null) Modifier.clickable { editing = h } else Modifier,
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             headlineContent = { Text(formatDate(LocalDate.parse(h.originalDate))) },
             supportingContent = {
@@ -93,7 +97,20 @@ fun TaskHistorySection(history: List<HistoryEntry>, onEdit: ((HistoryEntry, Occu
             },
         )
     }
-    editing?.let { h -> EditHistoryDialog(h, onDismiss = { editing = null }) { s, at, note -> onEdit?.invoke(h, s, at, note); editing = null } }
+    editing?.let { h ->
+        // A skipped due date still to come comes back as it was; a past one is put right like any other.
+        if (h.status == OccurrenceStatus.Cancelled && parseInstant(h.dueAt).isAfter(Instant.now())) {
+            AlertDialog(
+                onDismissRequest = { editing = null },
+                title = { Text("Unskip ${formatDate(LocalDate.parse(h.originalDate))}?") },
+                text = { Text("Due ${formatDateTime(h.dueAt)}.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                confirmButton = { Button(onClick = { onUnskip?.invoke(h); editing = null }, enabled = onUnskip != null) { Text("Unskip") } },
+                dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            )
+        } else {
+            EditHistoryDialog(h, onDismiss = { editing = null }) { s, at, note -> onEdit?.invoke(h, s, at, note); editing = null }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,8 +129,10 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(OccurrenceStatus.Completed to "Done", OccurrenceStatus.Missed to "Missed", OccurrenceStatus.Excused to "Excused")
-                        .forEach { (s, label) -> ChoiceChip(selected = status == s, onClick = { status = s }, label = { Text(label) }) }
+                    (
+                        listOf(OccurrenceStatus.Completed to "Done", OccurrenceStatus.Missed to "Missed", OccurrenceStatus.Excused to "Excused") +
+                            if (entry.status == OccurrenceStatus.Cancelled) listOf(OccurrenceStatus.Cancelled to "Skipped") else emptyList()
+                    ).forEach { (s, label) -> ChoiceChip(selected = status == s, onClick = { status = s }, label = { Text(label) }) }
                 }
                 if (status == OccurrenceStatus.Completed) {
                     Text("Done at", style = MaterialTheme.typography.labelLarge)
@@ -134,7 +153,7 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(status, doneAt.atZone(zone).toInstant(), note) }) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(status, doneAt.atZone(zone).toInstant(), note) }, enabled = status != OccurrenceStatus.Cancelled) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 

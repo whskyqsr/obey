@@ -29,6 +29,7 @@ import { addComment } from "./comments.js";
 import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
 import { pausedTasks } from "../services/roleSwaps.js";
 import { activePause } from "../services/pauses.js";
+import { skippedByPlans, skippingPlans } from "../services/plans.js";
 import {
   completeOccurrence,
   countOccurrence,
@@ -40,6 +41,7 @@ import {
   requestPlanReschedule,
   materializeRelationship,
   materializeSeries,
+  resumeSeries,
   requestReschedule,
   reviewOccurrence,
   tickStep,
@@ -310,6 +312,52 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     return taskDto(updated);
   });
 
+  /**
+   * A Dominant pauses a task until they resume it: its due dates still to come go away (not skipped, so nothing is
+   * recorded or counted), and none are made meanwhile. Anything already past due stays as it is.
+   */
+  app.post<{ Params: { id: string } }>("/tasks/:id/pause", async (req) => {
+    const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
+    if (!series || !series.active) throw notFound();
+    await requireManager(db, series.relationshipId, req.user.id);
+    if (series.curfewUntil) throw new HttpError(409, "pause the curfew from Your dynamic");
+    if (series.pausedAt) return taskDto(series);
+    const now = deps.now();
+    const updated = await db.transaction(async (tx) => {
+      const [s] = await tx.update(taskSeries).set({ pausedAt: now, updatedAt: now }).where(eq(taskSeries.id, series.id)).returning();
+      const future = await tx
+        .select({ id: occurrences.id, dueAt: occurrences.dueAt, originalDueAt: occurrences.originalDueAt })
+        .from(occurrences)
+        .where(and(eq(occurrences.seriesId, series.id), eq(occurrences.status, "pending"), gte(occurrences.dueAt, now)));
+      // Untouched ones go, as when a task's schedule changes; one that was moved keeps its row, cancelled.
+      const untouched = future.filter((o) => o.dueAt.getTime() === o.originalDueAt.getTime()).map((o) => o.id);
+      const moved = future.filter((o) => o.dueAt.getTime() !== o.originalDueAt.getTime()).map((o) => o.id);
+      if (untouched.length) await tx.delete(occurrences).where(inArray(occurrences.id, untouched));
+      if (moved.length) await tx.update(occurrences).set({ status: "cancelled" }).where(inArray(occurrences.id, moved));
+      return s!;
+    });
+    if (updated.assigneeId !== req.user.id)
+      await notifier.send([updated.assigneeId], { title: "Fealty", body: `${req.user.displayName} paused “${updated.title}”`, data: { type: "task_assigned", taskId: updated.id } });
+    return taskDto(updated);
+  });
+
+  /** A Dominant resumes a paused task: it comes due again from now on, as its schedule says. */
+  app.post<{ Params: { id: string } }>("/tasks/:id/resume", async (req) => {
+    const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
+    if (!series || !series.active) throw notFound();
+    await requireManager(db, series.relationshipId, req.user.id);
+    if (!series.pausedAt) return taskDto(series);
+    const now = deps.now();
+    const updated = await db.transaction(async (tx) => {
+      const [s] = await tx.update(taskSeries).set({ pausedAt: null, updatedAt: now }).where(eq(taskSeries.id, series.id)).returning();
+      await resumeSeries(tx, s!, horizon(s!.timezone), now);
+      return s!;
+    });
+    if (updated.assigneeId !== req.user.id)
+      await notifier.send([updated.assigneeId], { title: "Fealty", body: `${req.user.displayName} resumed “${updated.title}”`, data: { type: "task_assigned", taskId: updated.id } });
+    return taskDto(updated);
+  });
+
   app.delete<{ Params: { id: string } }>("/tasks/:id", async (req, reply) => {
     const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
     if (!series) throw notFound();
@@ -347,11 +395,17 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       .orderBy(asc(occurrences.dueAt));
     const pause = await pausedTasks(db, req.params.id);
     const onHold = !!(await activePause(db, req.params.id));
+    const plans = await skippingPlans(db, req.params.id, new Date(Date.parse(q.from) - 86_400_000), new Date(Date.parse(q.to) + 2 * 86_400_000));
     const shown = rows.filter(({ occ, series }) => {
       const d = localDate(occ.dueAt, series.timezone);
-      // A role swap's paused tasks drop out of sight while they wait; whatever came due during it was excused.
-      // So does everything still to do while the whole dynamic is paused.
-      const waiting = occ.status === "pending" && (onHold || (pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until)));
+      // Skipped in advance, so out of sight like a skip by hand: a role swap's tasks, tasks a plan skips (not curfew
+      // nights, which a plan settles its own way), and everything still to do while the whole dynamic is paused.
+      // Each is recorded as skipped once it falls due.
+      const waiting =
+        occ.status === "pending" &&
+        (onHold ||
+          (pause?.userId === series.assigneeId && (pause.until === null || occ.dueAt <= pause.until)) ||
+          (!series.curfewUntil && skippedByPlans(plans, series.assigneeId, series.id, occ.dueAt, series.timezone)));
       return d >= q.from && d <= q.to && occ.status !== "cancelled" && !waiting && (q.curfew === "include" || !series.curfewUntil);
     });
     const consequence = await missConsequences(

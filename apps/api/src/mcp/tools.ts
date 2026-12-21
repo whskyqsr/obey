@@ -78,7 +78,7 @@ export function registerUserTools(server: McpServer, call: Call, logged: Logged)
     "get_tasks_due",
     {
       title: "Tasks due",
-      description: "Tasks due between two dates (up to 31 days), with their status: pending, submitted (waiting for review), completed, missed, excused or cancelled.",
+      description: "Tasks due between two dates (up to 31 days), with their status: pending, submitted (waiting for review), completed, missed, excused (let off after it came due) or cancelled (skipped before it came due).",
       inputSchema: { relationshipId, from: day, to: day },
       annotations: read,
     },

@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -174,6 +176,13 @@ class TaskDetailViewModel @Inject constructor(
         refresh()
     }
 
+    /** A Dominant pauses the task until they resume it, or resumes it. */
+    fun setPaused(paused: Boolean) = action {
+        if (paused) api.pauseTask(taskId) else api.resumeTask(taskId)
+        say(if (paused) "Paused" else "Resumed")
+        refresh()
+    }
+
     fun delete() = action {
         api.deleteTask(taskId)
         _deleted.trySend(Unit)
@@ -229,6 +238,12 @@ fun TaskDetailScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                                 onClick = { menu = false; onEdit(vm.taskId) },
                             )
+                            val paused = (state as? Load.Ready)?.value?.task?.pausedAt != null
+                            DropdownMenuItem(
+                                text = { Text(if (paused) "Resume" else "Pause") },
+                                leadingIcon = { Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null) },
+                                onClick = { menu = false; vm.setPaused(!paused) },
+                            )
                             run {
                                 DropdownMenuItem(
                                     text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
@@ -256,7 +271,7 @@ fun TaskDetailScreen(
                         if (task.assignedConsequenceId != null) "consequence" else null,
                         if (task.approvalRequired) "approved by you" else null,
                         if (task.proofRequired) "with a photo" else null,
-                        if (!task.active) "paused" else null,
+                        if (task.pausedAt != null) "paused" else null,
                     )
                     Text(
                         eyebrow.joinToString(" · ").uppercase(),
@@ -266,7 +281,17 @@ fun TaskDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Text(task.title, style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    if (current.isEmpty()) {
+                    if (task.pausedAt != null) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Paused since ${formatDate(parseInstant(task.pausedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())}.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (canManage) androidx.compose.material3.OutlinedButton(onClick = { vm.setPaused(false) }) { Text("Resume") }
+                        }
+                    } else if (current.isEmpty()) {
                         Text(
                             "Nothing due in the next week.",
                             style = MaterialTheme.typography.bodyLarge,
@@ -398,6 +423,12 @@ class TaskHistoryViewModel @Inject constructor(
         say("History updated")
         refresh()
     }
+
+    fun unskip(entry: HistoryEntry) = action {
+        api.unskip(entry.id)
+        say("Unskipped")
+        refresh()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -423,7 +454,7 @@ fun TaskHistoryScreen(onBack: () -> Unit, vm: TaskHistoryViewModel = hiltViewMod
                 Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
                 Text("History", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(bottom = 8.dp))
-                TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null)
+                TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null, if (vm.canManage) vm::unskip else null)
                 Spacer(Modifier.height(32.dp))
             }
         }

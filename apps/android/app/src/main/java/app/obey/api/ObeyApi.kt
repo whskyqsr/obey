@@ -124,6 +124,12 @@ interface ObeyApi {
     @PATCH("tasks/{id}")
     suspend fun updateTask(@Path("id") taskId: String, @Body body: TaskInput): Task
 
+    @POST("tasks/{id}/pause")
+    suspend fun pauseTask(@Path("id") taskId: String, @Body body: Map<String, String> = emptyMap()): Task
+
+    @POST("tasks/{id}/resume")
+    suspend fun resumeTask(@Path("id") taskId: String, @Body body: Map<String, String> = emptyMap()): Task
+
     @DELETE("tasks/{id}")
     suspend fun deleteTask(@Path("id") taskId: String)
 
@@ -171,6 +177,9 @@ interface ObeyApi {
 
     @POST("events/{id}/pause")
     suspend fun answerPause(@Path("id") id: String, @Body body: PauseAnswerInput): CalendarEvent
+
+    @PUT("events/{id}/kept")
+    suspend fun keepTasks(@Path("id") id: String, @Body body: KeepTasksInput): CalendarEvent
 
     @POST("events/{id}/dismiss")
     suspend fun dismissClashes(@Path("id") id: String, @Body body: DismissClashesInput): CalendarEvent

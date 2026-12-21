@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { CalendarEvent, Occurrence } from "../api/types";
-import { useAnswerPause, useAskCurfew, useCurfew, useCurfewCheck, useDeleteEvent, useDismissClashes, useOccurrences, usePlanReschedule, useSaveEvent } from "../api/hooks";
+import { useAnswerPause, useKeepTasks, useAskCurfew, useCurfew, useCurfewCheck, useDeleteEvent, useDismissClashes, useOccurrences, usePlanReschedule, useSaveEvent } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { addDays, fmtDate, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { afterEvent } from "./RescheduleSheet";
 import { useAskWho } from "./CurfewStrip";
 import { createPortal } from "react-dom";
-import { Button, Chip, Diamond, Dialog, Icon, SegmentedButtons, TextArea, TextField, cx, useSnackbar } from "./ui";
+import { Button, Checkbox, Chip, Diamond, Dialog, Icon, SegmentedButtons, TextArea, TextField, cx, useSnackbar } from "./ui";
 
 /** "Sat, Oct 18, 7:00 – 11:00 PM", or the dates for an all-day plan (its end is the next midnight, so show the day before). */
 export function eventWhen(e: CalendarEvent) {
@@ -83,7 +83,6 @@ function draftFor(e: CalendarEvent | null, day: string): Draft {
 export function EventDialog({ event, day, open, onClose }: { event: CalendarEvent | null; day?: string; open: boolean; onClose(): void }) {
   const { rel, me, memberName, isDom } = useRel();
   const who = useAskWho();
-  const answer = useAnswerPause(rel.id);
   const [removing, setRemoving] = useState(false);
   const partnerId = rel.members.find((m) => m.userId !== me.user.id)?.userId;
   const partner = partnerId ? memberName(partnerId) : null;
@@ -168,13 +167,6 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
     );
   }
 
-  function decide(approve: boolean) {
-    answer.mutate(
-      { id: current!.id, approve },
-      { onSuccess: (res) => (setSaved(res), snack(approve ? "Tasks paused" : "Tasks stay on")), onError: (e) => snack(errorMessage(e)) },
-    );
-  }
-
   const valid = draft.title.trim() && (draft.allDay ? draft.endDay >= draft.startDay : draft.end > draft.start);
 
   if (!editing && current) {
@@ -235,16 +227,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
           {current.repeat && <div className="-mt-3 text-body-medium text-on-surface-variant">{repeatLine(current.repeat)}</div>}
           {current.noteMd && <p className="border-l-2 border-outline-variant pl-3 whitespace-pre-wrap text-on-surface">{current.noteMd}</p>}
           {current.pauseTasks && <PauseLine e={current} mine={mine} who={who} author={memberName(current.authorId)} />}
-          {!mine && isDom && current.pauseStatus === "asked" && (
-            <div className="flex gap-2">
-              <Button busy={answer.isPending} onClick={() => decide(true)}>
-                Pause them
-              </Button>
-              <Button variant="outlined" disabled={answer.isPending} onClick={() => decide(false)}>
-                Not now
-              </Button>
-            </div>
-          )}
+          {isDom && ((!mine && current.pauseStatus === "asked") || current.pauseStatus === "approved") && <PauseAnswer e={current} onDone={setSaved} />}
           {curfew.waiting}
         </div>
       </Dialog>
@@ -287,16 +270,105 @@ function dayWord(d: string) {
   return fmtDate(d);
 }
 
-/** Whether a plan's tasks are paused, waiting on a Dominant, or turned down. */
+/** "Take pills", "Take pills and Lines", "Take pills, Lines and Plank". */
+const listed = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
+
+/** The titles of the tasks a Dominant kept on during a plan. */
+const keptTitles = (e: CalendarEvent) => e.pausable.filter((t) => e.keptSeriesIds.includes(t.seriesId)).map((t) => t.title);
+
+/**
+ * A Dominant's answer to an ask to skip tasks during a plan (skip them, keep some on, or not now), or, once they're
+ * skipped, their change to which tasks stay on.
+ */
+export function PauseAnswer({ e, onDone }: { e: CalendarEvent; onDone?(res: CalendarEvent): void }) {
+  const { rel } = useRel();
+  const answer = useAnswerPause(rel.id);
+  const keepTasks = useKeepTasks(rel.id);
+  const snack = useSnackbar();
+  const [picking, setPicking] = useState(false);
+  const [keep, setKeep] = useState<string[]>(e.keptSeriesIds);
+  const asked = e.pauseStatus === "asked";
+  const busy = answer.isPending || keepTasks.isPending;
+  const done = (res: CalendarEvent, word: string) => (setPicking(false), onDone?.(res), snack(word));
+  const fail = (err: unknown) => snack(errorMessage(err));
+  const decide = (approve: boolean, kept: string[] = []) =>
+    answer.mutate({ id: e.id, approve, keep: kept }, { onSuccess: (res) => done(res, !approve ? "Tasks stay on" : kept.length ? "The rest are skipped" : "Tasks skipped"), onError: fail });
+  const save = () => keepTasks.mutate({ id: e.id, keep }, { onSuccess: (res) => done(res, "Saved"), onError: fail });
+
+  if (!picking) {
+    if (!asked)
+      return e.pausable.length ? (
+        <div>
+          <Button variant="plain" className="-ml-3" onClick={() => (setKeep(e.keptSeriesIds), setPicking(true))}>
+            Keep some tasks on
+          </Button>
+        </div>
+      ) : null;
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button busy={answer.isPending} onClick={() => decide(true)}>
+          Skip them
+        </Button>
+        {e.pausable.length > 0 && (
+          <Button variant="outlined" disabled={busy} onClick={() => (setKeep(e.keptSeriesIds), setPicking(true))}>
+            Keep some on
+          </Button>
+        )}
+        <Button variant="plain" disabled={busy} onClick={() => decide(false)}>
+          Not now
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="text-label-large text-on-surface-variant">Keep on</div>
+      <div className="flex flex-col">
+        {e.pausable.map((t) => (
+          <Checkbox
+            key={t.seriesId}
+            checked={keep.includes(t.seriesId)}
+            onChange={(v) => setKeep((k) => (v ? [...k, t.seriesId] : k.filter((id) => id !== t.seriesId)))}
+            label={t.title}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {asked ? (
+          <Button busy={answer.isPending} onClick={() => decide(true, keep)}>
+            {keep.length ? "Skip the rest" : "Skip them"}
+          </Button>
+        ) : (
+          <Button busy={keepTasks.isPending} onClick={save}>
+            Save
+          </Button>
+        )}
+        <Button variant="plain" disabled={busy} onClick={() => setPicking(false)}>
+          Back
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Whether a plan's tasks are skipped, waiting on a Dominant, or turned down. */
 function PauseLine({ e, mine, who, author }: { e: CalendarEvent; mine: boolean; who: string; author: string }) {
+  const kept = keptTitles(e);
+  // Names what it skips while there's still something to come; kept tasks stay on.
+  const skipped = e.pausable.filter((t) => !e.keptSeriesIds.includes(t.seriesId)).map((t) => t.title);
+  const stays = kept.length ? ` ${listed(kept)} ${kept.length === 1 ? "stays" : "stay"} on.` : "";
   const text =
     e.pauseStatus === "approved"
-      ? "Tasks during it are paused."
+      ? skipped.length
+        ? `Skips ${listed(skipped)}.${stays}`
+        : kept.length
+          ? `Tasks during it are skipped, except ${listed(kept)}.`
+          : "Tasks during it are skipped."
       : e.pauseStatus === "asked"
         ? mine
-          ? `Waiting for ${who} to pause tasks during it.`
-          : `${author} asks to pause tasks during it.`
-        : `${mine ? who : "You"} said no to pausing tasks during it.`;
+          ? `Waiting for ${who} to skip tasks during it.`
+          : `${author} asks to skip tasks during it.`
+        : `${mine ? who : "You"} said no to skipping tasks during it.`;
   return <div className="text-body-medium text-on-surface-variant">{text}</div>;
 }
 
@@ -527,7 +599,7 @@ function PlanEditor({
                 </Chip>
               )}
               <Chip selected={draft.pause} onClick={() => set({ pause: !draft.pause })}>
-                Pause tasks during it
+                Skip tasks during it
               </Chip>
             </div>
           </section>

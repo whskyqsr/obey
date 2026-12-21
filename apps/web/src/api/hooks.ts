@@ -354,6 +354,15 @@ export function useSendDrafts(rel: string) {
   });
 }
 
+/** A Dominant pauses a task until they resume it, or resumes it. */
+export function usePauseTask(rel: string) {
+  const invalidate = useInvalidateRel(rel);
+  return useMutation({
+    mutationFn: ({ id, pause }: { id: string; pause: boolean }) => api<Task>(`/tasks/${id}/${pause ? "pause" : "resume"}`, { method: "POST", body: {} }),
+    onSuccess: () => invalidate(),
+  });
+}
+
 export function useDeleteTask(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
@@ -463,7 +472,17 @@ export function usePauseAsks(rel: string, enabled: boolean) {
 export function useAnswerPause(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
-    mutationFn: async ({ id, approve }: { id: string; approve: boolean }) => localPlan(await api<CalendarEvent>(`/events/${id}/pause`, { method: "POST", body: { approve } })),
+    mutationFn: async ({ id, approve, keep = [] }: { id: string; approve: boolean; keep?: string[] }) =>
+      localPlan(await api<CalendarEvent>(`/events/${id}/pause`, { method: "POST", body: { approve, keep } })),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** A Dominant changes which tasks stay on during a plan whose tasks are paused. */
+export function useKeepTasks(rel: string) {
+  const invalidate = useInvalidateRel(rel);
+  return useMutation({
+    mutationFn: async ({ id, keep }: { id: string; keep: string[] }) => localPlan(await api<CalendarEvent>(`/events/${id}/kept`, { method: "PUT", body: { keep } })),
     onSuccess: () => invalidate(),
   });
 }

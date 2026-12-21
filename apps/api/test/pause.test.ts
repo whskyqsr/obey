@@ -33,7 +33,7 @@ describe("pausing a dynamic", () => {
     expect((await sub.get("/me")).body.relationships[0].pause).toMatchObject({ status: "active" });
     expect((await dom.post(`/relationships/${relId}/pause`)).status).toBe(409);
 
-    // Out of sight while paused, and excused (no penalty) once its time passes.
+    // Out of sight while paused, and skipped (no penalty, not in stats) once its time passes.
     expect(await day("2026-10-17")).toHaveLength(0);
     const before = ctx.notifier.sent.length;
     ctx.clock.now = new Date("2026-10-17T12:40:00Z");
@@ -42,11 +42,11 @@ describe("pausing a dynamic", () => {
     await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
     expect(ctx.notifier.sent.slice(before).filter((s) => s.userIds.includes(subId))).toHaveLength(0);
 
-    // The submissive can resume it; the Dominant hears about it, and what came due meanwhile stays excused.
+    // The submissive can resume it; the Dominant hears about it, and what came due meanwhile stays skipped.
     expect((await sub.del(`/relationships/${relId}/pause`)).status).toBe(204);
     expect(lastTo(domId)?.body).toMatch(/resumed your dynamic/);
     expect((await sub.get("/me")).body.relationships[0].pause).toBeNull();
-    expect((await day("2026-10-17"))[0]).toMatchObject({ status: "excused" });
+    expect(await day("2026-10-17")).toHaveLength(0);
     expect(await day("2026-10-18")).toHaveLength(1);
   });
 

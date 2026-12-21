@@ -291,6 +291,8 @@ export const task = taskInput.extend({
   /** Set when this task is a consequence assigned on its own, not a regular task. */
   assignedConsequenceId: id.nullable().default(null),
   active: z.boolean(),
+  /** Set while a Dominant has it paused: nothing comes due until they resume it. */
+  pausedAt: z.string().nullable().default(null),
   /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
   draft: z.boolean().default(false),
   createdBy: id,
@@ -1163,8 +1165,12 @@ export const calendarEvent = z.object({
   seriesId: id.nullable().default(null),
   repeat: planRepeat.nullable().default(null),
   pauseTasks: z.boolean().default(false),
-  /** asked: waiting on a Dominant; approved: tasks during it are excused; declined: they aren't. */
+  /** asked: waiting on a Dominant; approved: tasks during it are skipped; declined: they aren't. */
   pauseStatus: z.enum(["asked", "approved", "declined"]).nullable().default(null),
+  /** Tasks a Dominant kept on during it while the rest are skipped. */
+  keptSeriesIds: z.array(id).default([]),
+  /** The tasks it would skip (still to do, due during it, for the people it involves), to choose which to keep. */
+  pausable: z.array(z.object({ seriesId: id, title: z.string() })).default([]),
   /** Timed tasks still to do that fall due during the event, for the people it involves. */
   conflictIds: z.array(id),
   /** Set when someone other than the author changed it (a Dominant moving its end). */
