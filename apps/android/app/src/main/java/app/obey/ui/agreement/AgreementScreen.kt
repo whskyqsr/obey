@@ -1,5 +1,6 @@
 package app.obey.ui.agreement
 
+import app.obey.ui.common.FullScreenDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
@@ -104,8 +105,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -827,7 +826,7 @@ private fun AgreementEditor(
         ),
     )
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onDismissRequest = onDismiss) {
         Scaffold(
             topBar = {
                 CenterAlignedTopAppBar(

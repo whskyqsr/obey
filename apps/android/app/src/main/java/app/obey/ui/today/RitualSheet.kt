@@ -1,5 +1,6 @@
 package app.obey.ui.today
 
+import app.obey.ui.common.FullScreenDialog
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.widget.Toast
@@ -11,8 +12,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.obey.ui.common.Eyebrow
 import app.obey.ui.common.inkButtonColors
 import androidx.compose.foundation.background
@@ -136,7 +135,7 @@ fun RitualSheet(o: Occurrence, onDismiss: () -> Unit, onNeedsProof: ((Occurrence
     val upNext = if (current != null) o.steps.getOrNull(index + 1) else null
 
     // Mockup 16: the whole screen, one step at a time.
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onDismissRequest = onDismiss) {
         Surface(color = colors.surface, contentColor = colors.onSurface, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp)) {
                 Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {

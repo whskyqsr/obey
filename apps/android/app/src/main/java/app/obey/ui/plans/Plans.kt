@@ -36,6 +36,7 @@ import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -475,9 +477,8 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         (current == null || !current.pauseTasks || current.pauseStatus == "declined" || moved || current.withPartner != draft.withPartner)
     var choosingRepeat by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(
+    app.obey.ui.common.FullScreenDialog(
         onDismissRequest = { if (current == null) onDismiss() else editing = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         androidx.compose.material3.Scaffold(
             containerColor = c.surface,
@@ -599,10 +600,42 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
     }
 
     when (val p = picking) {
-        "startDay", "endDay", "startDate", "endDate", "until" -> {
+        "startDay", "endDay" -> {
+            // All-day plans pick their days as a range, so one tap can make a plan span several days (like the web's Days / Until).
+            fun millis(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            fun day(m: Long) = Instant.ofEpochMilli(m).atZone(ZoneOffset.UTC).toLocalDate()
+            val state = rememberDateRangePickerState(
+                initialSelectedStartDateMillis = millis(draft.startDay),
+                initialSelectedEndDateMillis = millis(draft.endDay),
+            )
+            DatePickerDialog(
+                onDismissRequest = { picking = null },
+                confirmButton = {
+                    TextButton(
+                        enabled = state.selectedStartDateMillis != null,
+                        onClick = {
+                            // DateRangePicker reports midnight UTC of the chosen days; a single tap is a one-day plan.
+                            state.selectedStartDateMillis?.let { a ->
+                                val first = day(a)
+                                val last = state.selectedEndDateMillis?.let(::day) ?: first
+                                draft = draft.copy(startDay = first, endDay = if (last.isBefore(first)) first else last)
+                            }
+                            picking = null
+                        },
+                    ) { Text("OK") }
+                },
+                dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
+            ) {
+                DateRangePicker(
+                    state = state,
+                    title = { Text("Days", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+                    showModeToggle = false,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        "startDate", "endDate", "until" -> {
             val initial = when (p) {
-                "startDay" -> draft.startDay
-                "endDay" -> draft.endDay
                 "startDate" -> draft.start.toLocalDate()
                 "until" -> draft.until ?: draft.firstDay
                 else -> draft.end.toLocalDate()
@@ -615,8 +648,6 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                         // DatePicker reports midnight UTC of the chosen day.
                         state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }?.let { d ->
                             draft = when (p) {
-                                "startDay" -> draft.copy(startDay = d, endDay = if (d.isAfter(draft.endDay)) d else draft.endDay)
-                                "endDay" -> draft.copy(endDay = d)
                                 "startDate" -> draft.moveStart(d.atTime(draft.start.toLocalTime()))
                                 "until" -> if (d.isBefore(draft.firstDay)) draft else draft.copy(until = d)
                                 else -> draft.copy(end = d.atTime(draft.end.toLocalTime()))

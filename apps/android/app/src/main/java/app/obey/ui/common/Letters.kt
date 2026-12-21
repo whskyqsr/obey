@@ -30,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
 /** Small capitals over a section, the web's `.eyebrow`, without SectionHeader's padding. */
 @Composable
@@ -86,7 +84,7 @@ fun FormScreen(
     saveLabel: String = "Save",
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullScreenDialog(onDismissRequest = onCancel) {
         Scaffold(
             topBar = {
                 CenterAlignedTopAppBar(
