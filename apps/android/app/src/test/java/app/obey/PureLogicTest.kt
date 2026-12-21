@@ -7,6 +7,7 @@ import app.obey.api.RescheduleInput
 import app.obey.api.Role
 import app.obey.api.TaskInput
 import app.obey.api.Weekday
+import app.obey.push.PushLink
 import app.obey.markdown.LinePrefix
 import app.obey.markdown.MarkdownEdits
 import app.obey.markdown.MarkdownParser
@@ -103,5 +104,19 @@ class PureLogicTest {
         assertEquals(Frequency.Monthly, rule.freq)
         assertEquals(12, rule.interval)
         assertEquals(listOf(5), rule.byMonthDay)
+    }
+
+    @Test
+    fun readsPushLinks() {
+        val task = PushLink.parse("/tasks/t1?occurrence=o1&rel=r1")
+        assertEquals(listOf("tasks", "t1"), task.segments)
+        assertEquals("o1", task.query["occurrence"])
+        assertEquals("r1", task.relationshipId)
+        val plan = PushLink.parse("/calendar?plan=p1&at=2026-10-21T00%3A00%3A00.000Z&rel=r1")
+        // A timed plan lands on this phone's day for that instant.
+        assertEquals(LocalDate.parse("2026-10-20"), plan.day(java.time.ZoneId.of("America/New_York")))
+        assertEquals(LocalDate.parse("2026-12-24"), PushLink.parse("/calendar?plan=p1&at=2026-12-24").day())
+        assertEquals("/", PushLink.parse("/?rel=r1").path)
+        assertNull(PushLink.parse("/").relationshipId)
     }
 }

@@ -40,7 +40,12 @@ export function pastDynamics(me: Me): Relationship[] {
  * none opened, [fallback] shows instead, given a way to open a past one.
  */
 export function RelationshipProvider({ me, children, fallback }: { me: Me; children: ReactNode; fallback(openPast: (id: string) => void): ReactNode }) {
-  const [selected, setSelected] = useState(() => storage.get(KEY));
+  // A tapped notification names its dynamic (?rel=), so it opens in the right one from the first render.
+  const [selected, setSelected] = useState(() => {
+    const linked = linkedRel();
+    if (linked && me.relationships.some((r) => r.id === linked && !r.endedAt)) storage.set(KEY, linked);
+    return storage.get(KEY);
+  });
   const [past, setPast] = useState<string | null>(null);
   const value = useMemo<RelState | null>(() => {
     const live = me.relationships.filter((r) => !r.endedAt);
@@ -75,6 +80,11 @@ export function RelationshipProvider({ me, children, fallback }: { me: Me; child
   }, [me, selected, past]);
   if (!value) return <>{fallback(setPast)}</>;
   return <RelContext.Provider value={value}>{children}</RelContext.Provider>;
+}
+
+/** The dynamic a link asks for, as `?rel=` (see the API's links.ts). */
+export function linkedRel(search = typeof location === "undefined" ? "" : location.search): string | null {
+  return new URLSearchParams(search).get("rel");
 }
 
 /** Whether the dynamic in view has ended and is kept read-only; false outside one. */

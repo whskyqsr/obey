@@ -305,17 +305,26 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
             (!features.scenes && (it.hasRoute<SceneRoute>() || it.hasRoute<AftercareRoute>()))
     }
     LaunchedEffect(switchedOff) { if (switchedOff) nav.navigate(TodayRoute) { popUpTo(nav.graph.findStartDestination().id) } }
-    // A push naming a screen (location setup, the agreement, rules, protocols or a scene) opens it.
+    // A tapped push opens what it's about: the task that was done, the plan that was added, and so on.
     LaunchedEffect(Unit) {
         app.obey.push.PendingNav.target.collect { target ->
-            if (target == app.obey.push.PendingNav.LOCATION && features.location) nav.navigate(LocationRoute)
-            if (target == app.obey.push.PendingNav.AGREEMENT && features.agreement) nav.navigate(AgreementRoute())
-            if (target == app.obey.push.PendingNav.RULES && features.rules) nav.navigate(RulesRoute)
-            if (target == app.obey.push.PendingNav.PROTOCOLS && features.protocols) nav.navigate(ProtocolsRoute)
-            if (target != null && target.startsWith(app.obey.push.PendingNav.SCENE) && features.scenes) nav.navigate(SceneRoute(target.removePrefix(app.obey.push.PendingNav.SCENE)))
+            if (target == null) return@collect
             // Today picks up "I'm home" itself, once it knows tonight's curfew.
-            if (target == app.obey.push.PendingNav.HOME) nav.navigate(TodayRoute) { popUpTo(nav.graph.findStartDestination().id) }
-            else if (target != null) app.obey.push.PendingNav.target.value = null
+            if (target == app.obey.push.PendingNav.HOME) {
+                nav.navigate(TodayRoute) { popUpTo(nav.graph.findStartDestination().id) }
+                return@collect
+            }
+            app.obey.push.PendingNav.target.value = null
+            if (!target.startsWith(app.obey.push.PendingNav.LINK)) return@collect
+            val link = app.obey.push.PushLink.parse(target.removePrefix(app.obey.push.PendingNav.LINK))
+            // It's about another of their dynamics: switch, and the new one's screen picks the link up again.
+            val other = link.relationshipId?.takeIf { id -> id != session.relationship?.id && session.me.relationships.any { it.id == id && !it.ended } }
+            if (other != null) {
+                app.obey.push.PendingNav.target.value = target
+                settingsVm.selectRelationship(other)
+                return@collect
+            }
+            openLink(nav, link, features)
         }
     }
 
@@ -632,5 +641,38 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
         // Places are listed on Location now (mockup 22).
         composable<PlacesRoute> { app.obey.ui.location.LocationScreen(onCurfew = { nav.navigate(CurfewRoute) }) }
         composable<LocationRoute> { app.obey.ui.location.LocationScreen(onCurfew = { nav.navigate(CurfewRoute) }) }
+    }
+}
+
+/** Opens a push's link (a web path, see [app.obey.push.PushLink]) as the matching screen; anything else lands on Today. */
+private fun openLink(nav: NavHostController, link: app.obey.push.PushLink, f: Features) {
+    val seg = link.segments
+    val id = seg.getOrNull(1)
+    val route: Any = when (seg.firstOrNull()) {
+        "tasks" -> if (id != null) TaskDetailRoute(id, link.query["occurrence"]) else TaskListRoute
+        "calendar" -> {
+            link.query["plan"]?.let { app.obey.ui.plans.NewPlanRequest.open.value = app.obey.ui.plans.NewPlanRequest.Open(it, link.day()) }
+            UpcomingRoute
+        }
+        "notes" -> if (id != null) NoteEditorRoute(noteId = id) else NotesRoute
+        "journal" -> if (!f.journal) TodayRoute else if (id != null) NoteEditorRoute(noteId = id, journal = true) else JournalRoute
+        "scenes" -> if (!f.scenes) TodayRoute else if (id != null) SceneRoute(id) else ScenesRoute
+        "rules" -> if (f.rules) RulesRoute else TodayRoute
+        "protocols" -> if (f.protocols) ProtocolsRoute else TodayRoute
+        "rule-log" -> RuleLogRoute
+        "rewards" -> if (f.points) RewardsRoute else TodayRoute
+        "agreement" -> if (f.agreement) AgreementRoute() else TodayRoute
+        "review" -> if (f.review) MonthReviewRoute else TodayRoute
+        "chastity" -> if (f.chastity) ChastityRoute else TodayRoute
+        "limits" -> if (f.limits) LimitsRoute else TodayRoute
+        "location" -> if (f.location) LocationRoute else TodayRoute
+        "dynamic" -> DynamicRoute()
+        else -> TodayRoute
+    }
+    // The tabs open as tabs; anything else opens on top of Today, so back returns there.
+    if (route == TodayRoute || route == UpcomingRoute) {
+        nav.navigate(route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
+    } else {
+        nav.navigate(route)
     }
 }

@@ -86,7 +86,7 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
   }
   for (const g of groups.values()) {
     const n = g.occIds.length;
-    const data = { type: "occurrence_missed", ...(n === 1 && { occurrenceId: g.occIds[0]! }) };
+    const data = { type: "occurrence_missed", relationshipId: g.relationshipId, ...(n === 1 && { occurrenceId: g.occIds[0]! }) };
     const added = [
       g.consequences === 1 ? "a consequence was added" : g.consequences > 1 ? `${g.consequences} consequences were added` : "",
       g.lockMinutes ? lockAdded(g.lockMinutes, g.lockHidden).slice(", and ".length) : "",
