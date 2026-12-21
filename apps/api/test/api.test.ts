@@ -1954,6 +1954,16 @@ describe("calendar events", () => {
     expect((await days("2026-10-16", "2026-10-19")).map((o) => o.status)).toEqual(["pending", "pending"]);
     ctx.clock.now = new Date("2026-10-16T12:00:00Z");
   });
+  it("lists the tasks a plan weeks away runs into, so each can be kept, moved or skipped", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Laundry", schedule: { start: "2026-10-16", rule: { freq: "daily" } }, dueTime: "20:00" }));
+    const trip = await sub.post(`/relationships/${relId}/events`, { title: "Concert", startsAt: "2026-12-05T18:00:00-05:00", endsAt: "2026-12-05T23:00:00-05:00" });
+    expect(trip.body.conflictIds).toHaveLength(1);
+    // Moving it to the next day takes it out of the plan.
+    const [occ] = (await sub.get(`/relationships/${relId}/occurrences?from=2026-12-05&to=2026-12-05`)).body;
+    await dom.post(`/relationships/${relId}/reschedules/plan`, { eventId: trip.body.id, items: [{ occurrenceId: occ.id, action: "move", dueAt: "2026-12-06T20:00:00-05:00" }] });
+    expect((await dom.get(`/relationships/${relId}/events?from=2026-12-05&to=2026-12-05`)).body[0].conflictIds).toEqual([]);
+  });
   it("leaves tasks due when a Dominant says no to skipping them", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId));

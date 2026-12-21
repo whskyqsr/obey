@@ -139,7 +139,8 @@ export const eventRoutes = (deps: Deps) => async (app: FastifyInstance) => {
 
   async function withConflicts(e: Event) {
     const r = reach(e);
-    if (e.pauseTasks) await makeTasksThrough(e.relationshipId, r.to);
+    // Every plan lists the tasks it runs into, a trip next month's too, so each can be kept, moved or skipped.
+    await makeTasksThrough(e.relationshipId, r.to);
     return eventDto(e, await pendingBetween(db, e.relationshipId, r.from, r.to));
   }
 

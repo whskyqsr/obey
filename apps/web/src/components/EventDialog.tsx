@@ -598,9 +598,13 @@ function PlanEditor({
                   {draft.repeat ? repeatLine(draft.repeat) : "Repeats"}
                 </Chip>
               )}
-              <Chip selected={draft.pause} onClick={() => set({ pause: !draft.pause })}>
-                Skip tasks during it
-              </Chip>
+              {/* Plans no longer skip everything at once (Jake, 2026-12-21: each task is kept, moved or skipped from the
+                  plan's list); one made that way can still be switched off. */}
+              {draft.pause && (
+                <Chip selected={draft.pause} onClick={() => set({ pause: !draft.pause })}>
+                  Skip tasks during it
+                </Chip>
+              )}
             </div>
           </section>
           {repeating && (
@@ -729,7 +733,9 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   const subBlocked = !isDom && rel.reschedulePolicy === "dominant_only";
   const involved = event.withPartner || event.authorId === me.user.id;
   const canMove = (o: Occurrence) => !subBlocked && (isDom || o.assigneeId === me.user.id);
-  const canAct = (o: Occurrence) => involved || canMove(o);
+  // Skipping always goes to a Dominant when a sub asks, so it doesn't depend on the dynamic's moving rule.
+  const canSkip = (o: Occurrence) => isDom || o.assigneeId === me.user.id;
+  const canAct = (o: Occurrence) => involved || canMove(o) || canSkip(o);
   const choiceOf = (o: Occurrence): ClashChoice | undefined => choices[o.id];
   const timeOf = (o: Occurrence) => times[o.id] ?? toLocalInput(afterEvent(o.dueAt, event));
   const picked = items.filter((o) => canAct(o) && choiceOf(o));
@@ -739,6 +745,7 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   // One tap for the lot: a long plan can run into dozens of tasks.
   const actionable = items.filter(canAct);
   const allMovable = actionable.every(canMove);
+  const allSkippable = actionable.every(canSkip);
 
   async function submit() {
     if (!event) return;
@@ -767,12 +774,16 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   const dom = rel.members.find((m) => m.role === "dominant" && m.userId !== me.user.id);
   const asksAboutMoves = !isDom && rel.reschedulePolicy !== "allowance" && !subBlocked;
 
-  async function all(c: "keep" | "move") {
+  async function all(c: "keep" | "move" | "cancel") {
     if (!event) return;
     try {
       if (c === "keep") {
         await dismiss.mutateAsync({ id: event.id, occurrenceIds: actionable.map((o) => o.id) });
         return snack(actionable.length === 1 ? "Kept as it is" : "Kept as they are");
+      }
+      if (c === "cancel") {
+        const r = await plan.mutateAsync({ items: actionable.map((o) => ({ occurrenceId: o.id, action: "cancel" as const })) });
+        return snack(r.applied ? "Skipped" : "Sent for approval");
       }
       const r = await plan.mutateAsync({ items: actionable.map((o) => ({ occurrenceId: o.id, action: "move", dueAt: afterEvent(o.dueAt, event) })) });
       snack(r.applied ? "Moved" : r.requests.some((x) => x.status === "applied") ? "Moved what you could; the rest is waiting for approval" : "Sent for approval");
@@ -802,14 +813,14 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
               Keep
             </Chip>
             {canMove(o) && (
-              <>
-                <Chip plain selected={choice === "move"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "move" }))}>
-                  Move
-                </Chip>
-                <Chip plain selected={choice === "cancel"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "cancel" }))}>
-                  {isDom ? "Skip" : "Ask to skip"}
-                </Chip>
-              </>
+              <Chip plain selected={choice === "move"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "move" }))}>
+                Move
+              </Chip>
+            )}
+            {canSkip(o) && (
+              <Chip plain selected={choice === "cancel"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "cancel" }))}>
+                {isDom ? "Skip" : "Ask to skip"}
+              </Chip>
             )}
           </div>
         )}
@@ -837,13 +848,18 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
                 Move {n === 1 ? "it" : "them"} to after {after}
               </Button>
             )}
-            {allMovable && actionable.length > 0 && (
-              <Button variant="outlined" className="h-12 w-full" onClick={() => setPicking(true)}>
-                {n === 1 ? "Pick a new time" : "Pick new times one by one"}
+            {allSkippable && actionable.length > 0 && (
+              <Button variant="outlined" className="h-12 w-full" busy={busy && !allMovable} onClick={() => void all("cancel")}>
+                {isDom ? "Skip" : "Ask to skip"} {n === 1 ? "it" : "them"}
               </Button>
             )}
             {actionable.length > 0 && (
-              <Button variant="plain" className="h-12 w-full" busy={busy && !allMovable} onClick={() => void all("keep")}>
+              <Button variant="outlined" className="h-12 w-full" onClick={() => setPicking(true)}>
+                {n === 1 ? "Choose for it" : "Choose for each"}
+              </Button>
+            )}
+            {actionable.length > 0 && (
+              <Button variant="plain" className="h-12 w-full" onClick={() => void all("keep")}>
                 Keep {n === 1 ? "it as it is" : "them as they are"}
               </Button>
             )}
