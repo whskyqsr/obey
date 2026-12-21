@@ -44,7 +44,7 @@ import java.util.Locale
  * day is filled in ink; days outside the month are left blank. Tapping a day lists it below.
  */
 @Composable
-fun MonthGrid(data: CalendarData, selected: LocalDate, today: LocalDate, @Suppress("UNUSED_PARAMETER") rel: Relationship?, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, @Suppress("UNUSED_PARAMETER") rel: Relationship?, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val month = data.anchor.month
     val now = Instant.now()
@@ -112,7 +112,7 @@ fun MonthGrid(data: CalendarData, selected: LocalDate, today: LocalDate, @Suppre
 }
 
 /** One diamond for a day: owed if anything was missed, filled once all is done, open while some are to do. */
-private fun monthState(items: List<Occurrence>, now: Instant): DiamondState? {
+internal fun monthState(items: List<Occurrence>, now: Instant): DiamondState? {
     if (items.isEmpty()) return null
     val states = items.map { it.diamondState(now) }
     return when {

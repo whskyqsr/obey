@@ -58,9 +58,9 @@ class UpcomingViewModel @Inject constructor(
     private val _anchor = MutableStateFlow(LocalDate.now())
     val anchor: StateFlow<LocalDate> = _anchor.asStateFlow()
 
-    /** The day whose tasks show under the month grid. */
-    private val _selected = MutableStateFlow(LocalDate.now())
-    val selected: StateFlow<LocalDate> = _selected.asStateFlow()
+    /** The day whose tasks show under the month grid; null shows the whole month. */
+    private val _selected = MutableStateFlow<LocalDate?>(null)
+    val selected: StateFlow<LocalDate?> = _selected.asStateFlow()
 
     private val _state = MutableStateFlow<Load<CalendarData>>(Load.Loading)
     val state: StateFlow<Load<CalendarData>> = _state.asStateFlow()
@@ -80,23 +80,24 @@ class UpcomingViewModel @Inject constructor(
         if (v == _view.value) return
         _view.value = v
         // Keep the picked day in view when switching.
-        _anchor.value = _selected.value
+        _selected.value?.let { _anchor.value = it }
         viewModelScope.launch { settings.setCalendarView(if (v == CalendarView.Month) "month" else "week") }
         refresh()
     }
 
     fun step(dir: Long) {
         _anchor.value = if (_view.value == CalendarView.Week) _anchor.value.plusWeeks(dir) else _anchor.value.plusMonths(dir)
+        if (_view.value == CalendarView.Month) _selected.value = null
         refresh()
     }
 
     fun goToday() {
         _anchor.value = LocalDate.now()
-        _selected.value = LocalDate.now()
+        _selected.value = null
         refresh()
     }
 
-    fun select(day: LocalDate) {
+    fun select(day: LocalDate?) {
         _selected.value = day
     }
 
