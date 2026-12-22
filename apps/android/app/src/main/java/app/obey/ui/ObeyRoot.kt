@@ -55,6 +55,7 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.lifecycle.flowWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -306,8 +307,10 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     }
     LaunchedEffect(switchedOff) { if (switchedOff) nav.navigate(TodayRoute) { popUpTo(nav.graph.findStartDestination().id) } }
     // A tapped push opens what it's about: the task that was done, the plan that was added, and so on.
-    LaunchedEffect(Unit) {
-        app.obey.push.PendingNav.target.collect { target ->
+    // Only while this screen is showing, so a screen that's going away can't take a link meant for the one replacing it.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        app.obey.push.PendingNav.target.flowWithLifecycle(lifecycle, androidx.lifecycle.Lifecycle.State.STARTED).collect { target ->
             if (target == null) return@collect
             // Today picks up "I'm home" itself, once it knows tonight's curfew.
             if (target == app.obey.push.PendingNav.HOME) {

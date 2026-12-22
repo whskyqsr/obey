@@ -63,7 +63,9 @@ class ObeyMessagingService : FirebaseMessagingService() {
 
         // The API links every push to what it's about (the task that was done, the plan that was added), as a web path.
         val url = message.data["url"]
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // Single top: an app already open takes the link in onNewIntent. Clear top alone rebuilt the activity, and the
+        // old one, still closing, took the link and left the new one on Today.
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         url?.let { intent.putExtra(PendingNav.EXTRA, PendingNav.LINK + it) }
         // One per link, so an older notification still opens its own task or plan.
         val code = url?.hashCode() ?: 0
