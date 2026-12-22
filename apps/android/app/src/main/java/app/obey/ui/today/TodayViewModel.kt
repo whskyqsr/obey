@@ -466,6 +466,13 @@ class TodayViewModel @Inject constructor(
         refresh()
     }
 
+    /** A night marked broken when the sub was home after all: kept, home by [at]. Points and any consequence follow. */
+    fun curfewWasHome(n: CurfewNight, at: java.time.Instant) = action {
+        api.editOccurrence(n.occurrenceId, app.obey.api.EditOccurrenceInput(OccurrenceStatus.Completed, completedAt = at.toString()))
+        say("${nameOf(n.assigneeId)} was home for curfew")
+        refresh()
+    }
+
     fun confirmCurfewMiss(n: CurfewNight) = action {
         api.confirmMiss(n.occurrenceId)
         _noteFor.value = NoteTarget("Left as missed", n.occurrenceId, nameOf(n.assigneeId), "leaving curfew missed")

@@ -30,8 +30,9 @@ export async function linkFor(db: Db | Tx, data: Record<string, string> | undefi
       .innerJoin(taskSeries, eq(taskSeries.id, occurrences.seriesId))
       .where(eq(occurrences.id, data.occurrenceId));
     if (!o) return at("/", rel);
-    // A curfew night belongs to a hidden series with no task page; the curfew has its own.
-    if (o.curfew) return at("/curfew", o.rel);
+    // A curfew night belongs to a hidden series with no task page. A broken one waits on Today, where a Dominant can
+    // excuse it or say they were home after all; anything else about it opens the curfew.
+    if (o.curfew) return at(type === "occurrence_missed" ? "/" : "/curfew", o.rel);
     return o.active ? at(`/tasks/${o.taskId}`, o.rel, { occurrence: o.id }) : at("/", o.rel);
   }
   if (data.taskId) {

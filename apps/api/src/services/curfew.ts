@@ -4,7 +4,7 @@ import { addDays, dueInstant, localDate, type Weekday } from "@obey/recurrence";
 import type { Tx } from "../db/index.js";
 import { calendarEvents, curfewRequests, memberships, occurrenceComments, occurrences, places, relationships, taskSeries, users } from "../db/schema.js";
 import { HttpError } from "../errors.js";
-import { curfewEnd } from "./location.js";
+import { CURFEW_TAP_LEAD_MINUTES, curfewEnd } from "./location.js";
 import { type Occurrence, type Series, materializeSeries } from "./scheduling.js";
 import { pausedBetween } from "./pauses.js";
 
@@ -168,10 +168,16 @@ async function nightsBetween(db: Tx, relationshipId: string, from: Date, to: Dat
 }
 
 /** The night Today shows: one about to start or under way, else a broken one nobody has settled yet. */
-export async function curfewNightNow(db: Tx, relationshipId: string, now: Date): Promise<CurfewNight | null> {
-  const rows = await nightsBetween(db, relationshipId, new Date(now.getTime() - BROKEN_SHOWS_HOURS * 3_600_000), new Date(now.getTime() + CURFEW_LEAD_MINUTES * 60_000));
-  const live = rows.find(({ occ, series }) => (occ.status === "pending" || occ.status === "completed") && curfewEnd(occ.dueAt, series.curfewUntil!, series.timezone) > now);
-  const broken = rows.find(({ occ }) => occ.status === "missed" && !occ.missConfirmedAt);
+export async function curfewNightNow(db: Tx, relationshipId: string, now: Date, viewerId?: string): Promise<CurfewNight | null> {
+  const rows = await nightsBetween(db, relationshipId, new Date(now.getTime() - BROKEN_SHOWS_HOURS * 3_600_000), new Date(now.getTime() + CURFEW_TAP_LEAD_MINUTES * 60_000));
+  const soon = now.getTime() + CURFEW_LEAD_MINUTES * 60_000;
+  // Earlier than the usual hour, a night shows only to a sub who can tap "I'm home", and to everyone once they have.
+  const early = async ({ occ, series }: { occ: Occurrence; series: Series }) =>
+    occ.arrivedAt !== null || (viewerId === series.assigneeId && (await canTapHome(db, relationshipId, series.assigneeId, now)));
+  const shown = [];
+  for (const r of rows) if (r.occ.dueAt.getTime() < soon || (await early(r))) shown.push(r);
+  const live = shown.find(({ occ, series }) => (occ.status === "pending" || occ.status === "completed") && curfewEnd(occ.dueAt, series.curfewUntil!, series.timezone) > now);
+  const broken = shown.find(({ occ }) => occ.status === "missed" && !occ.missConfirmedAt);
   const pick = live ?? broken;
   if (!pick) return null;
   const [note] = await db
