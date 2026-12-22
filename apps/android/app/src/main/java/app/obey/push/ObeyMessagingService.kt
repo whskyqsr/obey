@@ -104,12 +104,13 @@ class ObeyMessagingService : FirebaseMessagingService() {
         val manager = NotificationManagerCompat.from(this)
         if (tag != null) manager.notify(tag, TAGGED_ID, notification) else manager.notify(message.messageId?.hashCode() ?: 0, notification)
         if (!urgent) {
-            // Everything else is bundled under one summary once there are two or more.
+            // Everything else is bundled under one summary once there are two or more. Tapping the bundle without
+            // opening it up fires the summary, so it opens what the newest one is about rather than plain Today.
             val summary = NotificationCompat.Builder(this, getString(R.string.notification_channel_default))
                 .setSmallIcon(smallIcon)
                 .setContentTitle(title)
                 .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(pending)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setGroup(GROUP)
                 .setGroupSummary(true)
