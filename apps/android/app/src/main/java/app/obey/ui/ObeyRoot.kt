@@ -666,6 +666,7 @@ private fun openLink(nav: NavHostController, link: app.obey.push.PushLink, f: Fe
         "chastity" -> if (f.chastity) ChastityRoute else TodayRoute
         "limits" -> if (f.limits) LimitsRoute else TodayRoute
         "location" -> if (f.location) LocationRoute else TodayRoute
+        "curfew" -> if (f.location) CurfewRoute else TodayRoute
         "dynamic" -> DynamicRoute()
         else -> TodayRoute
     }

@@ -93,6 +93,8 @@ fun CurfewStrip(
     onHome: () -> Unit,
     onExcuse: () -> Unit,
     onConfirm: () -> Unit,
+    /** A Dominant saying the sub was home after all (their phone couldn't tell), with the time. */
+    onWasHome: () -> Unit = {},
     /** " · asked Sam for 11:00 PM" while an ask is waiting. */
     waiting: String = "",
     /** " · Sam: “Text me when you leave”", a Dominant's note about tonight, for the sub. */
@@ -117,6 +119,7 @@ fun CurfewStrip(
             listOfNotNull(night.leftAt?.let { "Left home at ${formatTime(it)}" } ?: "Not home by $due", cost).joinToString(" · ") + note,
         ) {
             if (canDecide && !mine) {
+                IconButton(onClick = onWasHome) { Icon(Icons.Outlined.Home, "$name was home") }
                 IconButton(onClick = onExcuse) { Icon(Icons.Outlined.EventAvailable, "Excuse this night") }
                 IconButton(onClick = onConfirm) { Icon(Icons.Outlined.Check, "Leave it missed") }
             }

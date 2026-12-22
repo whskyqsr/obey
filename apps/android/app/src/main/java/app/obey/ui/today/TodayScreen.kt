@@ -118,6 +118,7 @@ fun TodayScreen(
     val scenes by vm.scenes.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     var telling by remember { mutableStateOf<app.obey.api.CurfewNight?>(null) }
+    var wasHome by remember { mutableStateOf<app.obey.api.CurfewNight?>(null) }
     var redeeming by remember { mutableStateOf<app.obey.api.LedgerEntry?>(null) }
     var replying by remember { mutableStateOf<NoteTarget?>(null) }
     val message by vm.message.collectAsStateWithLifecycle()
@@ -595,6 +596,7 @@ fun TodayScreen(
                                 },
                                 onExcuse = { vm.excuseCurfew(n.occurrenceId, "Excused", session?.nameOf(n.assigneeId)) },
                                 onConfirm = { vm.confirmCurfewMiss(n) },
+                                onWasHome = { wasHome = n },
                                 waiting = if (asked != null && beforeCurfew) " · asked ${if (mine) askWho else "you"} for ${app.obey.ui.common.formatTime(asked.untilAt)}" else "",
                                 note = n.note?.takeIf { mine }?.let { " · $askWho: “$it”" } ?: "",
                                 onMoreTime = if (mine && beforeCurfew && n.arrivedAt == null && n.status == OccurrenceStatus.Pending && asked == null) ({ askingMore = n }) else null,
@@ -770,6 +772,26 @@ fun TodayScreen(
         if (snackbar.showSnackbar(t.text, actionLabel = "Add a note", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) writingNote = t
     }
     replying?.let { t -> NoteDialog(t, busy, title = "Reply to ${t.to}", onDismiss = { replying = null }) { body -> vm.addNote(t, body) { replying = null } } }
+    wasHome?.let { n ->
+        // When they got home, on the night's own evening: a time well after curfew is the night before's small hours.
+        val due = app.obey.ui.common.parseInstant(n.dueAt).atZone(java.time.ZoneId.systemDefault())
+        val state = androidx.compose.material3.rememberTimePickerState(initialHour = due.hour, initialMinute = due.minute)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { wasHome = null },
+            title = { Text("${session?.nameOf(n.assigneeId) ?: "They"} was home by") },
+            text = { androidx.compose.material3.TimePicker(state = state) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    var at = due.with(java.time.LocalTime.of(state.hour, state.minute))
+                    if (at.isAfter(due.plusHours(12))) at = at.minusDays(1)
+                    if (at.isBefore(due.minusHours(12))) at = at.plusDays(1)
+                    vm.curfewWasHome(n, at.toInstant())
+                    wasHome = null
+                }) { Text("Save") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { wasHome = null }) { Text("Cancel") } },
+        )
+    }
     telling?.let { n ->
         TellHomeDialog(askWho, busy, onDismiss = { telling = null }) { note ->
             if (n.arrivedAt != null) vm.tellHome(n, note, askWho) { telling = null } else vm.homeForCurfew(n, note, askWho) { telling = null }

@@ -44,7 +44,7 @@ export const curfewRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const manager = canManage(m.role);
     return {
       settings: rel?.curfew ?? null,
-      night: await curfewNightNow(db, req.params.id, now),
+      night: await curfewNightNow(db, req.params.id, now, req.user.id),
       clashes: manager ? await curfewClashes(db, req.params.id, now) : [],
       requests: (await pendingRequests(db, req.params.id, now, manager ? undefined : req.user.id)).map(({ r, eventTitle }) => requestDto(r, eventTitle)),
     };
@@ -169,7 +169,7 @@ export const curfewRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       const what = !body.enabled ? "turned your curfew off" : was?.enabled ? "changed your curfew" : `set a curfew: home by ${at}`;
       await notifier.send([body.assigneeId], { title: "Fealty", body: `${req.user.displayName} ${what}`, data: { type: "curfew", relationshipId: req.params.id } });
     }
-    return { settings: body, night: await curfewNightNow(db, req.params.id, deps.now()), clashes: await curfewClashes(db, req.params.id, deps.now()) };
+    return { settings: body, night: await curfewNightNow(db, req.params.id, deps.now(), req.user.id), clashes: await curfewClashes(db, req.params.id, deps.now()) };
   });
 
   // "I'm home" from someone whose phone can't check: it counts like their phone noticing them get there. When the curfew

@@ -5,6 +5,11 @@ import { locationEvents, occurrences, places, taskSeries } from "../db/schema.js
 import { HttpError, forbidden } from "../errors.js";
 import { OFFLINE_HOURS, type Occurrence, type Series, applyMiss, assertWindowOpen, finalizeCompletion } from "./scheduling.js";
 
+/**
+ * Someone whose phone can't check says "I'm home" themselves, and can from this long before curfew: someone in bed
+ * before the hour starts still gets to say so (Jake, 2026-12-22).
+ */
+export const CURFEW_TAP_LEAD_MINUTES = 6 * 60;
 /** Metres between two points, on a sphere (close enough at these distances). */
 export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
@@ -64,7 +69,10 @@ export async function arriveAt(
   const at = reportedAt(report.at, now);
   const opens = opensOn(series.schedule, occ.originalDate);
   if (opens && localDate(at, series.timezone) < opens) throw new HttpError(409, `this one opens on ${opens}`);
-  assertWindowOpen(series, occ, at);
+  // "I'm home" on a curfew can come earlier in the evening than the hour the phone watches from.
+  if (series.curfewUntil && report.kind === "tap") {
+    if (at.getTime() < occ.dueAt.getTime() - CURFEW_TAP_LEAD_MINUTES * 60_000) throw new HttpError(409, "it's too early to say you're home for tonight");
+  } else assertWindowOpen(series, occ, at);
   if (at.getTime() > occ.dueAt.getTime() + series.graceMinutes * 60_000) throw new HttpError(409, "the deadline has passed");
   const [place] = await db.select().from(places).where(eq(places.id, series.placeId));
   if (!place) throw new HttpError(409, "this task's place was deleted");
