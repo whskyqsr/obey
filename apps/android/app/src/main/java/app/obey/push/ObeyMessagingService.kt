@@ -63,7 +63,9 @@ class ObeyMessagingService : FirebaseMessagingService() {
 
         // The API links every push to what it's about (the task that was done, the plan that was added), as a web path.
         val url = message.data["url"]
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // Single top: an app already open takes the link in onNewIntent. Clear top alone rebuilt the activity, and the
+        // old one, still closing, took the link and left the new one on Today.
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         url?.let { intent.putExtra(PendingNav.EXTRA, PendingNav.LINK + it) }
         // One per link, so an older notification still opens its own task or plan.
         val code = url?.hashCode() ?: 0
@@ -104,12 +106,13 @@ class ObeyMessagingService : FirebaseMessagingService() {
         val manager = NotificationManagerCompat.from(this)
         if (tag != null) manager.notify(tag, TAGGED_ID, notification) else manager.notify(message.messageId?.hashCode() ?: 0, notification)
         if (!urgent) {
-            // Everything else is bundled under one summary once there are two or more.
+            // Everything else is bundled under one summary once there are two or more. Tapping the bundle without
+            // opening it up fires the summary, so it opens what the newest one is about rather than plain Today.
             val summary = NotificationCompat.Builder(this, getString(R.string.notification_channel_default))
                 .setSmallIcon(smallIcon)
                 .setContentTitle(title)
                 .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE))
+                .setContentIntent(pending)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setGroup(GROUP)
                 .setGroupSummary(true)
