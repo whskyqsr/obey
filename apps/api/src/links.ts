@@ -25,15 +25,18 @@ export async function linkFor(db: Db | Tx, data: Record<string, string> | undefi
 
   if (data.occurrenceId && type !== "curfew_home" && type !== "curfew_arrived") {
     const [o] = await db
-      .select({ id: occurrences.id, taskId: occurrences.seriesId, rel: taskSeries.relationshipId })
+      .select({ id: occurrences.id, taskId: occurrences.seriesId, rel: taskSeries.relationshipId, active: taskSeries.active, curfew: taskSeries.curfewUntil })
       .from(occurrences)
       .innerJoin(taskSeries, eq(taskSeries.id, occurrences.seriesId))
       .where(eq(occurrences.id, data.occurrenceId));
-    return o ? at(`/tasks/${o.taskId}`, o.rel, { occurrence: o.id }) : at("/", rel);
+    if (!o) return at("/", rel);
+    // A curfew night belongs to a hidden series with no task page; the curfew has its own.
+    if (o.curfew) return at("/curfew", o.rel);
+    return o.active ? at(`/tasks/${o.taskId}`, o.rel, { occurrence: o.id }) : at("/", o.rel);
   }
   if (data.taskId) {
-    const [t] = await db.select({ rel: taskSeries.relationshipId }).from(taskSeries).where(eq(taskSeries.id, data.taskId));
-    return t ? at(`/tasks/${data.taskId}`, t.rel) : at("/tasks", rel);
+    const [t] = await db.select({ rel: taskSeries.relationshipId, active: taskSeries.active, curfew: taskSeries.curfewUntil }).from(taskSeries).where(eq(taskSeries.id, data.taskId));
+    return t?.active && !t.curfew ? at(`/tasks/${data.taskId}`, t.rel) : at("/tasks", t?.rel ?? rel);
   }
 
   switch (type) {
@@ -41,12 +44,15 @@ export async function linkFor(db: Db | Tx, data: Record<string, string> | undefi
       // The answer to a request for more time or a skip: the task it was about.
       const [r] = data.requestId
         ? await db
-            .select({ occurrenceId: reschedules.occurrenceId, taskId: occurrences.seriesId, rel: reschedules.relationshipId })
+            .select({ occurrenceId: reschedules.occurrenceId, taskId: occurrences.seriesId, rel: reschedules.relationshipId, active: taskSeries.active, curfew: taskSeries.curfewUntil })
             .from(reschedules)
             .innerJoin(occurrences, eq(occurrences.id, reschedules.occurrenceId))
+            .innerJoin(taskSeries, eq(taskSeries.id, occurrences.seriesId))
             .where(eq(reschedules.id, data.requestId))
         : [];
-      return r ? at(`/tasks/${r.taskId}`, r.rel, { occurrence: r.occurrenceId }) : at("/", rel);
+      if (!r) return at("/", rel);
+      if (r.curfew) return at("/curfew", r.rel);
+      return r.active ? at(`/tasks/${r.taskId}`, r.rel, { occurrence: r.occurrenceId }) : at("/", r.rel);
     }
     case "reschedule_requested": {
       // A Dominant answers these on Today.
