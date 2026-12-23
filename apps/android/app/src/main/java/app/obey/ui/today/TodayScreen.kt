@@ -732,8 +732,12 @@ fun TodayScreen(
     val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
         askLocation?.let { o -> vm.checkIn(o, afterAsking = true) }
     }
-    LaunchedEffect(askLocation) {
-        if (askLocation != null) locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+    if (askLocation != null) {
+        app.obey.ui.location.LocationDisclosure(
+            partners = session?.partners.orEmpty().joinToString(" and ") { it.displayName }.ifEmpty { null },
+            once = true,
+            onDismiss = vm::dismissLocationAsk,
+        ) { locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }
     }
 
     noting?.let { o -> DoneDialog(o, onDismiss = { noting = null }, sendTo = askWho, onDone = { note, mood, entry -> vm.complete(o, note, mood, entry); noting = null }) }
