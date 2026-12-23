@@ -1,4 +1,5 @@
 # Temporary: drives the debug app with uiautomator and prints each screenshot as base64 in the log. Removed before merge.
+# Run 3: action buttons in ink.
 import base64, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 PKG = "me.fealty"
