@@ -1,5 +1,5 @@
 # Temporary: drives the debug app with uiautomator and prints each screenshot as base64 in the log. Removed before merge.
-# Run 3: action buttons in ink.
+# Run 4: dismiss the launcher ANR first.
 import base64, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 PKG = "me.fealty"
@@ -70,6 +70,9 @@ def back(n=1):
 
 
 def restart():
+    p = find("Wait")
+    if p:
+        sh(f"input tap {p[0]} {p[1]}")
     sh(f"am force-stop {PKG}")
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1")
     time.sleep(6)
@@ -81,6 +84,10 @@ def us(item):
 
 
 adb("install", "-r", sys.argv[1])
+time.sleep(20)
+p = find("Wait")
+if p:
+    sh(f"input tap {p[0]} {p[1]}")
 sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
 restart()
 shot("00-start")
