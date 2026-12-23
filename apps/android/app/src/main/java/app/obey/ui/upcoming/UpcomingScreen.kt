@@ -193,11 +193,11 @@ fun UpcomingScreen(
                 navigationIcon = { MenuButton() },
                 title = {},
                 actions = {
-                    // Away from the current week or month, "This week" sits in the top bar so the calendar doesn't move down (Jake).
+                    // Away from the current week or month, "Current" sits in the top bar so the calendar doesn't move down (Jake).
                     if (away) TextButton(
                         onClick = vm::goToday,
                         modifier = Modifier.semantics { contentDescription = if (view == CalendarView.Month) "Back to this month" else "Back to this week" },
-                    ) { Text(if (view == CalendarView.Month) "This month" else "This week") }
+                    ) { Text("Current") }
                     IconButton(onClick = onAllTasks) { Icon(Icons.AutoMirrored.Outlined.List, "All tasks") }
                     IconButton(onClick = { vm.setView(if (view == CalendarView.Week) CalendarView.Month else CalendarView.Week) }) {
                         if (view == CalendarView.Week) Icon(Icons.Outlined.CalendarMonth, "Show the month")
