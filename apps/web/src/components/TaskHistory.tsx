@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useEditOccurrence, useTaskHistory, useUnskip } from "../api/hooks";
 import { countBounds, countState, CountStepper, isCounted } from "./Count";
 import { errorMessage } from "../api/client";
-import type { HistoryEntry } from "../api/types";
+import type { HistoryEntry, Occurrence } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { Button, Checkbox, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
@@ -92,7 +92,8 @@ export function TaskHistory({ taskId }: { taskId: string }) {
   );
 }
 
-function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void }) {
+/** A Dominant's correction to one due date, from the history or from the task page for that day. */
+export function EditEntry({ entry, onClose }: { entry: Occurrence; onClose(): void }) {
   const { rel } = useRel();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);

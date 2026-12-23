@@ -169,6 +169,13 @@ class TaskDetailViewModel @Inject constructor(
         refresh()
     }
 
+    /** A Dominant changing this due date's result from the task page, as from the history. */
+    fun edit(entry: HistoryEntry, fix: HistoryFix) = action {
+        api.editOccurrence(entry.id, fix.toInput(entry))
+        say(if (fix.status == OccurrenceStatus.Pending) "Marked not done" else "Changed")
+        refresh()
+    }
+
     fun excuse(o: Occurrence) = action {
         api.editOccurrence(o.id, app.obey.api.EditOccurrenceInput(status = OccurrenceStatus.Excused))
         say("Excused")
@@ -231,6 +238,7 @@ fun TaskDetailScreen(
     var counting by remember { mutableStateOf<Occurrence?>(null) }
     var commenting by remember { mutableStateOf<Occurrence?>(null) }
     var sendingBack by remember { mutableStateOf<Occurrence?>(null) }
+    var changing by remember { mutableStateOf<Occurrence?>(null) }
     val title = (state as? Load.Ready)?.value?.task?.title.orEmpty()
 
     Scaffold(
@@ -326,6 +334,7 @@ fun TaskDetailScreen(
                                     onReschedule = { rescheduling = o },
                                     // A Dominant settles a miss here too: excuse it, or move it, which reopens it.
                                     onExcuseInMenu = if (canManage && !mine && o.status == OccurrenceStatus.Missed) ({ vm.excuse(o) }) else null,
+                                    onChange = if (canManage && o.status in listOf(OccurrenceStatus.Completed, OccurrenceStatus.Excused, OccurrenceStatus.Missed)) ({ changing = o }) else null,
                                     onSkip = if (o.status == OccurrenceStatus.Pending && (mine || canManage)) ({ vm.skip(o) }) else null,
                                     skipAsks = !canManage,
                                     onComments = { commenting = o },
@@ -376,6 +385,10 @@ fun TaskDetailScreen(
         )
     }
     commenting?.let { o -> CommentsSheet(o, onDismiss = { commenting = null }, onChanged = vm::refresh) }
+    changing?.let { o ->
+        val entry = o.asHistoryEntry()
+        EditHistoryDialog(entry, onDismiss = { changing = null }) { fix -> vm.edit(entry, fix); changing = null }
+    }
     sendingBack?.let { o ->
         SendBackDialog(o, onDismiss = { sendingBack = null }, onConfirm = { vm.review(o, false, it); sendingBack = null })
     }
@@ -424,16 +437,7 @@ class TaskHistoryViewModel @Inject constructor(
 
     /** Points are rebooked by the server. */
     fun edit(entry: HistoryEntry, fix: HistoryFix) = action {
-        api.editOccurrence(
-            entry.id,
-            EditOccurrenceInput(
-                status = fix.status,
-                completedAt = if (fix.status == OccurrenceStatus.Completed) fix.completedAt?.toString() else null,
-                noteMd = fix.note.takeIf { it != entry.noteMd.orEmpty() },
-                stepsDone = fix.stepsDone.takeIf { it.toSet() != entry.stepsDone.toSet() },
-                count = fix.count.takeIf { entry.isCounted && it != entry.count },
-            ),
-        )
+        api.editOccurrence(entry.id, fix.toInput(entry))
         say(if (fix.status == OccurrenceStatus.Pending) "Marked not done" else "History updated")
         refresh()
     }
