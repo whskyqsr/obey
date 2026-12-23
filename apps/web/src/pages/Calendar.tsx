@@ -96,7 +96,7 @@ export function CalendarPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const detail = occ.data?.find((o) => o.id === detailId);
   // Like a new calendar event: on the picked day in month view, else today if it's on screen, else the week's first day.
-  // Away from the current week or month, a "This week" button sits in a header row that's already there, so the calendar
+  // Away from the current week or month, a "Current" button sits in a header row that's already there, so the calendar
   // doesn't move down (Jake).
   const back = away && (
     <Button
@@ -108,7 +108,7 @@ export function CalendarPage() {
         setSelected(null);
       }}
     >
-      {view === "month" ? "This month" : "This week"}
+      Current
     </Button>
   );
   const newTaskDay = view === "month" ? (selected ?? (t.startsWith(month) ? t : `${month}-01`)) : days.includes(t) ? t : from;
