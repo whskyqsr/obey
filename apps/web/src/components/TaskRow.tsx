@@ -67,6 +67,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
   const skip = useSkipOccurrence();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);
+  const undo = useUndoComplete(rel.id);
   const noteAfter = useNoteAfter();
 
   const when = isAllDayDue(o.dueAt)
@@ -176,6 +177,17 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
               <Diamond state={missed ? "owed" : "open"} className="transition-colors group-hover:bg-on-surface/15" />
             </button>
           )
+        ) : mine && o.undoUntil && new Date(o.undoUntil) > new Date() ? (
+          // Your own Done can be unticked until it's due, unless it's been approved.
+          <button
+            type="button"
+            aria-label={`Mark “${o.title}” not done`}
+            title={`Mark “${o.title}” not done`}
+            className="state-layer group flex size-10 items-center justify-center rounded-full"
+            onClick={() => undo.mutate(o.id, { onSuccess: () => snack("Marked not done"), onError: (e) => snack(errorMessage(e)) })}
+          >
+            <Diamond state={o.status === "submitted" ? "waiting" : "done"} className="transition-colors group-hover:bg-on-surface/15" />
+          </button>
         ) : (
           <span className="flex size-10 items-center justify-center" title={o.status === "submitted" ? "Waiting for approval" : undefined}>
             <Diamond

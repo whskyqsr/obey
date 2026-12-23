@@ -559,14 +559,21 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         series,
         occ,
         req.user.id,
-        { status: body.status, completedAt: body.completedAt ? new Date(body.completedAt) : undefined, noteMd: body.noteMd },
+        {
+          status: body.status,
+          completedAt: body.completedAt ? new Date(body.completedAt) : undefined,
+          noteMd: body.noteMd,
+          stepsDone: body.stepsDone,
+          count: body.count,
+        },
         deps.now(),
       ),
     );
-    if (updated.status !== occ.status && series.assigneeId !== req.user.id) {
+    const changed = updated.status !== occ.status || updated.count !== occ.count || updated.stepsDone.length !== occ.stepsDone.length || updated.stepsDone.some((id) => !occ.stepsDone.includes(id));
+    if (changed && series.assigneeId !== req.user.id) {
       await notifier.send([series.assigneeId], {
         title: "Fealty",
-        body: `${req.user.displayName} updated your task history`,
+        body: updated.status === "pending" ? `${req.user.displayName} marked ${series.title} not done` : `${req.user.displayName} updated your task history`,
         data: { type: "occurrence_edited", occurrenceId: occ.id },
         update: { relationshipId: series.relationshipId, byId: req.user.id, body: `${req.user.displayName} changed ${series.title} in its history`, taskId: series.id },
       });

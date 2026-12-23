@@ -151,6 +151,12 @@ class TaskDetailViewModel @Inject constructor(
         refresh()
     }
 
+    fun undoComplete(o: Occurrence) = action {
+        api.undoComplete(o.id)
+        say("Marked not done")
+        refresh()
+    }
+
     fun complete(o: Occurrence, note: String? = null, mood: Int? = null, entry: String? = null) = action {
         val r = api.complete(o.id, CompleteOccurrenceInput(noteMd = note?.takeIf { it.isNotBlank() }, mood = mood, journal = entry?.let { app.obey.api.JournalEntryInput(o.title, it) }))
         say(if (r.status == OccurrenceStatus.Submitted) "Sent for approval" else if (mood != null) "Checked in" else "Marked done")
@@ -315,6 +321,7 @@ fun TaskDetailScreen(
                             } else {
                                 OccurrenceActions(
                                     onComplete = if (mine) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
+                                    onUndo = if (mine && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
                                     onCompleteWithNote = if (mine) ({ noting = o }) else null,
                                     onReschedule = { rescheduling = o },
                                     // A Dominant settles a miss here too: excuse it, or move it, which reopens it.
@@ -415,23 +422,19 @@ class TaskHistoryViewModel @Inject constructor(
         }
     }
 
-    /** [completedAt] only matters when [status] is completed; points are rebooked by the server. */
-    fun edit(entry: HistoryEntry, status: OccurrenceStatus, completedAt: Instant?, note: String) = action {
-        if (status == OccurrenceStatus.Pending) {
-            api.undoComplete(entry.id)
-            say("Marked not done")
-            refresh()
-            return@action
-        }
+    /** Points are rebooked by the server. */
+    fun edit(entry: HistoryEntry, fix: HistoryFix) = action {
         api.editOccurrence(
             entry.id,
             EditOccurrenceInput(
-                status = status,
-                completedAt = if (status == OccurrenceStatus.Completed) completedAt?.toString() else null,
-                noteMd = note.takeIf { it != entry.noteMd.orEmpty() },
+                status = fix.status,
+                completedAt = if (fix.status == OccurrenceStatus.Completed) fix.completedAt?.toString() else null,
+                noteMd = fix.note.takeIf { it != entry.noteMd.orEmpty() },
+                stepsDone = fix.stepsDone.takeIf { it.toSet() != entry.stepsDone.toSet() },
+                count = fix.count.takeIf { entry.isCounted && it != entry.count },
             ),
         )
-        say("History updated")
+        say(if (fix.status == OccurrenceStatus.Pending) "Marked not done" else "History updated")
         refresh()
     }
 

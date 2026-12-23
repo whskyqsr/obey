@@ -49,6 +49,8 @@ import app.obey.ui.common.local
 /** Actions available on an occurrence row; null hides the action. */
 data class OccurrenceActions(
     val onComplete: (() -> Unit)? = null,
+    /** Your own Done taken back, by tapping its diamond; only while [Occurrence.canUndo]. */
+    val onUndo: (() -> Unit)? = null,
     val onCompleteWithNote: (() -> Unit)? = null,
     val onReschedule: (() -> Unit)? = null,
     val onEditTask: (() -> Unit)? = null,
@@ -121,13 +123,14 @@ fun OccurrenceRow(
                 CountRing(occurrence, actions.onCount, actions.onCountHold)
             } else {
             val canComplete = actions.onComplete != null && occurrence.status == OccurrenceStatus.Pending && occurrence.isOpen()
+            val canUndo = actions.onUndo != null && occurrence.canUndo
             IconButton(
-                onClick = { actions.onComplete?.invoke() },
-                enabled = canComplete,
+                onClick = { if (canUndo) actions.onUndo?.invoke() else actions.onComplete?.invoke() },
+                enabled = canComplete || canUndo,
                 modifier = Modifier.semantics {
                     contentDescription = when (occurrence.status) {
-                        OccurrenceStatus.Completed -> "Completed"
-                        OccurrenceStatus.Submitted -> "Awaiting approval"
+                        OccurrenceStatus.Completed -> if (canUndo) "Completed. Mark not done" else "Completed"
+                        OccurrenceStatus.Submitted -> if (canUndo) "Awaiting approval. Mark not done" else "Awaiting approval"
                         OccurrenceStatus.Missed -> "Missed"
                         OccurrenceStatus.Excused -> "Excused"
                         else -> if (occurrence.isRitual) "Start" else "Mark done"

@@ -148,6 +148,7 @@ fun UpcomingScreen(
             if (mine) null else session?.nameOf(o.assigneeId),
             OccurrenceActions(
                 onComplete = if (mine) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
+                onUndo = if (mine && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
                 onReschedule = { rescheduling = o },
                 onSkip = if (o.status == app.obey.api.OccurrenceStatus.Pending && (mine || canManage)) ({ vm.skip(o) }) else null,
                 skipAsks = !canManage,

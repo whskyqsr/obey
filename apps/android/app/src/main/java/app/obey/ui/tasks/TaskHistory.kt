@@ -34,6 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.obey.api.HistoryEntry
 import app.obey.api.OccurrenceStatus
+import app.obey.api.CountState
+import app.obey.ui.common.DiamondCheckbox
+import app.obey.ui.common.TonalIconButton
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material3.Icon
 import app.obey.ui.common.SectionHeader
 import app.obey.ui.common.formatDate
 import app.obey.ui.common.formatDateTime
@@ -57,11 +65,14 @@ private val HistoryEntry.label: String
         else -> status.name
     }
 
+/** A Dominant's correction to one history entry; [completedAt] only matters when [status] is completed. */
+data class HistoryFix(val status: OccurrenceStatus, val completedAt: Instant?, val note: String, val stepsDone: List<String>, val count: Int)
+
 /** Past occurrences of a task; with [onEdit] (a Dominant), tapping one opens a correction dialog. */
 @Composable
 fun TaskHistorySection(
     history: List<HistoryEntry>,
-    onEdit: ((HistoryEntry, OccurrenceStatus, Instant?, String) -> Unit)?,
+    onEdit: ((HistoryEntry, HistoryFix) -> Unit)?,
     onUnskip: ((HistoryEntry) -> Unit)? = null,
 ) {
     var editing by remember { mutableStateOf<HistoryEntry?>(null) }
@@ -110,20 +121,24 @@ fun TaskHistorySection(
                 dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
             )
         } else {
-            EditHistoryDialog(h, onDismiss = { editing = null }) { s, at, note -> onEdit?.invoke(h, s, at, note); editing = null }
+            EditHistoryDialog(h, onDismiss = { editing = null }) { fix -> onEdit?.invoke(h, fix); editing = null }
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (OccurrenceStatus, Instant?, String) -> Unit) {
+private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (HistoryFix) -> Unit) {
     val zone = ZoneId.systemDefault()
     var status by remember { mutableStateOf(if (entry.status == OccurrenceStatus.Submitted) OccurrenceStatus.Completed else entry.status) }
     // One done before it's due can be set back to not done, which opens it again.
     val reopenable = (entry.status == OccurrenceStatus.Completed || entry.status == OccurrenceStatus.Submitted) && parseInstant(entry.dueAt).isAfter(Instant.now())
     var doneAt by remember { mutableStateOf(parseInstant(entry.completedAt ?: entry.dueAt).atZone(zone).toLocalDateTime()) }
     var note by remember { mutableStateOf(entry.noteMd.orEmpty()) }
+    var stepsDone by remember { mutableStateOf(entry.stepsDone) }
+    var count by remember { mutableStateOf(entry.count) }
+    // A step unticked or a count no longer met means it isn't done: before it's due it's open again, after it's a miss.
+    val undone = { if (status == OccurrenceStatus.Completed) status = if (reopenable) OccurrenceStatus.Pending else OccurrenceStatus.Missed }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
 
@@ -138,6 +153,37 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
                             listOf(OccurrenceStatus.Completed to "Done", OccurrenceStatus.Missed to "Missed", OccurrenceStatus.Excused to "Excused") +
                             if (entry.status == OccurrenceStatus.Cancelled) listOf(OccurrenceStatus.Cancelled to "Skipped") else emptyList()
                     ).forEach { (s, label) -> ChoiceChip(selected = status == s, onClick = { status = s }, label = { Text(label) }) }
+                }
+                if (entry.steps.isNotEmpty()) Column {
+                    entry.steps.forEach { st ->
+                        val on = st.id in stepsDone
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                stepsDone = if (on) stepsDone - st.id else stepsDone + st.id
+                                if (on) undone()
+                            },
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            DiamondCheckbox(checked = on, onCheckedChange = null)
+                            Text(st.title, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+                if (entry.isCounted) Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    val over = entry.countState(count) == CountState.Over
+                    val recount = { n: Int -> count = n; if (entry.countState(n) != CountState.Ok) undone() }
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TonalIconButton(onClick = { recount(count - 1) }, enabled = count > 0, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Remove, "One fewer") }
+                        Text(
+                            "$count",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.widthIn(min = 112.dp),
+                        )
+                        TonalIconButton(onClick = { recount(count + 1) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Add, "One more") }
+                    }
+                    Text(entry.countBounds.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (status == OccurrenceStatus.Completed) {
                     Text("Done at", style = MaterialTheme.typography.labelLarge)
@@ -158,7 +204,7 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
                 }
             }
         },
-        confirmButton = { Button(onClick = { onSave(status, doneAt.atZone(zone).toInstant(), note) }, enabled = status != OccurrenceStatus.Cancelled) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(HistoryFix(status, doneAt.atZone(zone).toInstant(), note, stepsDone, count)) }, enabled = status != OccurrenceStatus.Cancelled) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 
