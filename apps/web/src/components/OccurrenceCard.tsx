@@ -1,7 +1,8 @@
 import { Suspense, lazy, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Occurrence, OccurrenceStatus } from "@obey/contracts";
-import { useCompleteOccurrence, useEditOccurrence, useReviewOccurrence } from "../api/hooks";
+import { useCompleteOccurrence, useEditOccurrence, useReviewOccurrence, useUndoComplete } from "../api/hooks";
+import { EditEntry } from "./TaskHistory";
 import { errorMessage } from "../api/client";
 import { fmtDate, fmtDateTime, fmtRelative, fmtTime, localDateOf, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
@@ -71,6 +72,8 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
   const [commenting, setCommenting] = useState(false);
   const [running, setRunning] = useState(false);
   const [counting, setCounting] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const undo = useUndoComplete(rel.id);
   const countTap = useCountTap();
   const placeOf = usePlaceLookup();
 
@@ -261,6 +264,9 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
           <Button variant="outlined" disabled={edit.isPending} onClick={() => setRescheduling(true)}>
             Reschedule
           </Button>
+          <Button variant="outlined" disabled={edit.isPending} onClick={() => setChanging(true)}>
+            Change
+          </Button>
           {!commenting && o.commentCount === 0 && (
             <Button variant="text" onClick={() => setCommenting(true)}>
               Add a word
@@ -268,11 +274,31 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
           )}
         </div>
       )}
-      {!(o.status === "pending" || (isDom && o.status === "submitted") || (o.status === "missed" && isDom && !mine && !readOnly)) && !commenting && o.commentCount === 0 && !readOnly && (
-        <Button variant="text" className="relative z-10 self-start" onClick={() => setCommenting(true)}>
-          Add a word
-        </Button>
+      {/* A Dominant changes this day's result here, as from the history; your own Done can be taken back until it's due. */}
+      {!(o.status === "pending" || (isDom && o.status === "submitted") || (o.status === "missed" && isDom && !mine && !readOnly)) && !readOnly && (
+        <div className="relative z-10 flex flex-wrap items-center gap-2 empty:hidden">
+          {isDom && (o.status === "completed" || o.status === "excused" || o.status === "missed") && (
+            <Button variant="outlined" onClick={() => setChanging(true)}>
+              Change
+            </Button>
+          )}
+          {!isDom && mine && !counted && !placed && o.undoUntil && new Date(o.undoUntil) > new Date() && (
+            <Button
+              variant="outlined"
+              busy={undo.isPending}
+              onClick={() => undo.mutate(o.id, { onSuccess: () => snack("Marked not done"), onError: (e) => snack(errorMessage(e)) })}
+            >
+              Not done
+            </Button>
+          )}
+          {!commenting && o.commentCount === 0 && (
+            <Button variant="text" onClick={() => setCommenting(true)}>
+              Add a word
+            </Button>
+          )}
+        </div>
       )}
+      {changing && <EditEntry entry={o} onClose={() => setChanging(false)} />}
       <SendBackDialog o={o} open={sendingBack} onClose={() => setSendingBack(false)} />
 
       <CompleteDialog o={o} open={completing} onClose={() => setCompleting(false)} />

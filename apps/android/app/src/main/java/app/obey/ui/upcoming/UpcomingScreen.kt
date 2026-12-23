@@ -59,6 +59,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obey.api.Occurrence
+import app.obey.ui.tasks.asHistoryEntry
 import app.obey.ui.common.ErrorBox
 import app.obey.ui.common.Load
 import app.obey.ui.common.LoadingBox
@@ -111,6 +112,7 @@ fun UpcomingScreen(
     }
     var rescheduling by remember { mutableStateOf<Occurrence?>(null) }
     var running by remember { mutableStateOf<Occurrence?>(null) }
+    var changing by remember { mutableStateOf<Occurrence?>(null) }
     var counting by remember { mutableStateOf<Occurrence?>(null) }
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     // A plan to show, or a day to add one on.
@@ -148,10 +150,12 @@ fun UpcomingScreen(
             if (mine) null else session?.nameOf(o.assigneeId),
             OccurrenceActions(
                 onComplete = if (mine) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
+                onUndo = if (mine && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
                 onReschedule = { rescheduling = o },
                 onSkip = if (o.status == app.obey.api.OccurrenceStatus.Pending && (mine || canManage)) ({ vm.skip(o) }) else null,
                 skipAsks = !canManage,
                 onEditTask = if (canManage) ({ onEditTask(o.seriesId) }) else null,
+                onChange = if (canManage && !mine && o.status in listOf(app.obey.api.OccurrenceStatus.Completed, app.obey.api.OccurrenceStatus.Excused, app.obey.api.OccurrenceStatus.Missed)) ({ changing = o }) else null,
                 onCount = if (mine && o.canCount(true, canManage)) ({ if (o.readyToSend) noting = o else vm.count(o, by = 1) { noting = it } }) else null,
                 onCountHold = if (o.canCount(mine, canManage)) ({ counting = o }) else null,
             ),
@@ -189,11 +193,11 @@ fun UpcomingScreen(
                 navigationIcon = { MenuButton() },
                 title = {},
                 actions = {
-                    // Away from the current week or month, "This week" sits in the top bar so the calendar doesn't move down (Jake).
+                    // Away from the current week or month, "Current" sits in the top bar so the calendar doesn't move down (Jake).
                     if (away) TextButton(
                         onClick = vm::goToday,
                         modifier = Modifier.semantics { contentDescription = if (view == CalendarView.Month) "Back to this month" else "Back to this week" },
-                    ) { Text(if (view == CalendarView.Month) "This month" else "This week") }
+                    ) { Text("Current") }
                     IconButton(onClick = onAllTasks) { Icon(Icons.AutoMirrored.Outlined.List, "All tasks") }
                     IconButton(onClick = { vm.setView(if (view == CalendarView.Week) CalendarView.Month else CalendarView.Week) }) {
                         if (view == CalendarView.Week) Icon(Icons.Outlined.CalendarMonth, "Show the month")
@@ -296,6 +300,10 @@ fun UpcomingScreen(
         PlanDialog(e, day, onDismiss = { plan = null }, onChanged = vm::refresh)
     }
 
+    changing?.let { o ->
+        val entry = o.asHistoryEntry()
+        app.obey.ui.tasks.EditHistoryDialog(entry, onDismiss = { changing = null }) { fix -> vm.edit(entry, fix); changing = null }
+    }
     running?.let { o -> app.obey.ui.today.RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
     counting?.let { o -> app.obey.ui.today.CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
     noting?.let { o -> app.obey.ui.today.DoneDialog(o, onDismiss = { noting = null }, onDone = { note, mood, entry -> vm.complete(o, note, mood, entry); noting = null }) }

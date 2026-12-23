@@ -482,6 +482,8 @@ data class Occurrence(
     val moodSeen: Boolean = false,
     /** A consequence (handed out on its own or for a miss), which a "lets off" reward can excuse. */
     val consequence: Boolean = false,
+    /** Until when the assignee can still take back their own Done; null when they can't (not done, or approved). */
+    val undoUntil: String? = null,
     /** A journal task: its prompt, and the entry written for it once done. */
     val asksJournal: Boolean = false,
     val journalPrompt: String? = null,
@@ -515,6 +517,9 @@ data class Occurrence(
 
     /** Marked once each time it's done (cups of water, edges) instead of once. */
     val isCounted: Boolean get() = countMin != null || countMax != null
+
+    /** The assignee can still take back this Done: until it's due, unless a Dominant approved it. */
+    val canUndo: Boolean get() = undoUntil?.let { app.obey.ui.common.parseInstant(it).isAfter(java.time.Instant.now()) } == true
 
     /** "exactly 3", "at least 8", "no more than 2", "3–5". */
     val countBounds: String get() = when {
@@ -610,14 +615,36 @@ data class HistoryEntry(
     val noteMd: String? = null,
     val pointsDelta: Int = 0,
     val editedBy: String? = null,
-)
+    /** A ritual's steps and the ones ticked; a count task's bounds and count. */
+    val steps: List<TaskStep> = emptyList(),
+    val stepsDone: List<String> = emptyList(),
+    val countMin: Int? = null,
+    val countMax: Int? = null,
+    val count: Int = 0,
+) {
+    val isCounted: Boolean get() = countMin != null || countMax != null
 
-/** A Dominant's correction from the history. Only completed, missed and excused are accepted. */
+    val countBounds: String get() = when {
+        countMin != null && countMax != null -> if (countMin == countMax) "exactly $countMin" else "$countMin–$countMax"
+        countMin != null -> "at least $countMin"
+        else -> "no more than $countMax"
+    }
+
+    fun countState(n: Int): CountState = when {
+        countMax != null && n > countMax -> CountState.Over
+        countMin != null && n < countMin -> CountState.Short
+        else -> CountState.Ok
+    }
+}
+
+/** A Dominant's correction from the history: completed, missed, excused, or pending (set back to not done). */
 @Serializable
 data class EditOccurrenceInput(
     val status: OccurrenceStatus,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val completedAt: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val noteMd: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val stepsDone: List<String>? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val count: Int? = null,
 )
 
 @Serializable

@@ -154,6 +154,19 @@ class UpcomingViewModel @Inject constructor(
         refresh()
     }
 
+    /** A Dominant changing someone's finished task from the week, as from the history. */
+    fun edit(entry: app.obey.api.HistoryEntry, fix: app.obey.ui.tasks.HistoryFix) = action {
+        api.editOccurrence(entry.id, fix.toInput(entry))
+        say(if (fix.status == OccurrenceStatus.Pending) "Marked not done" else "Changed")
+        refresh()
+    }
+
+    fun undoComplete(o: Occurrence) = action {
+        api.undoComplete(o.id)
+        say("Marked not done")
+        refresh()
+    }
+
     fun complete(o: Occurrence, note: String? = null, mood: Int? = null, entry: String? = null) = action {
         api.complete(o.id, CompleteOccurrenceInput(noteMd = note?.takeIf { it.isNotBlank() }, mood = mood, journal = entry?.let { app.obey.api.JournalEntryInput(o.title, it) }))
         say("Marked “${o.title}” done")
