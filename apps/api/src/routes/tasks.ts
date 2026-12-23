@@ -577,6 +577,14 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   app.post<{ Params: { id: string } }>("/occurrences/:id/undo", async (req) => {
     const { occ, series, member } = await loadOccurrence(db, req.params.id, req.user.id);
     const updated = await db.transaction((tx) => undoCompletion(tx, series, occ, { userId: req.user.id, role: member.role }, deps.now()));
+    if (series.assigneeId !== req.user.id) {
+      await notifier.send([series.assigneeId], {
+        title: "Fealty",
+        body: `${req.user.displayName} marked ${series.title} not done`,
+        data: { type: "occurrence_edited", occurrenceId: occ.id },
+        update: { relationshipId: series.relationshipId, byId: req.user.id, body: `${req.user.displayName} marked ${series.title} not done`, taskId: series.id },
+      });
+    }
     return occurrenceDto(updated, series);
   });
 

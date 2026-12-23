@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { useEditOccurrence, useTaskHistory, useUnskip } from "../api/hooks";
+import { useEditOccurrence, useTaskHistory, useUndoComplete, useUnskip } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { HistoryEntry } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { Button, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
 
-/** What a Dominant can set a past entry to; "cancelled" (Skipped) only as where a skipped one starts. */
-type Fixable = "completed" | "missed" | "excused" | "cancelled";
+/**
+ * What a Dominant can set an entry to; "cancelled" (Skipped) only as where a skipped one starts, and "pending" (Not done)
+ * for one done before it's due, which opens it again.
+ */
+type Fixable = "completed" | "missed" | "excused" | "cancelled" | "pending";
 
 const LABEL: Record<HistoryEntry["status"], { label: string; tone: "primary" | "error" | "tertiary" | "neutral" }> = {
   pending: { label: "To do", tone: "neutral" },
@@ -92,16 +95,22 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
   const { rel } = useRel();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);
+  const reopen = useUndoComplete(rel.id);
+  const reopenable = (entry.status === "completed" || entry.status === "submitted") && new Date(entry.dueAt) > new Date();
   const [status, setStatus] = useState<Fixable>(entry.status === "submitted" ? "completed" : (entry.status as Fixable));
   const [doneAt, setDoneAt] = useState(toLocalInput(entry.completedAt ?? entry.dueAt));
   const [note, setNote] = useState(entry.noteMd ?? "");
 
   function save() {
+    if (status === "pending") {
+      reopen.mutate(entry.id, { onSuccess: () => (snack("Marked not done"), onClose()), onError: (e) => snack(errorMessage(e)) });
+      return;
+    }
     edit.mutate(
       {
         id: entry.id,
         change: {
-          status: status as Exclude<Fixable, "cancelled">,
+          status: status as Exclude<Fixable, "cancelled" | "pending">,
           ...(status === "completed" && doneAt ? { completedAt: new Date(doneAt).toISOString() } : {}),
           noteMd: note.trim() ? note : null,
         },
@@ -126,7 +135,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           <Button variant="text" onClick={onClose}>
             Cancel
           </Button>
-          <Button busy={edit.isPending} disabled={status === "cancelled"} onClick={save}>
+          <Button busy={edit.isPending || reopen.isPending} disabled={status === "cancelled"} onClick={save}>
             Save
           </Button>
         </>
@@ -137,6 +146,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           value={status}
           onChange={setStatus}
           options={[
+            ...(reopenable ? [{ value: "pending" as const, label: "Not done" }] : []),
             { value: "completed", label: "Done" },
             { value: "missed", label: "Missed" },
             { value: "excused", label: "Excused" },
@@ -145,7 +155,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           className="w-full"
         />
         {status === "completed" && <TextField label="Done at" type="datetime-local" value={doneAt} onChange={(e) => setDoneAt(e.target.value)} />}
-        <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+        {status !== "pending" && <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />}
       </div>
     </Dialog>
   );

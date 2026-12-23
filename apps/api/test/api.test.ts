@@ -209,6 +209,8 @@ describe("tasks and occurrences", () => {
       ctx.clock.now = new Date(ctx.clock.now.getTime() + 11 * 60_000);
       expect((await sub.post(`/occurrences/${first.id}/undo`)).status).toBe(409);
       expect((await dom.post(`/occurrences/${first.id}/undo`)).body.status).toBe("pending");
+      expect(ctx.notifier.sent.at(-1)).toMatchObject({ userIds: [subId], push: { data: { type: "occurrence_edited", occurrenceId: first.id } } });
+      expect(ctx.notifier.sent.at(-1)!.push.body).toMatch(/ marked .+ not done$/);
     } finally {
       ctx.clock.now = new Date("2026-10-16T12:00:00Z");
     }

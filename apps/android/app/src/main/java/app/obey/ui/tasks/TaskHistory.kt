@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -113,11 +115,13 @@ fun TaskHistorySection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (OccurrenceStatus, Instant?, String) -> Unit) {
     val zone = ZoneId.systemDefault()
     var status by remember { mutableStateOf(if (entry.status == OccurrenceStatus.Submitted) OccurrenceStatus.Completed else entry.status) }
+    // One done before it's due can be set back to not done, which opens it again.
+    val reopenable = (entry.status == OccurrenceStatus.Completed || entry.status == OccurrenceStatus.Submitted) && parseInstant(entry.dueAt).isAfter(Instant.now())
     var doneAt by remember { mutableStateOf(parseInstant(entry.completedAt ?: entry.dueAt).atZone(zone).toLocalDateTime()) }
     var note by remember { mutableStateOf(entry.noteMd.orEmpty()) }
     var pickDate by remember { mutableStateOf(false) }
@@ -128,9 +132,10 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
         title = { Text(formatDate(LocalDate.parse(entry.originalDate))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (
-                        listOf(OccurrenceStatus.Completed to "Done", OccurrenceStatus.Missed to "Missed", OccurrenceStatus.Excused to "Excused") +
+                        (if (reopenable) listOf(OccurrenceStatus.Pending to "Not done") else emptyList()) +
+                            listOf(OccurrenceStatus.Completed to "Done", OccurrenceStatus.Missed to "Missed", OccurrenceStatus.Excused to "Excused") +
                             if (entry.status == OccurrenceStatus.Cancelled) listOf(OccurrenceStatus.Cancelled to "Skipped") else emptyList()
                     ).forEach { (s, label) -> ChoiceChip(selected = status == s, onClick = { status = s }, label = { Text(label) }) }
                 }
@@ -143,8 +148,8 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
                         }
                     }
                 }
-                LettersField(value = note, onValueChange = { note = it.take(5000) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-                if (LocalFeatures.current.points) {
+                if (status != OccurrenceStatus.Pending) LettersField(value = note, onValueChange = { note = it.take(5000) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
+                if (LocalFeatures.current.points && status != OccurrenceStatus.Pending) {
                     Text(
                         "Points follow the status: done earns the task's points, missed costs its penalty, excused is neither.",
                         style = MaterialTheme.typography.bodySmall,

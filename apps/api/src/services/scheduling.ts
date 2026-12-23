@@ -380,7 +380,10 @@ export async function tickStep(db: Tx, series: Series, occ: Occurrence, actorId:
 /** How long the assignee has to take back a completion (the Undo after a tap or swipe). */
 export const UNDO_MINUTES = 10;
 
-/** Takes back a completion made moments ago: the occurrence is pending again and its points and any next occurrence go. */
+/**
+ * Takes back a completion: the occurrence is pending again and its points and any next occurrence go. The assignee can
+ * only do it moments after (the Undo after a tap or swipe); a Dominant can any time, to set it back to not done.
+ */
 export async function undoCompletion(db: Tx, series: Series, occ: Occurrence, actor: { userId: string; role: Role }, now: Date): Promise<Occurrence> {
   if (occ.status !== "completed" && occ.status !== "submitted") throw new HttpError(409, `occurrence is ${occ.status}`);
   if (!canManage(actor.role)) {
@@ -390,7 +393,18 @@ export async function undoCompletion(db: Tx, series: Series, occ: Occurrence, ac
   }
   const [reopened] = await db
     .update(occurrences)
-    .set({ status: "pending", completedAt: null, reviewedBy: null, reviewedAt: null, journalNoteId: null })
+    .set({
+      status: "pending",
+      completedAt: null,
+      reviewedBy: null,
+      reviewedAt: null,
+      journalNoteId: null,
+      // Open again, it starts afresh: a later Done isn't shown as someone's edit.
+      editedBy: null,
+      editedAt: null,
+      // A Dominant setting someone's task back to not done: an arrival that finished it doesn't count either.
+      ...(canManage(actor.role) && actor.userId !== series.assigneeId ? { arrivedAt: null, leftAt: null } : {}),
+    })
     .where(eq(occurrences.id, occ.id))
     .returning();
   // The entry written to complete it goes with the undo, so doing it again doesn't leave two.

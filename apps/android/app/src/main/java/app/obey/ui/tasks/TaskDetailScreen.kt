@@ -417,6 +417,12 @@ class TaskHistoryViewModel @Inject constructor(
 
     /** [completedAt] only matters when [status] is completed; points are rebooked by the server. */
     fun edit(entry: HistoryEntry, status: OccurrenceStatus, completedAt: Instant?, note: String) = action {
+        if (status == OccurrenceStatus.Pending) {
+            api.undoComplete(entry.id)
+            say("Marked not done")
+            refresh()
+            return@action
+        }
         api.editOccurrence(
             entry.id,
             EditOccurrenceInput(
