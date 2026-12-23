@@ -626,6 +626,14 @@ describe("tasks and occurrences", () => {
       expect((await day(lateStay.id)).status).toBe("pending");
       expect((await day(paused.id)).status).toBe("excused");
       expect((await day(arrive.id)).status).toBe("completed");
+      // Where the phone said it was is forgotten once a task settles; the time stays, and an open stay keeps its fix.
+      const fixes = async (occId: string) =>
+        (await ctx.db.execute(sql`select lat, lng, accuracy_m, at from location_events where occurrence_id = ${occId}`)) as unknown as {
+          lat: number | null;
+          at: unknown;
+        }[];
+      expect(await fixes(a.id)).toEqual([expect.objectContaining({ lat: null, lng: null, accuracy_m: null, at: expect.anything() })]);
+      expect((await fixes(s3.id))[0]!.lat).toBe(40.7128);
       ctx.clock.now = new Date("2026-10-17T02:01:00Z");
       await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
       expect((await day(lateStay.id)).status).toBe("completed");

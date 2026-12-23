@@ -546,6 +546,11 @@ class TodayViewModel @Inject constructor(
     /** A check-in waiting on the location permission; the screen asks, then calls [checkIn] again. */
     val askLocation: StateFlow<Occurrence?> = _askLocation.asStateFlow()
 
+    /** "Not now" on the location note before Android's prompt. */
+    fun dismissLocationAsk() {
+        _askLocation.value = null
+    }
+
     /** "I'm here": one fresh fix, which the server checks against the place. */
     fun checkIn(o: Occurrence, afterAsking: Boolean = false) {
         _askLocation.value = null

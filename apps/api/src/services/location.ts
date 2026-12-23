@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { addDays, dueInstant, localDate, localTime, opensOn } from "@obey/recurrence";
 import type { Tx } from "../db/index.js";
 import { locationEvents, occurrences, places, taskSeries } from "../db/schema.js";
@@ -138,4 +138,16 @@ export async function finishStays(db: Tx, now: Date) {
     if (stayedUntil <= now) done.push({ occ: await finishAt(db, series, occ, stayedUntil), series });
   }
   return done;
+}
+
+/**
+ * Forgets where a phone or browser said it was once its task is settled. The fix only matters while checking an
+ * arrival; the time and kind stay as the record. The privacy policy promises this, so keep them in step.
+ */
+export async function clearSettledFixes(db: Tx) {
+  await db.execute(sql`
+    update location_events e set lat = null, lng = null, accuracy_m = null
+    from occurrences o
+    where e.occurrence_id = o.id and o.status not in ('pending', 'submitted')
+      and (e.lat is not null or e.lng is not null or e.accuracy_m is not null)`);
 }
