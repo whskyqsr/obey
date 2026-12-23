@@ -66,7 +66,16 @@ private val HistoryEntry.label: String
     }
 
 /** A Dominant's correction to one history entry; [completedAt] only matters when [status] is completed. */
-data class HistoryFix(val status: OccurrenceStatus, val completedAt: Instant?, val note: String, val stepsDone: List<String>, val count: Int)
+data class HistoryFix(val status: OccurrenceStatus, val completedAt: Instant?, val note: String, val stepsDone: List<String>, val count: Int) {
+    /** Only what changed goes to the server. */
+    fun toInput(entry: HistoryEntry) = app.obey.api.EditOccurrenceInput(
+        status = status,
+        completedAt = if (status == OccurrenceStatus.Completed) completedAt?.toString() else null,
+        noteMd = note.takeIf { it != entry.noteMd.orEmpty() },
+        stepsDone = stepsDone.takeIf { it.toSet() != entry.stepsDone.toSet() },
+        count = count.takeIf { entry.isCounted && it != entry.count },
+    )
+}
 
 /** Past occurrences of a task; with [onEdit] (a Dominant), tapping one opens a correction dialog. */
 @Composable
@@ -126,9 +135,15 @@ fun TaskHistorySection(
     }
 }
 
+/** This due date as a history entry, so the task page can change it with the same dialog. */
+fun app.obey.api.Occurrence.asHistoryEntry() = HistoryEntry(
+    id = id, originalDate = originalDate, dueAt = dueAt, status = status, completedAt = completedAt, syncedAt = syncedAt, noteMd = noteMd,
+    steps = steps, stepsDone = stepsDone, countMin = countMin, countMax = countMax, count = count,
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (HistoryFix) -> Unit) {
+internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (HistoryFix) -> Unit) {
     val zone = ZoneId.systemDefault()
     var status by remember { mutableStateOf(if (entry.status == OccurrenceStatus.Submitted) OccurrenceStatus.Completed else entry.status) }
     // One done before it's due can be set back to not done, which opens it again.

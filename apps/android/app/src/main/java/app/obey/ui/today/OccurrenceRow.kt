@@ -49,6 +49,8 @@ import app.obey.ui.common.local
 /** Actions available on an occurrence row; null hides the action. */
 data class OccurrenceActions(
     val onComplete: (() -> Unit)? = null,
+    /** A Dominant changing this due date's result (done, missed, excused, steps, count), as from the history. */
+    val onChange: (() -> Unit)? = null,
     /** Your own Done taken back, by tapping its diamond; only while [Occurrence.canUndo]. */
     val onUndo: (() -> Unit)? = null,
     val onCompleteWithNote: (() -> Unit)? = null,
@@ -189,7 +191,7 @@ fun OccurrenceRow(
                     actions.onReject?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.Undo, "Send back") } }
                     actions.onApprove?.let { IconButton(onClick = it) { Icon(Icons.Outlined.TaskAlt, "Approve") } }
                 }
-            } else if (listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu).any { it != null }) {
+            } else if (listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu, actions.onChange).any { it != null }) {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -221,6 +223,13 @@ fun OccurrenceRow(
                             DropdownMenuItem(
                                 text = { Text(occurrence.skipLabel(asks = actions.skipAsks)) },
                                 leadingIcon = { Icon(Icons.Outlined.EventBusy, null) },
+                                onClick = { menu = false; it() },
+                            )
+                        }
+                        actions.onChange?.let {
+                            DropdownMenuItem(
+                                text = { Text("Change") },
+                                leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                                 onClick = { menu = false; it() },
                             )
                         }
