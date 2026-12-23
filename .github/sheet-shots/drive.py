@@ -104,9 +104,17 @@ if tap("Assign"):
     shot("20-assign")
     if tap("Pick a day"):
         shot("21-date-picker")
+        back()
+    if tap("Any time that day") and tap("Due at", exact=False):
+        shot("22-time-picker")
+
+restart()
+shot("40-today")
 
 us("Rules")
 if tap("Bedtime by 11"):
     shot("30-rule-editor")
 
+sh("logcat -d -b crash")
+print(sh("logcat -d -b crash")[-4000:])
 print("done")

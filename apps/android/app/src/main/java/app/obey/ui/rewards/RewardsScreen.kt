@@ -342,7 +342,6 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
                 }
             },
             confirmButton = { TextButton(onClick = { history = false }) { Text("Close") } },
-            scrollable = false,
         )
     }
     if (adjusting) {

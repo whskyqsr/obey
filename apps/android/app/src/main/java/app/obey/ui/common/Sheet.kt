@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,8 @@ import androidx.compose.ui.unit.dp
  *
  * The buttons share the bottom row in equal widths, Cancel (dismissButton) on the left and the action (confirmButton)
  * on the right, as in mockup 61; with one of them it fills the row. [extraButton] (such as Delete) sits under the row.
- * [text] scrolls when it's taller than the screen; pass scrollable = false when it holds its own lazy list.
+ * Like AlertDialog's, [text] doesn't scroll on its own: content that can run long scrolls itself (a scroll here as well
+ * would nest two and crash).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,7 +44,6 @@ fun Sheet(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    scrollable: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
@@ -63,7 +62,7 @@ fun Sheet(
                 }
             }
             if (text != null) {
-                Box(Modifier.weight(1f, fill = false).then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+                Box(Modifier.weight(1f, fill = false)) {
                     CompositionLocalProvider(LocalContentColor provides c.onSurfaceVariant) {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium, text)
                     }
@@ -102,11 +101,17 @@ private fun SheetButtons(dismiss: (@Composable () -> Unit)?, confirm: (@Composab
     if (dismiss == null && confirm == null && extra == null) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (dismiss != null || confirm != null) {
+            val c = MaterialTheme.colorScheme
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // propagateMinConstraints stretches whatever button the caller passed to its half of the row.
-                listOfNotNull(dismiss, confirm).forEach { button ->
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp), propagateMinConstraints = true) { button() }
+                if (dismiss != null) {
+                    // Cancel is an outlined ink button (mockup 61): a TextButton passed in takes ink instead of the accent.
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp).border(1.dp, c.onSurface, MaterialTheme.shapes.small),
+                        propagateMinConstraints = true,
+                    ) { MaterialTheme(colorScheme = c.copy(primary = c.onSurface)) { dismiss() } }
                 }
+                if (confirm != null) Box(Modifier.weight(1f).heightIn(min = 48.dp), propagateMinConstraints = true) { confirm() }
             }
         }
         if (extra != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), propagateMinConstraints = true) { extra() }

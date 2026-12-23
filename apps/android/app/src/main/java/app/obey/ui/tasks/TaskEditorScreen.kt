@@ -532,7 +532,6 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                 }
             },
             confirmButton = { TextButton(onClick = { pickZone = false }) { Text("Cancel") } },
-            scrollable = false,
         )
     }
 
