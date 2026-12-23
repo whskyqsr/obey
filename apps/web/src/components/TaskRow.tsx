@@ -15,6 +15,7 @@ import { useSwipe, type SwipeAction } from "./useSwipe";
 import { CountRing, CountSheet, canCount, countLine, isCounted, readyToSend, useCountTap } from "./Count";
 import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, useCheckIn, usePlaceLookup } from "./Location";
 import { Button, Diamond, Icon, IconButton, cx, useSnackbar } from "./ui";
+import { EditEntry } from "./TaskHistory";
 
 /** Where a row opens its task. Today's wide layout points it at the side panel instead of the task page. */
 export const RowLink = createContext<
@@ -53,6 +54,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
   const placeOf = usePlaceLookup();
   const [rescheduling, setRescheduling] = useState(false);
   const [counting, setCounting] = useState(false);
+  const [changing, setChanging] = useState(false);
   // A task that needs proof opens the Done sheet instead of completing in one tap.
   const [completing, setCompleting] = useState(false);
   const [running, setRunning] = useState(false);
@@ -188,6 +190,17 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
           >
             <Diamond state={o.status === "submitted" ? "waiting" : "done"} className="transition-colors group-hover:bg-on-surface/15" />
           </button>
+        ) : isDom && !mine && (o.status === "completed" || o.status === "excused" || o.status === "missed") ? (
+          // A Dominant changes someone's finished task from its diamond, as from the history.
+          <button
+            type="button"
+            aria-label={`Change “${o.title}”`}
+            title={`Change “${o.title}”`}
+            className="state-layer group flex size-10 items-center justify-center rounded-full"
+            onClick={() => setChanging(true)}
+          >
+            <Diamond state={o.status === "completed" ? "done" : o.status === "missed" ? "owed" : "off"} className="transition-colors group-hover:bg-on-surface/15" />
+          </button>
         ) : (
           <span className="flex size-10 items-center justify-center" title={o.status === "submitted" ? "Waiting for approval" : undefined}>
             <Diamond
@@ -251,6 +264,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
       {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
       {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
       {counting && <CountSheet o={o} open onClose={() => setCounting(false)} />}
+      {changing && <EditEntry entry={o} onClose={() => setChanging(false)} />}
       </div>
     </div>
   );

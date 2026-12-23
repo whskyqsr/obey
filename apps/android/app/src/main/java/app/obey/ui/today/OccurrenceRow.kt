@@ -126,9 +126,11 @@ fun OccurrenceRow(
             } else {
             val canComplete = actions.onComplete != null && occurrence.status == OccurrenceStatus.Pending && occurrence.isOpen()
             val canUndo = actions.onUndo != null && occurrence.canUndo
+            // A Dominant's tap on someone's finished task opens Change.
+            val canChange = !canComplete && !canUndo && actions.onChange != null
             IconButton(
-                onClick = { if (canUndo) actions.onUndo?.invoke() else actions.onComplete?.invoke() },
-                enabled = canComplete || canUndo,
+                onClick = { if (canUndo) actions.onUndo?.invoke() else if (canChange) actions.onChange?.invoke() else actions.onComplete?.invoke() },
+                enabled = canComplete || canUndo || canChange,
                 modifier = Modifier.semantics {
                     contentDescription = when (occurrence.status) {
                         OccurrenceStatus.Completed -> if (canUndo) "Completed. Mark not done" else "Completed"

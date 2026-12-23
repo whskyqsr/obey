@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obey.api.CalendarEvent
 import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
+import app.obey.ui.tasks.asHistoryEntry
 import app.obey.ui.common.EmptyBox
 import app.obey.ui.kits.KitPrompt
 import app.obey.ui.common.ErrorBox
@@ -133,6 +134,7 @@ fun TodayScreen(
     var rescheduling by remember { mutableStateOf<Occurrence?>(null) }
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     var running by remember { mutableStateOf<Occurrence?>(null) }
+    var changing by remember { mutableStateOf<Occurrence?>(null) }
     var counting by remember { mutableStateOf<Occurrence?>(null) }
     var commenting by remember { mutableStateOf<Occurrence?>(null) }
     var sendingBack by remember { mutableStateOf<Occurrence?>(null) }
@@ -170,6 +172,7 @@ fun TodayScreen(
                     // A task that needs proof opens the Done sheet instead of completing in one tap.
                     onComplete = if (o.assigneeId == me && !o.isPlaced) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
                     onUndo = if (o.assigneeId == me && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
+                    onChange = if (session?.canManage == true && o.assigneeId != me && o.status in listOf(OccurrenceStatus.Completed, OccurrenceStatus.Excused, OccurrenceStatus.Missed)) ({ changing = o }) else null,
                     onCompleteWithNote = if (o.assigneeId == me) ({ noting = o }) else null,
                     onReschedule = { rescheduling = o },
                     onEditTask = if (session?.canManage == true) ({ onEditTask(o.seriesId) }) else null,
@@ -726,6 +729,10 @@ fun TodayScreen(
         )
     }
 
+    changing?.let { o ->
+        val entry = o.asHistoryEntry()
+        app.obey.ui.tasks.EditHistoryDialog(entry, onDismiss = { changing = null }) { fix -> vm.edit(entry, fix); changing = null }
+    }
     running?.let { o -> RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
     counting?.let { o -> CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
     // "I'm here" needs the phone's location once; the full setup lives on the Location screen.
