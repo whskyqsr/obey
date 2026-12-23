@@ -1,6 +1,7 @@
 import { describe, opensOn } from "@obey/recurrence";
 import type { consequences, notes, occurrences, pointsLedger, protocols, reschedules, rewards, rules, taskSeries } from "./db/schema.js";
 import { stayEnd } from "./services/location.js";
+import { undoUntil } from "./services/scheduling.js";
 
 const iso = (d: Date) => d.toISOString();
 const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null);
@@ -86,6 +87,7 @@ export const occurrenceDto = (o: typeof occurrences.$inferSelect, s: Series, mis
   stayUntil: s.placeId ? isoOrNull(stayEnd(s, o)) : null,
   curfew: s.curfewUntil !== null,
   consequence: s.assignedConsequenceId !== null || s.causedByOccurrenceId !== null,
+  undoUntil: isoOrNull(undoUntil(s, o)),
 });
 
 /** `title` is the task's, so a request card can say which task it's about. */

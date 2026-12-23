@@ -204,14 +204,64 @@ describe("tasks and occurrences", () => {
     expect(undone.body).toMatchObject({ status: "pending", completedAt: null });
     expect((await sub.get(`/relationships/${relId}/balances`)).body).toEqual([]);
     expect((await sub.post(`/occurrences/${first.id}/undo`)).status).toBe(409);
-    await sub.post(`/occurrences/${first.id}/complete`);
+    const redone = (await sub.post(`/occurrences/${first.id}/complete`)).body;
+    // Until it's due she can take it back; it's due at 21:00 New York, 01:00Z the next day.
+    expect(redone.undoUntil).toBe("2026-10-17T01:00:00.000Z");
     try {
-      ctx.clock.now = new Date(ctx.clock.now.getTime() + 11 * 60_000);
+      ctx.clock.now = new Date("2026-10-16T20:00:00Z");
+      expect((await sub.post(`/occurrences/${first.id}/undo`)).body.status).toBe("pending");
+      await sub.post(`/occurrences/${first.id}/complete`);
+      ctx.clock.now = new Date("2026-10-17T01:30:00Z");
       expect((await sub.post(`/occurrences/${first.id}/undo`)).status).toBe(409);
       expect((await dom.post(`/occurrences/${first.id}/undo`)).body.status).toBe("pending");
+      expect(ctx.notifier.sent.at(-1)).toMatchObject({ userIds: [subId], push: { data: { type: "occurrence_edited", occurrenceId: first.id } } });
+      expect(ctx.notifier.sent.at(-1)!.push.body).toMatch(/ marked .+ not done$/);
     } finally {
       ctx.clock.now = new Date("2026-10-16T12:00:00Z");
     }
+  });
+
+  it("doesn't let the assignee take back a Done a Dominant approved", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId, { approvalRequired: true }));
+    const [first] = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body;
+    expect((await sub.post(`/occurrences/${first.id}/complete`)).body.undoUntil).not.toBeNull();
+    const approved = (await dom.post(`/occurrences/${first.id}/review`, { approve: true })).body;
+    expect(approved.undoUntil).toBeNull();
+    try {
+      ctx.clock.now = new Date("2026-10-16T12:30:00Z");
+      expect((await sub.post(`/occurrences/${first.id}/undo`)).status).toBe(409);
+    } finally {
+      ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+    }
+  });
+
+  it("lets a Dominant put a ritual's steps and a count right in the history, or set it back to not done", async () => {
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const steps = [
+      { id: "bed", title: "Make the bed" },
+      { id: "tea", title: "Make tea" },
+    ];
+    const ritual = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Morning", steps }))).body;
+    const water = (await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Water", points: 2, countMin: 3, countMax: 3, countPer: "count" }))).body;
+    const today = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body as { id: string; seriesId: string }[];
+    const r = today.find((o) => o.seriesId === ritual.id)!;
+    const w = today.find((o) => o.seriesId === water.id)!;
+    for (const st of steps) await sub.post(`/occurrences/${r.id}/steps`, { stepId: st.id, done: true });
+    expect((await sub.post(`/occurrences/${r.id}/complete`)).body.status).toBe("completed");
+    expect((await sub.post(`/occurrences/${w.id}/count`, { to: 3 })).body.status).toBe("completed");
+
+    // She didn't make the bed: untick it and set it back to not done, in one go.
+    const back = await dom.patch(`/occurrences/${r.id}`, { status: "pending", stepsDone: ["tea"] });
+    expect(back.body).toMatchObject({ status: "pending", stepsDone: ["tea"], completedAt: null });
+    expect(ctx.notifier.sent.at(-1)!.push.body).toMatch(/ marked Morning not done$/);
+
+    // Two bottles, not three: the count is corrected and the points follow it, while it stays done.
+    const fixed = await dom.patch(`/occurrences/${w.id}`, { count: 2 });
+    expect(fixed.body).toMatchObject({ status: "completed", count: 2 });
+    const history = (await dom.get(`/tasks/${water.id}/history`)).body;
+    expect(history[0].pointsDelta).toBe(4);
+    expect((await dom.patch(`/occurrences/${w.id}`, { stepsDone: ["nope"] })).status).toBe(400);
   });
 
   it("awards points on completion exactly once", async () => {
@@ -1316,7 +1366,7 @@ describe("task history", () => {
 
       await dom.patch(`/occurrences/${id}`, { status: "excused" });
       expect(await balance()).toBe(before + 4);
-      expect((await dom.patch(`/occurrences/${id}`, { status: "pending" })).status).toBe(400);
+      expect((await dom.patch(`/occurrences/${id}`, { status: "pending" })).status).toBe(409);
     } finally {
       ctx.clock.now = new Date("2026-10-16T12:00:00Z");
     }

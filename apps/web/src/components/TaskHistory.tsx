@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { useEditOccurrence, useTaskHistory, useUnskip } from "../api/hooks";
+import { countBounds, countState, CountStepper, isCounted } from "./Count";
 import { errorMessage } from "../api/client";
 import type { HistoryEntry } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
-import { Button, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
+import { Button, Checkbox, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
 
-/** What a Dominant can set a past entry to; "cancelled" (Skipped) only as where a skipped one starts. */
-type Fixable = "completed" | "missed" | "excused" | "cancelled";
+/**
+ * What a Dominant can set an entry to; "cancelled" (Skipped) only as where a skipped one starts, and "pending" (Not done)
+ * for one done before it's due, which opens it again.
+ */
+type Fixable = "completed" | "missed" | "excused" | "cancelled" | "pending";
 
 const LABEL: Record<HistoryEntry["status"], { label: string; tone: "primary" | "error" | "tertiary" | "neutral" }> = {
   pending: { label: "To do", tone: "neutral" },
@@ -92,9 +96,24 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
   const { rel } = useRel();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);
+  const reopenable = (entry.status === "completed" || entry.status === "submitted") && new Date(entry.dueAt) > new Date();
   const [status, setStatus] = useState<Fixable>(entry.status === "submitted" ? "completed" : (entry.status as Fixable));
   const [doneAt, setDoneAt] = useState(toLocalInput(entry.completedAt ?? entry.dueAt));
   const [note, setNote] = useState(entry.noteMd ?? "");
+  const [stepsDone, setStepsDone] = useState(entry.stepsDone);
+  const [count, setCount] = useState(entry.count);
+  const counted = isCounted(entry);
+  // A step unticked or a count no longer met means it isn't done: before it's due it's open again, after it's a miss.
+  const undone = () => status === "completed" && setStatus(reopenable ? "pending" : "missed");
+  const tick = (id: string, on: boolean) => {
+    setStepsDone(on ? [...stepsDone, id] : stepsDone.filter((x) => x !== id));
+    if (!on) undone();
+  };
+  const recount = (n: number) => {
+    setCount(n);
+    if (countState(entry, n) !== "ok") undone();
+  };
+  const stepsChanged = stepsDone.length !== entry.stepsDone.length || stepsDone.some((id) => !entry.stepsDone.includes(id));
 
   function save() {
     edit.mutate(
@@ -104,11 +123,13 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           status: status as Exclude<Fixable, "cancelled">,
           ...(status === "completed" && doneAt ? { completedAt: new Date(doneAt).toISOString() } : {}),
           noteMd: note.trim() ? note : null,
+          ...(stepsChanged ? { stepsDone } : {}),
+          ...(counted && count !== entry.count ? { count } : {}),
         },
       },
       {
         onSuccess: () => {
-          snack("History updated");
+          snack(status === "pending" ? "Marked not done" : "History updated");
           onClose();
         },
         onError: (e) => snack(errorMessage(e)),
@@ -137,6 +158,7 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           value={status}
           onChange={setStatus}
           options={[
+            ...(reopenable ? [{ value: "pending" as const, label: "Not done" }] : []),
             { value: "completed", label: "Done" },
             { value: "missed", label: "Missed" },
             { value: "excused", label: "Excused" },
@@ -144,8 +166,21 @@ function EditEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void })
           ]}
           className="w-full"
         />
+        {entry.steps.length > 0 && (
+          <div className="flex flex-col">
+            {entry.steps.map((st) => (
+              <Checkbox key={st.id} checked={stepsDone.includes(st.id)} onChange={(on) => tick(st.id, on)} label={st.title} />
+            ))}
+          </div>
+        )}
+        {counted && (
+          <div className="flex flex-col gap-1">
+            <CountStepper n={count} onChange={recount} over={countState(entry, count) === "over"} />
+            <p className="text-center text-body-medium text-on-surface-variant">{countBounds(entry).replace(/^./, (c) => c.toUpperCase())}</p>
+          </div>
+        )}
         {status === "completed" && <TextField label="Done at" type="datetime-local" value={doneAt} onChange={(e) => setDoneAt(e.target.value)} />}
-        <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+        {status !== "pending" && <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />}
       </div>
     </Dialog>
   );

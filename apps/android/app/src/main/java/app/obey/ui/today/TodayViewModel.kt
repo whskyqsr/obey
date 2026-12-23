@@ -588,6 +588,7 @@ class TodayViewModel @Inject constructor(
 
     fun undoComplete(o: Occurrence) = action {
         if (o.waitingToSync) offline.removePending(o.id) else api.undoComplete(o.id)
+        say("Marked not done")
         refresh()
     }
 
