@@ -1,6 +1,7 @@
 package app.obey.ui.kits
 
 import android.content.Intent
+import app.obey.ui.common.Sheet
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
@@ -440,7 +441,7 @@ private fun AddByCodeRow(onOpen: (String) -> Unit) {
 private fun AddByCodeDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val code = shareCodeFrom(text)
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Add a shared kit") },
         text = {
@@ -691,7 +692,7 @@ private fun EditKitDialog(kit: Kit, onDismiss: () -> Unit, onSave: (String, Stri
     var description by rememberSaveable { mutableStateOf(kit.description) }
     var keep by remember { mutableStateOf(kit.items.map { it.key }.toSet()) }
     val items = sorted(kit.items)
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Edit kit") },
         text = {

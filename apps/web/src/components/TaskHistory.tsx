@@ -160,6 +160,7 @@ function UnskipEntry({ entry, onClose }: { entry: HistoryEntry; onClose(): void 
     <Dialog
       open
       onClose={onClose}
+      sheetOnMobile={false}
       title={`Unskip ${fmtDate(entry.originalDate, { weekday: "short", month: "short", day: "numeric" })}?`}
       actions={
         <>

@@ -1,6 +1,8 @@
 package app.obey.ui.roles
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +21,6 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.Icon
@@ -298,7 +299,7 @@ fun SwapSheet(session: Session, onDismiss: () -> Unit, vm: RoleSwapViewModel = h
     when (picking) {
         "date" -> {
             val state = rememberDatePickerState(initialSelectedDateMillis = at.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
                     TextButton(onClick = {
@@ -312,7 +313,7 @@ fun SwapSheet(session: Session, onDismiss: () -> Unit, vm: RoleSwapViewModel = h
         }
         "time" -> {
             val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
                 confirmButton = {

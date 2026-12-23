@@ -1,6 +1,7 @@
 package app.obey.ui.rules
 
 import androidx.compose.material3.IconButton
+import app.obey.ui.common.Sheet
 import androidx.compose.material.icons.outlined.AssignmentLate
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.foundation.clickable
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -206,7 +206,7 @@ fun RulesScreen(onOpenSettings: () -> Unit, onOpenProtocol: (String) -> Unit, on
         var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
         var body by remember(existing) { mutableStateOf(existing?.bodyMd.orEmpty()) }
         var category by remember(existing) { mutableStateOf(existing?.category.orEmpty()) }
-        AlertDialog(
+        Sheet(
             onDismissRequest = { editing = null },
             title = { Text(if (existing == null) "New rule" else "Edit rule") },
             text = {
@@ -225,15 +225,9 @@ fun RulesScreen(onOpenSettings: () -> Unit, onOpenProtocol: (String) -> Unit, on
                     enabled = title.isNotBlank(),
                 ) { Text("Save") }
             },
-            dismissButton = {
-                Row {
-                    if (existing != null) {
-                        TextButton(onClick = { vm.delete(existing); editing = null }) {
-                            Text("Delete", color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    TextButton(onClick = { editing = null }) { Text("Cancel") }
-                }
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            extraButton = existing?.let { e ->
+                { TextButton(onClick = { vm.delete(e); editing = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
             },
         )
     }

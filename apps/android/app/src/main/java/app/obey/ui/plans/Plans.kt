@@ -1,6 +1,8 @@
 package app.obey.ui.plans
 
 import androidx.compose.ui.unit.sp
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -32,10 +34,8 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
@@ -416,7 +416,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         }
         val c = MaterialTheme.colorScheme
         var removing by remember { mutableStateOf(false) }
-        AlertDialog(
+        Sheet(
             onDismissRequest = onDismiss,
             containerColor = c.surface,
             title = { Text(current.title, style = MaterialTheme.typography.headlineMedium) },
@@ -462,14 +462,16 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                 }
             },
             confirmButton = { Button(onClick = onDismiss) { Text("Done") } },
-            dismissButton = {
-                if (mine) Row {
+            dismissButton = if (mine) {
+                { TextButton(onClick = { draft = Draft.of(current, day); editing = true }) { Text("Edit", color = c.onSurface) } }
+            } else null,
+            extraButton = if (mine) {
+                {
                     TextButton(onClick = { if (current.seriesId != null) removing = !removing else vm.delete(current) { onChanged(); onDismiss() } }, enabled = !busy) {
                         Text("Remove", color = c.error)
                     }
-                    TextButton(onClick = { draft = Draft.of(current, day); editing = true }) { Text("Edit", color = c.onSurface) }
                 }
-            },
+            } else null,
         )
         return
     }
@@ -594,7 +596,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
     }
 
     if (choosingRepeat) {
-        AlertDialog(
+        Sheet(
             onDismissRequest = { choosingRepeat = false },
             containerColor = c.surface,
             title = { Text("Repeats", style = MaterialTheme.typography.headlineSmall) },
@@ -627,7 +629,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                 initialSelectedStartDateMillis = millis(draft.startDay),
                 initialSelectedEndDateMillis = millis(draft.endDay),
             )
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
                     TextButton(
@@ -660,7 +662,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                 else -> draft.end.toLocalDate()
             }
             val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
                     TextButton(onClick = {
@@ -681,7 +683,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         "startTime", "endTime" -> {
             val at = if (p == "startTime") draft.start else draft.end
             val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
                 confirmButton = {

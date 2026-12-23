@@ -1,6 +1,8 @@
 package app.obey.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -9,15 +11,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.WavingHand
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.OutlinedButton
 import app.obey.ui.common.LettersField
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
+import app.obey.ui.common.Button
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,7 +84,7 @@ fun DynamicDateDialog(value: DynamicDate, onDismiss: () -> Unit, onSave: (Dynami
     var picking by rememberSaveable { mutableStateOf(false) }
     val parsed = runCatching { LocalDate.parse(date) }.getOrNull()
 
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) "Add a date" else "Edit date") },
         text = {
@@ -95,17 +97,17 @@ fun DynamicDateDialog(value: DynamicDate, onDismiss: () -> Unit, onSave: (Dynami
             }
         },
         confirmButton = {
-            Row {
-                if (!isNew) TextButton(onClick = onDelete) { Text("Remove") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                TextButton(enabled = label.isNotBlank() && parsed != null, onClick = { onSave(value.copy(label = label.trim(), date = date)) }) { Text("Save") }
-            }
+            Button(enabled = label.isNotBlank() && parsed != null, onClick = { onSave(value.copy(label = label.trim(), date = date)) }) { Text("Save") }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        extraButton = if (!isNew) {
+            { TextButton(onClick = onDelete) { Text("Remove", color = MaterialTheme.colorScheme.error) } }
+        } else null,
     )
 
     if (picking) {
         val state = rememberDatePickerState(initialSelectedDateMillis = (parsed ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        DatePickerSheet(
             onDismissRequest = { picking = false },
             confirmButton = {
                 TextButton(onClick = {

@@ -1,6 +1,7 @@
 package app.obey.ui.agreement
 
 import app.obey.ui.common.FullScreenDialog
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
@@ -61,7 +62,6 @@ import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -882,7 +882,7 @@ private fun AgreementEditor(
         if (picking) {
             val initial = reviewBy?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now().plusMonths(3)
             val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = false },
                 confirmButton = {
                     TextButton(onClick = {

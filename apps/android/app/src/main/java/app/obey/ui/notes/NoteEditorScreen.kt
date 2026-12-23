@@ -1,6 +1,7 @@
 package app.obey.ui.notes
 
 import androidx.activity.compose.BackHandler
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -572,7 +573,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
 @Composable
 private fun NoteHistoryDialog(vm: NoteEditorViewModel, onClose: () -> Unit) {
     val revisions by vm.revisions.collectAsStateWithLifecycle()
-    AlertDialog(
+    Sheet(
         onDismissRequest = onClose,
         title = { Text("Edit history") },
         text = {

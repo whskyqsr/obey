@@ -515,6 +515,7 @@ function DeleteDynamicDialog({ onClose }: { onClose(): void }) {
     <Dialog
       open
       onClose={onClose}
+      sheetOnMobile={false}
       title="Delete this dynamic?"
       actions={
         <>

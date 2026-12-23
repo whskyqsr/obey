@@ -1,6 +1,7 @@
 package app.obey.ui.comments
 
 import androidx.compose.foundation.background
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -201,7 +201,7 @@ private fun InlineComments(targetId: String, vm: CommentsViewModel, modifier: Mo
 @Composable
 fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, onConfirm: (comment: String?) -> Unit) {
     var text by remember(occurrence.id) { mutableStateOf("") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Send back?") },
         text = {

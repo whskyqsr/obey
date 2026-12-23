@@ -1,6 +1,7 @@
 package app.obey.ui.settings
 
 import android.content.Intent
+import app.obey.ui.common.Sheet
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ToggleOn
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -299,7 +299,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
         val partners = s.me.relationships.filter { it.endedAt == null }
             .flatMap { r -> r.members.filter { it.userId != s.userId }.map { it.displayName } }
             .distinct()
-        AlertDialog(
+        Sheet(
             onDismissRequest = { if (!busy) dialog = null },
             title = { Text("Delete your account?") },
             text = {
@@ -324,7 +324,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
 
     if (dialog == "name") session?.let { s ->
             var name by rememberSaveable { mutableStateOf(s.me.user.displayName) }
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { dialog = null },
                 title = { Text("Display name") },
                 text = {
