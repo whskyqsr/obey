@@ -1,6 +1,8 @@
 package app.obey.ui.scenes
 
 import android.graphics.BitmapFactory
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -222,10 +222,10 @@ internal fun SceneSheet(scene: Scene?, others: List<String>, busy: Boolean, onDi
     when (picking) {
         "date" -> {
             val state = rememberDatePickerState(initialSelectedDateMillis = at.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         // DatePicker reports midnight UTC of the chosen day.
                         state.selectedDateMillis?.let { at = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().atTime(at.toLocalTime()) }
                         picking = null
@@ -236,11 +236,11 @@ internal fun SceneSheet(scene: Scene?, others: List<String>, busy: Boolean, onDi
         }
         "time" -> {
             val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         at = at.toLocalDate().atTime(LocalTime.of(state.hour, state.minute))
                         picking = null
                     }) { Text("OK") }

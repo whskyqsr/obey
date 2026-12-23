@@ -1,6 +1,7 @@
 package app.obey.ui.today
 
 import app.obey.ui.comments.CommentsSheet
+import app.obey.ui.common.Sheet
 import app.obey.ui.comments.SendBackDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.TonalButton
@@ -784,7 +784,7 @@ fun TodayScreen(
         // When they got home, on the night's own evening: a time well after curfew is the night before's small hours.
         val due = app.obey.ui.common.parseInstant(n.dueAt).atZone(java.time.ZoneId.systemDefault())
         val state = androidx.compose.material3.rememberTimePickerState(initialHour = due.hour, initialMinute = due.minute)
-        androidx.compose.material3.AlertDialog(
+        Sheet(
             onDismissRequest = { wasHome = null },
             title = { Text("${session?.nameOf(n.assigneeId) ?: "They"} was home by") },
             text = { androidx.compose.material3.TimePicker(state = state) },

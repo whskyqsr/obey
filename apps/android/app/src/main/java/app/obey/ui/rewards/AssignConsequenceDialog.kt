@@ -1,15 +1,15 @@
 package app.obey.ui.rewards
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +53,7 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
     // A lock-time consequence goes straight onto their running lock: there's nothing to schedule.
     val lockTime = consequence.lockMinutes?.takeIf { chastity }
 
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Assign “${consequence.title}”") },
         text = {
@@ -98,10 +98,10 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().takeIf { !it.isBefore(today) }?.let { date = it }
                     }
@@ -113,7 +113,7 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
     }
     if (pickTime) {
         val state = rememberTimePickerState(initialHour = time.hour, initialMinute = time.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { pickTime = false },
             title = { Text("Due time") },
             text = { TimePicker(state = state) },

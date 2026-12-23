@@ -1,6 +1,7 @@
 package app.obey.ui.rewards
 
 import androidx.compose.foundation.border
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
@@ -310,7 +311,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
     }
     if (history) {
         val ledger = (state as? Load.Ready)?.value?.ledger.orEmpty()
-        AlertDialog(
+        Sheet(
             onDismissRequest = { history = false },
             title = { Text("History") },
             text = {
@@ -340,7 +341,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { history = false }) { Text("Close") } },
+            confirmButton = { Button(onClick = { history = false }) { Text("Close") } },
         )
     }
     if (adjusting) {
@@ -359,7 +360,7 @@ private fun RewardDialog(existing: Reward?, chastity: Boolean, onDismiss: () -> 
     var cost by remember { mutableStateOf(existing?.cost?.toString() ?: "50") }
     var letsOff by remember { mutableStateOf(existing?.letsOff ?: false) }
     var lockMinutes by remember { mutableStateOf(existing?.lockMinutes) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "New reward" else "Edit reward") },
         text = {
@@ -381,12 +382,8 @@ private fun RewardDialog(existing: Reward?, chastity: Boolean, onDismiss: () -> 
                 enabled = title.isNotBlank() && cost.toIntOrNull() != null,
             ) { Text("Save") }
         },
-        dismissButton = {
-            Row {
-                onDelete?.let { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        extraButton = onDelete?.let { { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } } },
     )
 }
 
@@ -401,7 +398,7 @@ private fun LetOffDialog(
     onSpend: (String) -> Unit,
 ) {
     var picked by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(reward.title) },
         text = {
@@ -441,7 +438,7 @@ private fun ConsequenceDialog(existing: Consequence?, chastity: Boolean, onDismi
     var body by remember { mutableStateOf(existing?.bodyMd.orEmpty()) }
     var severity by remember { mutableStateOf(existing?.severity ?: 1) }
     var lockMinutes by remember { mutableStateOf(existing?.lockMinutes) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "New consequence" else "Edit consequence") },
         text = {
@@ -455,12 +452,8 @@ private fun ConsequenceDialog(existing: Consequence?, chastity: Boolean, onDismi
         confirmButton = {
             Button(onClick = { onSave(ConsequenceInput(title.trim(), body, severity, lockMinutes)) }, enabled = title.isNotBlank()) { Text("Save") }
         },
-        dismissButton = {
-            Row {
-                onDelete?.let { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
-        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        extraButton = onDelete?.let { { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } } },
     )
 }
 
@@ -473,7 +466,7 @@ private fun AdjustDialog(
     var user by remember { mutableStateOf(members.firstOrNull()?.first.orEmpty()) }
     var delta by remember { mutableStateOf("10") }
     var note by remember { mutableStateOf("") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Adjust points") },
         text = {

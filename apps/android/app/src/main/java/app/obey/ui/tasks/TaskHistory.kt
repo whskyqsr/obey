@@ -1,6 +1,8 @@
 package app.obey.ui.tasks
 
 import app.obey.ui.common.LocalFeatures
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.ListItem
@@ -157,7 +158,7 @@ internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSav
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(formatDate(LocalDate.parse(entry.originalDate))) },
         text = {
@@ -225,10 +226,10 @@ internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSav
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = doneAt.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         doneAt = doneAt.with(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
                     }
@@ -240,7 +241,7 @@ internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSav
     }
     if (pickTime) {
         val state = rememberTimePickerState(initialHour = doneAt.hour, initialMinute = doneAt.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { pickTime = false },
             title = { Text("Done at") },
             text = { TimePicker(state = state) },

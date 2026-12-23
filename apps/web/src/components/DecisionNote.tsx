@@ -43,7 +43,6 @@ function NoteDialog({ target, onClose }: { target: NoteTarget; onClose(): void }
     <Dialog
       open
       onClose={onClose}
-      sheetOnMobile={false}
       title={`Note to ${target.to}`}
       actions={
         <>

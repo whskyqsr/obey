@@ -1,6 +1,8 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -8,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -188,10 +188,10 @@ fun DeadlinePicker(initial: ZonedDateTime, onPicked: (ZonedDateTime) -> Unit, on
     val picked = date
     if (picked == null) {
         val dateState = rememberDatePickerState(initialSelectedDateMillis = initial.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
+        DatePickerSheet(
             onDismissRequest = onDismiss,
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     // DatePicker reports midnight UTC of the chosen day.
                     dateState.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                 }) { Text("Next") }
@@ -200,7 +200,7 @@ fun DeadlinePicker(initial: ZonedDateTime, onPicked: (ZonedDateTime) -> Unit, on
         ) { DatePicker(state = dateState) }
     } else {
         val timeState = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = onDismiss,
             title = { Text("New time") },
             text = { TimePicker(state = timeState) },

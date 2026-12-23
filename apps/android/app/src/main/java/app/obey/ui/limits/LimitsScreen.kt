@@ -1,6 +1,7 @@
 package app.obey.ui.limits
 
 import android.content.Context
+import app.obey.ui.common.Sheet
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Paint
@@ -58,7 +59,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -554,7 +554,7 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
 
     noting?.let { (noted, side) ->
         var note by remember(noted.key, side) { mutableStateOf(answers[side][noted.key]?.note.orEmpty()) }
-        AlertDialog(
+        Sheet(
             onDismissRequest = { noting = null },
             title = { Text(limitSentence(if (side == "dom") noted.sentences.dom else noted.sentences.sub, partner?.displayName)) },
             text = { LettersField(note, { note = it.take(500) }, label = { Text("Note") }, placeholder = { Text("Only soft ones, and not for long") }, modifier = Modifier.fillMaxWidth()) },
@@ -566,7 +566,7 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
         var title by remember { mutableStateOf("") }
         var category by remember { mutableStateOf(LIMIT_CATEGORIES.last()) }
         var open by remember { mutableStateOf(false) }
-        AlertDialog(
+        Sheet(
             onDismissRequest = { adding = false },
             title = { Text("Add your own") },
             text = {

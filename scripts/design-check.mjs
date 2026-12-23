@@ -63,6 +63,12 @@ const rules = [
     allow: [],
   },
   {
+    name: "Date or time picker dialog on Android (use DatePickerSheet or Sheet)",
+    files: android,
+    test: /\b(DatePickerDialog|TimePickerDialog)\(/,
+    allow: [],
+  },
+  {
     name: 'Create button labelled "New <thing>" on Android top bar (use "New" or +)',
     files: android,
     test: /ExtendedFloatingActionButton\([^)]*text = \{ Text\("New \w+/,
@@ -84,6 +90,21 @@ for (const r of rules) {
           console.log(`${rel}:${i + 1}  ${r.name}\n    ${line.trim().slice(0, 140)}`);
         }
       });
+  }
+}
+// An AlertDialog is only for a short yes/no confirm. One that holds a field, a picker, a choice or a list is a form
+// and should be a Sheet (DESIGN.md, Look). This spans lines, so it's checked call by call rather than line by line.
+const formParts = /\b(LettersField|TextField|TimePicker|DatePicker|ChoiceChip|PillSegment|PillRow|RadioButton|Checkbox|DiamondCheckbox|Switch|LettersChip|LazyColumn)\(/;
+for (const f of android) {
+  const src = readFileSync(f, "utf8");
+  for (const m of src.matchAll(/\bAlertDialog\(/g)) {
+    let i = m.index + m[0].length;
+    for (let depth = 1; depth && i < src.length; i++) depth += src[i] === "(" ? 1 : src[i] === ")" ? -1 : 0;
+    const part = src.slice(m.index, i).match(formParts);
+    if (part) {
+      failed++;
+      console.log(`${relative(root, f)}:${src.slice(0, m.index).split("\n").length}  Form in an AlertDialog on Android (use Sheet)\n    holds ${part[1]}`);
+    }
   }
 }
 // Allowlist entries that no longer match anything should be removed, so the list stays a true record of drift.

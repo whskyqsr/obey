@@ -1,6 +1,8 @@
 package app.obey.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Button
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,12 +75,12 @@ fun QuietHoursSetting(saved: QuietHours?, enabled: Boolean, onChange: (start: St
     picking?.let { which ->
         val at = LocalTime.parse(if (which == "start") start else end)
         val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { picking = null },
             title = { Text(if (which == "start") "Quiet from" else "Quiet until") },
             text = { TimePicker(state = state) },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     val t = LocalTime.of(state.hour, state.minute).format(HHMM)
                     if (which == "start") onChange(t, end) else onChange(start, t)
                     picking = null

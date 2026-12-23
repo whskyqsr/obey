@@ -1,6 +1,7 @@
 package app.obey.ui.settings
 
 import androidx.compose.material.icons.outlined.Inventory2
+import app.obey.ui.common.Sheet
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Bedtime
@@ -564,7 +565,7 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
     when (dialog) {
         "relname" -> session?.relationship?.let { rel ->
             var name by rememberSaveable { mutableStateOf(rel.name.orEmpty()) }
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { dialog = null },
                 title = { Text("Name this relationship") },
                 text = {
@@ -577,7 +578,7 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                     )
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = !busy && name.trim() != rel.name.orEmpty(),
                         onClick = { vm.renameRelationship(name); dialog = null },
                     ) { Text("Save") }
@@ -585,18 +586,16 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                 dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
             )
         }
-        "create" -> AlertDialog(
+        "create" -> Sheet(
             onDismissRequest = { dialog = null },
             title = { Text("New relationship") },
             text = { CreateRelationshipForm(busy) { name, role -> vm.createRelationship(name, role); dialog = null } },
-            confirmButton = {},
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
         )
-        "join" -> AlertDialog(
+        "join" -> Sheet(
             onDismissRequest = { dialog = null },
             title = { Text("Join with a link or code") },
             text = { JoinRelationshipForm(busy, vm::previewInvite) { code, role -> vm.join(code, role); dialog = null } },
-            confirmButton = {},
             dismissButton = { TextButton(onClick = { dialog = null }) { Text("Cancel") } },
         )
     }
@@ -752,7 +751,7 @@ private fun LeaveDialog(
     onConfirm: (List<String>) -> Unit,
 ) {
     var block by remember { mutableStateOf(listOfNotNull(target?.userId)) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -800,7 +799,7 @@ private fun anytimeTimes(current: String): List<String> {
 
 @Composable
 private fun AnytimeReminderDialog(current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Tasks with no time") },
         text = {
@@ -816,7 +815,7 @@ private fun AnytimeReminderDialog(current: String, onDismiss: () -> Unit, onPick
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -831,7 +830,7 @@ fun proofDaysLabel(days: Int) = when (days) {
 
 @Composable
 private fun ProofDaysDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Keep proof photos") },
         text = {
@@ -853,6 +852,6 @@ private fun ProofDaysDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int?)
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(onClick = onDismiss) { Text("Cancel") } },
     )
 }

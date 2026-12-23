@@ -1,6 +1,8 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.Canvas
+import app.obey.ui.common.Button
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.TonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -109,7 +110,7 @@ fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
         o.countMin == null -> "Done at the deadline if it stays here"
         else -> "Done"
     }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(o.title) },
         text = {
@@ -139,7 +140,7 @@ fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(n) }, enabled = n != o.count) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(n) }, enabled = n != o.count) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

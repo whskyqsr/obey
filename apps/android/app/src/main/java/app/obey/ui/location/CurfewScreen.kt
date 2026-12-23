@@ -1,6 +1,7 @@
 package app.obey.ui.location
 
 import androidx.compose.foundation.clickable
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.HorizontalDivider
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AddLocationAlt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -269,7 +269,7 @@ fun CurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewModel =
         val f = form ?: return@let
         val current = LocalTime.parse(when (which) { "weekend" -> f.weekendTime ?: "00:00"; "until" -> f.until; else -> f.time })
         val state = rememberTimePickerState(initialHour = current.hour, initialMinute = current.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { picking = null },
             title = { Text(if (which == "until") "Stay in until" else "Home by") },
             text = { TimePicker(state = state) },
