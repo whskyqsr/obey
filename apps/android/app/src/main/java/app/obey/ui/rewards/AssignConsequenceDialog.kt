@@ -101,7 +101,7 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
         DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().takeIf { !it.isBefore(today) }?.let { date = it }
                     }

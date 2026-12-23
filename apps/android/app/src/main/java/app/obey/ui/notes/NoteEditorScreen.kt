@@ -593,6 +593,6 @@ private fun NoteHistoryDialog(vm: NoteEditorViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { Button(onClick = onClose) { Text("Close") } },
     )
 }

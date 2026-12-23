@@ -110,7 +110,7 @@ fun DynamicDateDialog(value: DynamicDate, onDismiss: () -> Unit, onSave: (Dynami
         DatePickerSheet(
             onDismissRequest = { picking = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }
                     picking = false
                 }) { Text("OK") }

@@ -163,7 +163,7 @@ private fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave
         DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         doneAt = doneAt.with(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
                     }

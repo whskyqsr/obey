@@ -453,7 +453,7 @@ private fun AddByCodeDialog(onDismiss: () -> Unit, onOpen: (String) -> Unit) {
                 singleLine = true,
             )
         },
-        confirmButton = { TextButton(enabled = code != null, onClick = { code?.let(onOpen) }) { Text("Open") } },
+        confirmButton = { Button(enabled = code != null, onClick = { code?.let(onOpen) }) { Text("Open") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
@@ -708,7 +708,7 @@ private fun EditKitDialog(kit: Kit, onDismiss: () -> Unit, onSave: (String, Stri
                 }
             }
         },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && keep.isNotEmpty(), onClick = { onSave(title.trim(), description.trim(), keep.toList()) }) { Text("Save") } },
+        confirmButton = { Button(enabled = title.isNotBlank() && keep.isNotEmpty(), onClick = { onSave(title.trim(), description.trim(), keep.toList()) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

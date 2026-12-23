@@ -191,7 +191,7 @@ fun DeadlinePicker(initial: ZonedDateTime, onPicked: (ZonedDateTime) -> Unit, on
         DatePickerSheet(
             onDismissRequest = onDismiss,
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     // DatePicker reports midnight UTC of the chosen day.
                     dateState.selectedDateMillis?.let { date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
                 }) { Text("Next") }

@@ -885,7 +885,7 @@ private fun AgreementEditor(
             DatePickerSheet(
                 onDismissRequest = { picking = false },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         // DatePicker reports midnight UTC of the chosen day.
                         state.selectedDateMillis?.let { reviewBy = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() }
                         picking = false

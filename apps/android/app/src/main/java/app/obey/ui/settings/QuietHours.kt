@@ -1,6 +1,7 @@
 package app.obey.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Button
 import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,7 +80,7 @@ fun QuietHoursSetting(saved: QuietHours?, enabled: Boolean, onChange: (start: St
             title = { Text(if (which == "start") "Quiet from" else "Quiet until") },
             text = { TimePicker(state = state) },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     val t = LocalTime.of(state.hour, state.minute).format(HHMM)
                     if (which == "start") onChange(t, end) else onChange(start, t)
                     picking = null

@@ -312,10 +312,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     enabled = !busy && typed.trim().equals("delete", ignoreCase = true),
                     onClick = { vm.deleteAccount() },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text("Delete for good") }
             },
             dismissButton = { TextButton(enabled = !busy, onClick = { dialog = null }) { Text("Cancel") } },
@@ -335,7 +335,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                     )
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = !busy && name.isNotBlank() && name.trim() != s.me.user.displayName,
                         onClick = { vm.updateDisplayName(name); dialog = null },
                     ) { Text("Save") }

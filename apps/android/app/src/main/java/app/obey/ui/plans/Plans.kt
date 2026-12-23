@@ -615,7 +615,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { choosingRepeat = false }) { Text("Done", color = c.primary) } },
+            confirmButton = { Button(onClick = { choosingRepeat = false }) { Text("Done") } },
             dismissButton = { TextButton(onClick = { draft = draft.copy(every = null, until = null); choosingRepeat = false }) { Text("Doesn't repeat", color = c.onSurface) } },
         )
     }
@@ -632,7 +632,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
             DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = state.selectedStartDateMillis != null,
                         onClick = {
                             // DateRangePicker reports midnight UTC of the chosen days; a single tap is a one-day plan.
@@ -665,7 +665,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
             DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         // DatePicker reports midnight UTC of the chosen day.
                         state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }?.let { d ->
                             draft = when (p) {
@@ -687,7 +687,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         val t = LocalTime.of(state.hour, state.minute)
                         draft = if (p == "startTime") draft.moveStart(draft.start.toLocalDate().atTime(t)) else draft.copy(end = draft.end.toLocalDate().atTime(t))
                         picking = null

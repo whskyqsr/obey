@@ -1,6 +1,7 @@
 package app.obey.ui.comments
 
 import androidx.compose.foundation.background
+import app.obey.ui.common.Button
 import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -217,7 +218,7 @@ fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, onConfirm: (co
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(text.trim().ifEmpty { null }) }) { Text("Send back") } },
+        confirmButton = { Button(onClick = { onConfirm(text.trim().ifEmpty { null }) }) { Text("Send back") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

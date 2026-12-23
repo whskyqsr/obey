@@ -1,6 +1,7 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.Canvas
+import app.obey.ui.common.Button
 import app.obey.ui.common.Sheet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -139,7 +140,7 @@ fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(n) }, enabled = n != o.count) { Text("Save") } },
+        confirmButton = { Button(onClick = { onSave(n) }, enabled = n != o.count) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

@@ -341,7 +341,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { history = false }) { Text("Close") } },
+            confirmButton = { Button(onClick = { history = false }) { Text("Close") } },
         )
     }
     if (adjusting) {

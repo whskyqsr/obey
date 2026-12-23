@@ -578,7 +578,7 @@ fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeature
                     )
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         enabled = !busy && name.trim() != rel.name.orEmpty(),
                         onClick = { vm.renameRelationship(name); dialog = null },
                     ) { Text("Save") }
@@ -815,7 +815,7 @@ private fun AnytimeReminderDialog(current: String, onDismiss: () -> Unit, onPick
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 
@@ -852,6 +852,6 @@ private fun ProofDaysDialog(current: Int?, onDismiss: () -> Unit, onPick: (Int?)
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { Button(onClick = onDismiss) { Text("Cancel") } },
     )
 }

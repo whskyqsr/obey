@@ -531,7 +531,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickZone = false }) { Text("Cancel") } },
+            confirmButton = { Button(onClick = { pickZone = false }) { Text("Cancel") } },
         )
     }
 
@@ -542,7 +542,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
         DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         val date = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
                         vm.update { it.copy(start = date) }

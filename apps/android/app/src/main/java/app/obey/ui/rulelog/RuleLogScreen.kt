@@ -287,7 +287,7 @@ fun RuleLogScreen(onBack: () -> Unit, onOpenTask: (String) -> Unit, vm: RuleLogV
             confirmButton = {
                 val taskId = e.consequenceTaskId
                 if (taskId != null) OutlinedButton(onClick = { open = null; onOpenTask(taskId) }) { Text("See the consequence") }
-                else TextButton(onClick = { open = null }) { Text("Close") }
+                else Button(onClick = { open = null }) { Text("Close") }
             },
             extraButton = if (canRemove) {
                 { TextButton(onClick = { open = null; removing = e }) { Text("Remove", color = colors.error) } }
@@ -393,7 +393,7 @@ private fun LogDialog(vm: RuleLogViewModel, session: Session, onDismiss: () -> U
             DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }?.let { d ->
                             if (picking == "on") on = minOf(d, LocalDate.now()) else due = maxOf(d, LocalDate.now())
                         }
@@ -408,7 +408,7 @@ private fun LogDialog(vm: RuleLogViewModel, session: Session, onDismiss: () -> U
             Sheet(
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
-                confirmButton = { TextButton(onClick = { dueTime = LocalTime.of(state.hour, state.minute); picking = null }) { Text("Set") } },
+                confirmButton = { Button(onClick = { dueTime = LocalTime.of(state.hour, state.minute); picking = null }) { Text("Set") } },
                 dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
             )
         }

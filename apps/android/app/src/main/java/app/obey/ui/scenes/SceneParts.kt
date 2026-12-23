@@ -225,7 +225,7 @@ internal fun SceneSheet(scene: Scene?, others: List<String>, busy: Boolean, onDi
             DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         // DatePicker reports midnight UTC of the chosen day.
                         state.selectedDateMillis?.let { at = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().atTime(at.toLocalTime()) }
                         picking = null
@@ -240,7 +240,7 @@ internal fun SceneSheet(scene: Scene?, others: List<String>, busy: Boolean, onDi
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         at = at.toLocalDate().atTime(LocalTime.of(state.hour, state.minute))
                         picking = null
                     }) { Text("OK") }
