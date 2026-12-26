@@ -3,11 +3,15 @@ import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
 /** What a swipe does: its word and whether it's the ink one (Done) or a quiet one. */
 export type SwipeAction = { label: string; ink?: boolean; run(): void };
 
-const TRIGGER = 96;
+/** How far the row must travel, as a share of its width, before letting go acts. Android's SwipeableRow uses the same. */
+const TRIGGER = 0.4;
+/** How far the row can be pulled, as a share of its width. */
+const REACH = 0.6;
 
 /**
- * Touch swipes on a row, like Gmail: right runs `start`, left runs `end`, and the row springs back. Only touch, so a
- * mouse still selects text; vertical scrolling wins until the finger has clearly moved sideways.
+ * Touch swipes on a row, like Gmail: right runs `start`, left runs `end`, and the row springs back. Only distance
+ * counts, so a brush of the thumb does nothing; `armed` says when letting go will act. Only touch, so a mouse still
+ * selects text; vertical scrolling wins until the finger has clearly moved sideways.
  */
 export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
   const [dx, setDx] = useState(0);
@@ -16,10 +20,12 @@ export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
     y: number;
     id: number;
     sideways: boolean;
+    width: number;
   } | null>(null);
   const swiped = useRef(false);
   const last = useRef(0);
-  const clamp = (v: number) => Math.max(end ? -160 : 0, Math.min(start ? 160 : 0, v));
+  const [width, setWidth] = useState(0);
+  const clamp = (v: number, w: number) => Math.max(end ? -w * REACH : 0, Math.min(start ? w * REACH : 0, v));
   const handlers = {
     onPointerDown(e: PointerEvent) {
       if (e.pointerType !== "touch" || (!start && !end)) return;
@@ -28,6 +34,7 @@ export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
         y: e.clientY,
         id: e.pointerId,
         sideways: false,
+        width: (e.currentTarget as Element).getBoundingClientRect().width,
       };
       swiped.current = false;
     },
@@ -42,8 +49,13 @@ export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
         f.sideways = true;
         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       }
-      last.current = clamp(mx);
-      setDx(last.current);
+      const t = f.width * TRIGGER;
+      const next = clamp(mx, f.width);
+      // A tick where the phone allows it, as on Android, when the swipe crosses the point where it acts.
+      if (Math.abs(last.current) < t !== Math.abs(next) < t) navigator.vibrate?.(10);
+      last.current = next;
+      setWidth(f.width);
+      setDx(next);
     },
     onPointerUp() {
       const f = from.current;
@@ -51,8 +63,9 @@ export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
       if (!f?.sideways) return;
       swiped.current = true;
       // Read the distance from the ref: the lift can come before React has drawn the last move.
-      if (last.current >= TRIGGER) start?.run();
-      else if (last.current <= -TRIGGER) end?.run();
+      const t = f.width * TRIGGER;
+      if (last.current >= t) start?.run();
+      else if (last.current <= -t) end?.run();
       last.current = 0;
       setDx(0);
     },
@@ -70,5 +83,6 @@ export function useSwipe(start: SwipeAction | null, end: SwipeAction | null) {
       }
     },
   };
-  return { dx, handlers, shown: dx > 0 ? start : dx < 0 ? end : null };
+  const armed = width > 0 && Math.abs(dx) >= width * TRIGGER;
+  return { dx, armed, handlers, shown: dx > 0 ? start : dx < 0 ? end : null };
 }
