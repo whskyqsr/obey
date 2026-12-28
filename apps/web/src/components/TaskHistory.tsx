@@ -93,12 +93,12 @@ export function TaskHistory({ taskId }: { taskId: string }) {
 }
 
 /** A Dominant's correction to one due date, from the history or from the task page for that day. */
-export function EditEntry({ entry, onClose }: { entry: Occurrence; onClose(): void }) {
+export function EditEntry({ entry, onClose, initial }: { entry: Occurrence; onClose(): void; initial?: Fixable }) {
   const { rel } = useRel();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);
   const reopenable = (entry.status === "completed" || entry.status === "submitted") && new Date(entry.dueAt) > new Date();
-  const [status, setStatus] = useState<Fixable>(entry.status === "submitted" ? "completed" : (entry.status as Fixable));
+  const [status, setStatus] = useState<Fixable>(initial ?? entry.status === "submitted" ? "completed" : (entry.status as Fixable));
   const [doneAt, setDoneAt] = useState(toLocalInput(entry.completedAt ?? entry.dueAt));
   const [note, setNote] = useState(entry.noteMd ?? "");
   const [stepsDone, setStepsDone] = useState(entry.stepsDone);

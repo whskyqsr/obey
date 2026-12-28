@@ -92,10 +92,11 @@ private fun missedWhen(o: Occurrence): String {
 
 /**
  * A Dominant's call on a miss, as a sentence: "Kitten missed Hydration yesterday at 10 PM. That costs no phone at dinner."
- * Keep it missed (the consequence stands), excuse it (no penalty, streak intact), or drop only the consequence.
+ * Keep it missed (the consequence stands), excuse it (no penalty, streak intact), mark it done (it was, just never
+ * ticked), or drop only the consequence.
  */
 @Composable
-fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onExcuse: () -> Unit, onDropConsequence: (() -> Unit)?, onOpen: () -> Unit) {
+fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onExcuse: () -> Unit, onMarkDone: () -> Unit, onDropConsequence: (() -> Unit)?, onOpen: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             buildAnnotatedString {
@@ -115,9 +116,14 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
             Button(onClick = onKeep, enabled = !busy) { Text("Keep as missed") }
             OutlinedButton(onClick = onExcuse, enabled = !busy) { Text("Excuse") }
         }
-        if (onDropConsequence != null) {
-            TextButton(onClick = onDropConsequence, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                Text("Drop the consequence only")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            TextButton(onClick = onMarkDone, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Text("Mark done")
+            }
+            if (onDropConsequence != null) {
+                TextButton(onClick = onDropConsequence, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    Text("Drop the consequence only")
+                }
             }
         }
     }

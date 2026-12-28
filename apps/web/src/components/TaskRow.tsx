@@ -343,7 +343,8 @@ function missedWhen(o: Occurrence) {
 
 /**
  * A Dominant's call on a miss, as a card in a sentence: "Kitten missed Hydration yesterday at 10 PM. That costs no phone
- * at dinner." Keep it missed (the consequence stands), excuse it (no penalty, streak intact), or drop only the consequence.
+ * at dinner." Keep it missed (the consequence stands), excuse it (no penalty, streak intact), mark it done (it was, just
+ * never ticked), or drop only the consequence.
  */
 export function MissCard({ o }: { o: Occurrence }) {
   const { rel, memberName } = useRel();
@@ -355,6 +356,15 @@ export function MissCard({ o }: { o: Occurrence }) {
   const who = memberName(o.assigneeId);
   const target = (about: string) => ({ relId: rel.id, occurrenceId: o.id, to: who, about: `${about} “${o.title}”` });
   const busy = edit.isPending || confirm.isPending || drop.isPending;
+  // It was done after all, just never ticked. Steps and counts need saying, so those open the change dialog on Done.
+  const [changing, setChanging] = useState(false);
+  const markDone = () =>
+    isRitual(o) || isCounted(o)
+      ? setChanging(true)
+      : edit.mutate(
+          { id: o.id, change: { status: "completed" } },
+          { onSuccess: () => noteAfter("Marked done", target("marking done")), onError: (e) => snack(errorMessage(e)) },
+        );
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
@@ -393,21 +403,27 @@ export function MissCard({ o }: { o: Occurrence }) {
           Excuse
         </Button>
       </div>
-      {o.missConsequence && (
-        <button
-          type="button"
-          disabled={busy}
-          className="self-start text-label-large text-primary hover:underline disabled:opacity-50"
-          onClick={() =>
-            drop.mutate(o.id, {
-              onSuccess: () => noteAfter(`Dropped “${o.missConsequence}”`, target(`dropping “${o.missConsequence}” for`)),
-              onError: (e) => snack(errorMessage(e)),
-            })
-          }
-        >
-          Drop the consequence only
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" disabled={busy} className="text-label-large text-primary hover:underline disabled:opacity-50" onClick={markDone}>
+          Mark done
         </button>
-      )}
+        {o.missConsequence && (
+          <button
+            type="button"
+            disabled={busy}
+            className="text-label-large text-primary hover:underline disabled:opacity-50"
+            onClick={() =>
+              drop.mutate(o.id, {
+                onSuccess: () => noteAfter(`Dropped “${o.missConsequence}”`, target(`dropping “${o.missConsequence}” for`)),
+                onError: (e) => snack(errorMessage(e)),
+              })
+            }
+          >
+            Drop the consequence only
+          </button>
+        )}
+      </div>
+      {changing && <EditEntry entry={o} initial="completed" onClose={() => setChanging(false)} />}
     </article>
   );
 }
