@@ -133,7 +133,12 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
           className={cx(
             "absolute inset-0 flex items-center px-6 text-label-large",
             swipe.dx > 0 ? "justify-start" : "justify-end",
-            swipe.shown.ink ? "bg-on-surface text-surface" : "bg-surface-container-high text-on-surface",
+            // Faint until letting go would act, then solid (ink for Done), so a short swipe looks as harmless as it is.
+            swipe.shown.ink && swipe.armed
+              ? "bg-on-surface text-surface"
+              : swipe.armed
+                ? "bg-surface-container-high text-on-surface"
+                : "bg-surface-container-high text-on-surface-variant",
           )}
         >
           {swipe.shown.label}

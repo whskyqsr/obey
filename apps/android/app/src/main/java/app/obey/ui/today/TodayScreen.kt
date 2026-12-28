@@ -1,5 +1,7 @@
 package app.obey.ui.today
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import app.obey.ui.comments.CommentsSheet
 import app.obey.ui.comments.SendBackDialog
 import androidx.compose.foundation.background
@@ -671,9 +673,9 @@ fun TodayScreen(
     }
 
     // A completion gets a snackbar with Undo, like a swipe in Gmail.
-    val completed by vm.completed.collectAsStateWithLifecycle()
-    LaunchedEffect(completed) {
-        val o = completed ?: return@LaunchedEffect
+    // Each of these listens for good and marks the event seen before showing it. Keying the effect on the value instead
+    // cancelled it the moment the value was cleared, so the snackbar, and its Undo, vanished before anyone saw it.
+    LaunchedEffect(vm) { vm.completed.filterNotNull().collectLatest { o ->
         vm.completedShown()
         val sent = o.status == OccurrenceStatus.Submitted
         val result = snackbar.showSnackbar(
@@ -682,16 +684,14 @@ fun TodayScreen(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) vm.undoComplete(o)
-    }
+    } }
 
     // A Dominant's skip gets Undo too, since a swipe is easy to make by accident.
-    val skipped by vm.skipped.collectAsStateWithLifecycle()
-    LaunchedEffect(skipped) {
-        val o = skipped ?: return@LaunchedEffect
+    LaunchedEffect(vm) { vm.skipped.filterNotNull().collectLatest { o ->
         vm.skippedShown()
         val word = if (o.skipLabel(asks = false) == "Skip") "Skipped" else "Excused"
         if (snackbar.showSnackbar("$word: ${o.title}", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unskip(o)
-    }
+    } }
 
     commenting?.let { o -> CommentsSheet(o, onDismiss = { commenting = null }, onChanged = vm::refresh) }
     instead?.let { r ->
@@ -772,13 +772,11 @@ fun TodayScreen(
     }
 
     // A one-tap decision's snackbar offers "Add a note" for a few seconds.
-    val noteFor by vm.noteFor.collectAsStateWithLifecycle()
     var writingNote by remember { mutableStateOf<NoteTarget?>(null) }
-    LaunchedEffect(noteFor) {
-        val t = noteFor ?: return@LaunchedEffect
+    LaunchedEffect(vm) { vm.noteFor.filterNotNull().collectLatest { t ->
         vm.noteForShown()
         if (snackbar.showSnackbar(t.text, actionLabel = "Add a note", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) writingNote = t
-    }
+    } }
     replying?.let { t -> NoteDialog(t, busy, title = "Reply to ${t.to}", onDismiss = { replying = null }) { body -> vm.addNote(t, body) { replying = null } } }
     wasHome?.let { n ->
         // When they got home, on the night's own evening: a time well after curfew is the night before's small hours.
