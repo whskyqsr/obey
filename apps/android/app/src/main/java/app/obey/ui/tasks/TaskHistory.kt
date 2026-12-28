@@ -143,9 +143,9 @@ fun app.obey.api.Occurrence.asHistoryEntry() = HistoryEntry(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, onSave: (HistoryFix) -> Unit) {
+internal fun EditHistoryDialog(entry: HistoryEntry, onDismiss: () -> Unit, initial: OccurrenceStatus? = null, onSave: (HistoryFix) -> Unit) {
     val zone = ZoneId.systemDefault()
-    var status by remember { mutableStateOf(if (entry.status == OccurrenceStatus.Submitted) OccurrenceStatus.Completed else entry.status) }
+    var status by remember { mutableStateOf(initial ?: if (entry.status == OccurrenceStatus.Submitted) OccurrenceStatus.Completed else entry.status) }
     // One done before it's due can be set back to not done, which opens it again.
     val reopenable = (entry.status == OccurrenceStatus.Completed || entry.status == OccurrenceStatus.Submitted) && parseInstant(entry.dueAt).isAfter(Instant.now())
     var doneAt by remember { mutableStateOf(parseInstant(entry.completedAt ?: entry.dueAt).atZone(zone).toLocalDateTime()) }

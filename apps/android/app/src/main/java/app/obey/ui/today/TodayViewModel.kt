@@ -599,6 +599,13 @@ class TodayViewModel @Inject constructor(
         refresh()
     }
 
+    /** A miss that was done after all, just never ticked. */
+    fun markDone(o: Occurrence) = action {
+        api.editOccurrence(o.id, EditOccurrenceInput(status = OccurrenceStatus.Completed))
+        _noteFor.value = NoteTarget("Marked done", o.id, nameOf(o.assigneeId), "marking “${o.title}” done")
+        refresh()
+    }
+
     fun excuse(o: Occurrence) = action {
         api.editOccurrence(o.id, EditOccurrenceInput(status = OccurrenceStatus.Excused))
         _noteFor.value = NoteTarget("Excused", o.id, nameOf(o.assigneeId), "excusing “${o.title}”")

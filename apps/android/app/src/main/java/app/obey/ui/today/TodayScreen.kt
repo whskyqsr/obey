@@ -135,6 +135,8 @@ fun TodayScreen(
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     var running by remember { mutableStateOf<Occurrence?>(null) }
     var changing by remember { mutableStateOf<Occurrence?>(null) }
+    // "Mark done" on a missed ritual or counted task opens the change dialog already on Done, to say which steps or how many.
+    var changingTo by remember { mutableStateOf<OccurrenceStatus?>(null) }
     var counting by remember { mutableStateOf<Occurrence?>(null) }
     var commenting by remember { mutableStateOf<Occurrence?>(null) }
     var sendingBack by remember { mutableStateOf<Occurrence?>(null) }
@@ -299,6 +301,7 @@ fun TodayScreen(
                                         busy = busy,
                                         onKeep = { vm.confirmMiss(o) },
                                         onExcuse = { vm.excuse(o) },
+                                        onMarkDone = { if (o.isRitual || o.isCounted) { changingTo = OccurrenceStatus.Completed; changing = o } else vm.markDone(o) },
                                         onDropConsequence = if (o.missConsequence != null) ({ vm.dropConsequence(o) }) else null,
                                         onOpen = { onOpenTask(o.seriesId) },
                                     )
@@ -731,7 +734,7 @@ fun TodayScreen(
 
     changing?.let { o ->
         val entry = o.asHistoryEntry()
-        app.obey.ui.tasks.EditHistoryDialog(entry, onDismiss = { changing = null }) { fix -> vm.edit(entry, fix); changing = null }
+        app.obey.ui.tasks.EditHistoryDialog(entry, initial = changingTo, onDismiss = { changing = null; changingTo = null }) { fix -> vm.edit(entry, fix); changing = null; changingTo = null }
     }
     running?.let { o -> RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
     counting?.let { o -> CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
