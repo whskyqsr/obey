@@ -624,7 +624,8 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 r.rewards > 0 -> RewardsRoute
                 else -> ConsequencesRoute
             }
-            nav.navigate(to) { popUpTo<KitsRoute> { inclusive = true } }
+            // On top of Kits, as on the web: Back returns to the kit, then Kits, then whatever opened Kits.
+            nav.navigate(to) { launchSingleTop = true }
         }
         composable<KitsRoute> {
             KitsScreen(
@@ -662,7 +663,16 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
         }
         composable<TaskHistoryRoute> { TaskHistoryScreen(onBack = { nav.popBackStack() }) }
         composable<TaskEditorRoute> { TaskEditorScreen(onDone = { nav.popBackStack() }, onKits = { nav.navigate(KitsRoute) }) }
-        composable<NoteEditorRoute> { NoteEditorScreen(onDone = { nav.popBackStack() }) }
+        composable<NoteEditorRoute> {
+            NoteEditorScreen(
+                onDone = { nav.popBackStack() },
+                // Deleting lands on Notes or the Journal, as on the web; the list already behind it is reused.
+                onDeleted = { journal ->
+                    val list: Any = if (journal) JournalRoute else NotesRoute
+                    if (!nav.popBackStack(list, inclusive = false)) nav.navigate(list) { popUpTo<NoteEditorRoute> { inclusive = true } }
+                },
+            )
+        }
         composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onOpenDynamic = { nav.navigate(DynamicRoute()) }, onOpenLimits = { nav.navigate(LimitsProfileRoute) }, onOpenFeatures = { nav.navigate(DynamicRoute(features = true)) }) }
         composable<DynamicRoute> { entry -> DynamicScreen(startInvite = entry.toRoute<DynamicRoute>().invite, startFeatures = entry.toRoute<DynamicRoute>().features, onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }, onLocation = { nav.navigate(LocationRoute) }, onCurfew = { nav.navigate(CurfewRoute) }) }
         composable<CurfewRoute> { app.obey.ui.location.CurfewScreen(onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }) }
