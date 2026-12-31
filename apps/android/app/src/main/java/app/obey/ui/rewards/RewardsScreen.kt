@@ -117,7 +117,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
             app.obey.ui.common.PageHeader(if (consequences) "Consequences" else "Rewards") {
                 // Round 3 adds from the tab bar's +, and History is a link under the menu.
                 // Round 3: with points on, Consequences sit under Rewards; this is the way there.
-                if (warm && !consequences && features.points && features.consequences && onConsequences != null) {
+                if (warm && !consequences && LocalFeatures.current.consequences && onConsequences != null) {
                     IconButton(onClick = onConsequences) { Icon(Icons.Outlined.Bolt, "Consequences") }
                 }
                 if (!warm) {
