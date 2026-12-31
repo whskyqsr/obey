@@ -1,5 +1,7 @@
 package app.obey.ui.today
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import app.obey.ui.comments.CommentsSheet
 import app.obey.ui.comments.SendBackDialog
 import androidx.compose.foundation.background
@@ -64,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obey.api.CalendarEvent
 import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
+import app.obey.ui.tasks.asHistoryEntry
 import app.obey.ui.common.EmptyBox
 import app.obey.ui.kits.KitPrompt
 import app.obey.ui.common.ErrorBox
@@ -133,6 +136,9 @@ fun TodayScreen(
     var rescheduling by remember { mutableStateOf<Occurrence?>(null) }
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     var running by remember { mutableStateOf<Occurrence?>(null) }
+    var changing by remember { mutableStateOf<Occurrence?>(null) }
+    // "Mark done" on a missed ritual or counted task opens the change dialog already on Done, to say which steps or how many.
+    var changingTo by remember { mutableStateOf<OccurrenceStatus?>(null) }
     var counting by remember { mutableStateOf<Occurrence?>(null) }
     var commenting by remember { mutableStateOf<Occurrence?>(null) }
     var sendingBack by remember { mutableStateOf<Occurrence?>(null) }
@@ -169,6 +175,8 @@ fun TodayScreen(
                 fun actionsFor(o: Occurrence) = OccurrenceActions(
                     // A task that needs proof opens the Done sheet instead of completing in one tap.
                     onComplete = if (o.assigneeId == me && !o.isPlaced) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
+                    onUndo = if (o.assigneeId == me && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
+                    onChange = if (session?.canManage == true && o.assigneeId != me && o.status in listOf(OccurrenceStatus.Completed, OccurrenceStatus.Excused, OccurrenceStatus.Missed)) ({ changing = o }) else null,
                     onCompleteWithNote = if (o.assigneeId == me) ({ noting = o }) else null,
                     onReschedule = { rescheduling = o },
                     onEditTask = if (session?.canManage == true) ({ onEditTask(o.seriesId) }) else null,
@@ -183,8 +191,11 @@ fun TodayScreen(
                 val isDom = session?.canManage == true
                 val reviewIds = d.awaitingReview.map { it.id }.toSet()
                 val missIds = d.recentMisses.map { it.id }.toSet()
-                // Whoever has tasks of their own is led by the next one, which then leaves the list below.
-                val next = pickNext(d.today, me)
+                // A Dominant's own tasks get a "Yours" list under Needs you, so the partner's day and its progress are only theirs.
+                val splitMine = isDom && session?.solo != true && session?.partners?.firstOrNull() != null
+                // Whoever else has tasks of their own is led by the next one, which then leaves the list below. A Dominant
+                // with a partner isn't: what needs them comes first, and their own tasks sit in Yours.
+                val next = if (splitMine) null else pickNext(d.today, me)
                 val restOfToday = (if (isDom) d.today.filter { it.id !in reviewIds && it.id !in missIds } else d.today).filter { it.id != next?.id }
                 fun row(o: Occurrence, actions: OccurrenceActions = actionsFor(o)): @Composable () -> Unit = {
                     val mineRow = o.assigneeId == me
@@ -295,6 +306,7 @@ fun TodayScreen(
                                         busy = busy,
                                         onKeep = { vm.confirmMiss(o) },
                                         onExcuse = { vm.excuse(o) },
+                                        onMarkDone = { if (o.isRitual || o.isCounted) { changingTo = OccurrenceStatus.Completed; changing = o } else vm.markDone(o) },
                                         onDropConsequence = if (o.missConsequence != null) ({ vm.dropConsequence(o) }) else null,
                                         onOpen = { onOpenTask(o.seriesId) },
                                     )
@@ -522,7 +534,10 @@ fun TodayScreen(
                 val partner = session?.partners?.firstOrNull()
                 val part = dayPart(java.time.LocalTime.now().hour)
                 val tonight = if (part == "evening" || part == "night") "tonight" else "today"
-                val todays = d.today.filter { it.status != OccurrenceStatus.Excused }
+                val theirToday = if (splitMine) restOfToday.filter { it.assigneeId != me } else restOfToday
+                val yours = if (splitMine) d.overdue.filter { it.assigneeId == me } + restOfToday.filter { it.assigneeId == me } else emptyList()
+                val overdue = if (splitMine) d.overdue.filter { it.assigneeId != me } else d.overdue
+                val todays = d.today.filter { it.status != OccurrenceStatus.Excused && (!splitMine || it.assigneeId != me) }
                 val doneToday = todays.count { it.status == OccurrenceStatus.Completed || it.status == OccurrenceStatus.Submitted }
                 val myLeft = d.today.count { it.status == OccurrenceStatus.Pending && it.assigneeId == me }
                 val theirLeft = d.today.count { it.status == OccurrenceStatus.Pending && it.assigneeId != me }
@@ -533,8 +548,10 @@ fun TodayScreen(
                 val summary = if (isDom && !solo) {
                     listOfNotNull(
                         if (waiting > 0) "${countWord(waiting).replaceFirstChar { it.uppercase() }} ${if (waiting == 1) "thing is" else "things are"} waiting on you." else null,
+                        if (theirLeft > 0) "${partner?.displayName ?: "They"} has ${tasksWord(theirLeft)} left $tonight." else null,
+                        if (myLeft > 0) "You have ${tasksWord(myLeft)} left${if (theirLeft > 0) "" else " $tonight"}." else null,
                         when {
-                            theirLeft > 0 -> "${partner?.displayName ?: "They"} has ${tasksWord(theirLeft)} left $tonight."
+                            theirLeft > 0 || myLeft > 0 -> null
                             waiting > 0 -> "After that, nothing until tomorrow."
                             else -> "Nothing else until tomorrow."
                         },
@@ -633,12 +650,16 @@ fun TodayScreen(
                         }
                     }
                     if (isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { NeedsYouCards(inbox, busy) }
-                    if (d.overdue.isNotEmpty()) {
-                        item(key = "h-over") { SectionHeader("Overdue") }
-                        items(d.overdue, key = { "o-" + it.id }) { o -> row(o)() }
-                    }
                     // Whole-day extension: the user's own open tasks for today, plus today's that already slipped.
                     val mine = myOpenToday(d, me)
+                    if (yours.isNotEmpty()) {
+                        item(key = "h-yours") { SectionHeader("Yours", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null) }
+                        items(yours, key = { "y-" + it.id }) { o -> row(o)() }
+                    }
+                    if (overdue.isNotEmpty()) {
+                        item(key = "h-over") { SectionHeader("Overdue") }
+                        items(overdue, key = { "o-" + it.id }) { o -> row(o)() }
+                    }
                     if (isDom && !solo && partner != null) {
                         item(key = "h-today") { PartnerDayHeader("${partner.displayName}'s ${if (part == "night") "evening" else part}", doneToday, todays.size) }
                     } else {
@@ -646,18 +667,18 @@ fun TodayScreen(
                             SectionHeader(if (next != null) "Later $tonight" else "Today", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null)
                         }
                     }
-                    if (restOfToday.isEmpty()) {
+                    if (theirToday.isEmpty()) {
                         item(key = "e-today") {
                             EmptyBox("Nothing else due today")
                         }
                     } else {
-                        items(restOfToday, key = { "t-" + it.id }) { o -> row(o)() }
+                        items(theirToday, key = { "t-" + it.id }) { o -> row(o)() }
                     }
                     if (!isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { TodayInbox("For you", inbox, busy) }
                     if (d.later.isNotEmpty()) {
                         item(key = "h-later") { SectionHeader("Later") }
                         items(d.later, key = { "l-" + it.first }) { (day, list) ->
-                            LaterDay(day, list) { o -> OccurrenceRow(o, nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
+                            LaterDay(day, list) { o -> OccurrenceRow(o, if (splitMine && o.assigneeId == me) "yours" else nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
                         }
                     }
                     item(key = "spacer") { androidx.compose.foundation.layout.Spacer(Modifier.padding(48.dp)) }
@@ -667,9 +688,9 @@ fun TodayScreen(
     }
 
     // A completion gets a snackbar with Undo, like a swipe in Gmail.
-    val completed by vm.completed.collectAsStateWithLifecycle()
-    LaunchedEffect(completed) {
-        val o = completed ?: return@LaunchedEffect
+    // Each of these listens for good and marks the event seen before showing it. Keying the effect on the value instead
+    // cancelled it the moment the value was cleared, so the snackbar, and its Undo, vanished before anyone saw it.
+    LaunchedEffect(vm) { vm.completed.filterNotNull().collectLatest { o ->
         vm.completedShown()
         val sent = o.status == OccurrenceStatus.Submitted
         val result = snackbar.showSnackbar(
@@ -678,16 +699,14 @@ fun TodayScreen(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) vm.undoComplete(o)
-    }
+    } }
 
     // A Dominant's skip gets Undo too, since a swipe is easy to make by accident.
-    val skipped by vm.skipped.collectAsStateWithLifecycle()
-    LaunchedEffect(skipped) {
-        val o = skipped ?: return@LaunchedEffect
+    LaunchedEffect(vm) { vm.skipped.filterNotNull().collectLatest { o ->
         vm.skippedShown()
         val word = if (o.skipLabel(asks = false) == "Skip") "Skipped" else "Excused"
         if (snackbar.showSnackbar("$word: ${o.title}", actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) vm.unskip(o)
-    }
+    } }
 
     commenting?.let { o -> CommentsSheet(o, onDismiss = { commenting = null }, onChanged = vm::refresh) }
     instead?.let { r ->
@@ -725,6 +744,10 @@ fun TodayScreen(
         )
     }
 
+    changing?.let { o ->
+        val entry = o.asHistoryEntry()
+        app.obey.ui.tasks.EditHistoryDialog(entry, initial = changingTo, onDismiss = { changing = null; changingTo = null }) { fix -> vm.edit(entry, fix); changing = null; changingTo = null }
+    }
     running?.let { o -> RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
     counting?.let { o -> CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
     // "I'm here" needs the phone's location once; the full setup lives on the Location screen.
@@ -768,13 +791,11 @@ fun TodayScreen(
     }
 
     // A one-tap decision's snackbar offers "Add a note" for a few seconds.
-    val noteFor by vm.noteFor.collectAsStateWithLifecycle()
     var writingNote by remember { mutableStateOf<NoteTarget?>(null) }
-    LaunchedEffect(noteFor) {
-        val t = noteFor ?: return@LaunchedEffect
+    LaunchedEffect(vm) { vm.noteFor.filterNotNull().collectLatest { t ->
         vm.noteForShown()
         if (snackbar.showSnackbar(t.text, actionLabel = "Add a note", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) writingNote = t
-    }
+    } }
     replying?.let { t -> NoteDialog(t, busy, title = "Reply to ${t.to}", onDismiss = { replying = null }) { body -> vm.addNote(t, body) { replying = null } } }
     wasHome?.let { n ->
         // When they got home, on the night's own evening: a time well after curfew is the night before's small hours.

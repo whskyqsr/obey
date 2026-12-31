@@ -49,6 +49,10 @@ import app.obey.ui.common.local
 /** Actions available on an occurrence row; null hides the action. */
 data class OccurrenceActions(
     val onComplete: (() -> Unit)? = null,
+    /** A Dominant changing this due date's result (done, missed, excused, steps, count), as from the history. */
+    val onChange: (() -> Unit)? = null,
+    /** Your own Done taken back, by tapping its diamond; only while [Occurrence.canUndo]. */
+    val onUndo: (() -> Unit)? = null,
     val onCompleteWithNote: (() -> Unit)? = null,
     val onReschedule: (() -> Unit)? = null,
     val onEditTask: (() -> Unit)? = null,
@@ -121,13 +125,16 @@ fun OccurrenceRow(
                 CountRing(occurrence, actions.onCount, actions.onCountHold)
             } else {
             val canComplete = actions.onComplete != null && occurrence.status == OccurrenceStatus.Pending && occurrence.isOpen()
+            val canUndo = actions.onUndo != null && occurrence.canUndo
+            // A Dominant's tap on someone's finished task opens Change.
+            val canChange = !canComplete && !canUndo && actions.onChange != null
             IconButton(
-                onClick = { actions.onComplete?.invoke() },
-                enabled = canComplete,
+                onClick = { if (canUndo) actions.onUndo?.invoke() else if (canChange) actions.onChange?.invoke() else actions.onComplete?.invoke() },
+                enabled = canComplete || canUndo || canChange,
                 modifier = Modifier.semantics {
                     contentDescription = when (occurrence.status) {
-                        OccurrenceStatus.Completed -> "Completed"
-                        OccurrenceStatus.Submitted -> "Awaiting approval"
+                        OccurrenceStatus.Completed -> if (canUndo) "Completed. Mark not done" else "Completed"
+                        OccurrenceStatus.Submitted -> if (canUndo) "Awaiting approval. Mark not done" else "Awaiting approval"
                         OccurrenceStatus.Missed -> "Missed"
                         OccurrenceStatus.Excused -> "Excused"
                         else -> if (occurrence.isRitual) "Start" else "Mark done"
@@ -186,7 +193,7 @@ fun OccurrenceRow(
                     actions.onReject?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.Undo, "Send back") } }
                     actions.onApprove?.let { IconButton(onClick = it) { Icon(Icons.Outlined.TaskAlt, "Approve") } }
                 }
-            } else if (listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu).any { it != null }) {
+            } else if (listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu, actions.onChange).any { it != null }) {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -218,6 +225,13 @@ fun OccurrenceRow(
                             DropdownMenuItem(
                                 text = { Text(occurrence.skipLabel(asks = actions.skipAsks)) },
                                 leadingIcon = { Icon(Icons.Outlined.EventBusy, null) },
+                                onClick = { menu = false; it() },
+                            )
+                        }
+                        actions.onChange?.let {
+                            DropdownMenuItem(
+                                text = { Text("Change") },
+                                leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                                 onClick = { menu = false; it() },
                             )
                         }

@@ -1,6 +1,21 @@
 package app.obey.ui.today
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,10 +39,7 @@ import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +65,9 @@ data class SwipeAction(val label: String, val icon: androidx.compose.ui.graphics
 
 /**
  * A row that swipes, like Gmail: right for [start] (Done for your own, Skip or Excuse for a Dominant), left for [end]
- * (More time or Reschedule). The row springs back; whatever the swipe started takes it from there.
+ * (More time or Reschedule). Only distance counts, never speed: the finger has to carry the row [SWIPE_TRIGGER] of
+ * its width, and a tick and the label going solid say when letting go will act. A flick or a brush of the thumb
+ * springs back and does nothing. Whatever the swipe started takes it from there.
  */
 @Composable
 fun SwipeableRow(start: SwipeAction?, end: SwipeAction?, content: @Composable () -> Unit) {
@@ -61,49 +75,87 @@ fun SwipeableRow(start: SwipeAction?, end: SwipeAction?, content: @Composable ()
         content()
         return
     }
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> start?.run?.invoke()
-                SwipeToDismissBoxValue.EndToStart -> end?.run?.invoke()
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-            false
-        },
-    )
+    val startNow by rememberUpdatedState(start)
+    val endNow by rememberUpdatedState(end)
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val offset = remember { Animatable(0f) }
+    var width by remember { mutableIntStateOf(0) }
+    val trigger = width * SWIPE_TRIGGER
+    val armed = trigger > 0f && abs(offset.value) >= trigger
     val colors = MaterialTheme.colorScheme
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = start != null,
-        enableDismissFromEndToStart = end != null,
-        modifier = Modifier.semantics {
-            customActions = listOfNotNull(start, end).map { a -> CustomAccessibilityAction(a.label) { a.run(); true } }
-        },
-        backgroundContent = {
-            val fromStart = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val a = (if (fromStart) start else end) ?: return@SwipeToDismissBox
-            val fg = if (a.ink) colors.surface else colors.onSurface
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { width = it.width }
+            .semantics {
+                customActions = listOfNotNull(start, end).map { a -> CustomAccessibilityAction(a.label) { a.run(); true } }
+            }
+            .pointerInput(start != null, end != null) {
+                fun clamp(v: Float): Float {
+                    val reach = size.width * SWIPE_REACH
+                    return v.coerceIn(if (endNow != null) -reach else 0f, if (startNow != null) reach else 0f)
+                }
+                // The finger's position lives here, not in the animation, so the lift reads where the finger really was.
+                var x = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { x = offset.value },
+                    onDragEnd = {
+                        val t = size.width * SWIPE_TRIGGER
+                        if (x >= t) startNow?.run?.invoke() else if (x <= -t) endNow?.run?.invoke()
+                        x = 0f
+                        scope.launch { offset.animateTo(0f) }
+                    },
+                    onDragCancel = {
+                        x = 0f
+                        scope.launch { offset.animateTo(0f) }
+                    },
+                ) { change, dx ->
+                    change.consume()
+                    val before = x
+                    x = clamp(x + dx)
+                    val t = size.width * SWIPE_TRIGGER
+                    if ((abs(before) < t) != (abs(x) < t)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val to = x
+                    scope.launch { offset.snapTo(to) }
+                }
+            },
+    ) {
+        val fromStart = offset.value > 0f
+        val a = if (offset.value == 0f) null else if (fromStart) start else end
+        if (a != null) {
+            // Faint until letting go would act, then solid (ink for Done), so a short swipe looks as harmless as it is.
+            val tint = when {
+                !armed -> colors.onSurfaceVariant
+                a.ink -> colors.surface
+                else -> colors.onSurface
+            }
             Row(
                 Modifier
-                    .fillMaxSize()
-                    .background(if (a.ink) colors.onSurface else colors.surfaceContainerHigh)
+                    .matchParentSize()
+                    .background(if (a.ink && armed) colors.onSurface else colors.surfaceContainerHigh)
                     .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (fromStart) Arrangement.Start else Arrangement.End,
             ) {
                 if (fromStart) {
-                    Icon(a.icon, null, tint = fg)
-                    Text("  ${a.label}", color = fg, style = MaterialTheme.typography.labelLarge)
+                    Icon(a.icon, null, tint = tint)
+                    Text("  ${a.label}", color = tint, style = MaterialTheme.typography.labelLarge)
                 } else {
-                    Text("${a.label}  ", color = fg, style = MaterialTheme.typography.labelLarge)
-                    Icon(a.icon, null, tint = fg)
+                    Text("${a.label}  ", color = tint, style = MaterialTheme.typography.labelLarge)
+                    Icon(a.icon, null, tint = tint)
                 }
             }
-        },
-    ) {
-        Box(Modifier.background(colors.surface)) { content() }
+        }
+        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(colors.surface)) { content() }
     }
 }
+
+/** How far a row must travel, as a share of its width, before letting go acts. Web's TaskRow uses the same. */
+const val SWIPE_TRIGGER = 0.4f
+
+/** How far a row can be pulled, as a share of its width. */
+private const val SWIPE_REACH = 0.6f
 
 /** "1 of 5 done", what's next and the points still on the table today. */
 @Composable

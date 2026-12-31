@@ -361,6 +361,8 @@ export const occurrence = z.object({
   curfew: z.boolean().default(false),
   /** A consequence handed out, on its own or for a miss; a "let off" reward can get the sub out of it. */
   consequence: z.boolean().default(false),
+  /** Until when the assignee can still take back their own Done; null when they can't (not done, or approved). */
+  undoUntil: z.string().nullable().default(null),
 });
 export type Occurrence = z.infer<typeof occurrence>;
 
@@ -542,7 +544,11 @@ export type HistoryEntry = z.infer<typeof historyEntry>;
 
 /** A Dominant's correction to a past occurrence. Points follow the new status. */
 export const editOccurrence = z.object({
-  status: z.enum(["completed", "missed", "excused"]).optional(),
+  /** "pending" sets a Done back to not done. */
+  status: z.enum(["completed", "missed", "excused", "pending"]).optional(),
+  /** A ritual's ticked steps, and a count task's count, put right. */
+  stepsDone: z.array(z.string()).max(100).optional(),
+  count: z.number().int().min(0).max(10_000).optional(),
   completedAt: z.string().datetime({ offset: true }).optional(),
   noteMd: z.string().max(5_000).nullable().optional(),
 });

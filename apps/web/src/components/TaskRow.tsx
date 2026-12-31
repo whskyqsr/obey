@@ -15,6 +15,7 @@ import { useSwipe, type SwipeAction } from "./useSwipe";
 import { CountRing, CountSheet, canCount, countLine, isCounted, readyToSend, useCountTap } from "./Count";
 import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, useCheckIn, usePlaceLookup } from "./Location";
 import { Button, Diamond, Icon, IconButton, cx, useSnackbar } from "./ui";
+import { EditEntry } from "./TaskHistory";
 
 /** Where a row opens its task. Today's wide layout points it at the side panel instead of the task page. */
 export const RowLink = createContext<
@@ -45,14 +46,16 @@ export function useQuickComplete() {
  * A dense task row: a leading check (tap to complete when it's yours and open), the title and when, and
  * trailing actions. The whole row opens the task.
  */
-export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: boolean; actions?: ReactNode }) {
-  const { me, isDom, memberName, features, rel } = useRel();
+/** `markYours` tags a Dominant's own task in a list that mixes both partners' tasks. */
+export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; showDate?: boolean; actions?: ReactNode; markYours?: boolean }) {
+  const { me, isDom, memberName, features, rel, solo } = useRel();
   const quickComplete = useQuickComplete();
   const countTap = useCountTap();
   const { checkIn } = useCheckIn();
   const placeOf = usePlaceLookup();
   const [rescheduling, setRescheduling] = useState(false);
   const [counting, setCounting] = useState(false);
+  const [changing, setChanging] = useState(false);
   // A task that needs proof opens the Done sheet instead of completing in one tap.
   const [completing, setCompleting] = useState(false);
   const [running, setRunning] = useState(false);
@@ -67,6 +70,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
   const skip = useSkipOccurrence();
   const snack = useSnackbar();
   const edit = useEditOccurrence(rel.id);
+  const undo = useUndoComplete(rel.id);
   const noteAfter = useNoteAfter();
 
   const when = isAllDayDue(o.dueAt)
@@ -90,6 +94,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
     o.status === "excused" ? "excused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
     !mine && rel.members.length > 2 ? memberName(o.assigneeId) : null,
+    markYours && mine && isDom && !solo && rel.members.length > 1 ? "yours" : null,
     o.rescheduled ? "moved" : null,
     o.status === "pending" && mine && !isOpen(o) ? opensLabel(o) : null,
     o.status === "pending" && isRitual(o) && o.stepsDone.length ? stepProgress(o) : null,
@@ -130,7 +135,12 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
           className={cx(
             "absolute inset-0 flex items-center px-6 text-label-large",
             swipe.dx > 0 ? "justify-start" : "justify-end",
-            swipe.shown.ink ? "bg-on-surface text-surface" : "bg-surface-container-high text-on-surface",
+            // Faint until letting go would act, then solid (ink for Done), so a short swipe looks as harmless as it is.
+            swipe.shown.ink && swipe.armed
+              ? "bg-on-surface text-surface"
+              : swipe.armed
+                ? "bg-surface-container-high text-on-surface"
+                : "bg-surface-container-high text-on-surface-variant",
           )}
         >
           {swipe.shown.label}
@@ -176,6 +186,28 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
               <Diamond state={missed ? "owed" : "open"} className="transition-colors group-hover:bg-on-surface/15" />
             </button>
           )
+        ) : mine && o.undoUntil && new Date(o.undoUntil) > new Date() ? (
+          // Your own Done can be unticked until it's due, unless it's been approved.
+          <button
+            type="button"
+            aria-label={`Mark “${o.title}” not done`}
+            title={`Mark “${o.title}” not done`}
+            className="state-layer group flex size-10 items-center justify-center rounded-full"
+            onClick={() => undo.mutate(o.id, { onSuccess: () => snack("Marked not done"), onError: (e) => snack(errorMessage(e)) })}
+          >
+            <Diamond state={o.status === "submitted" ? "waiting" : "done"} className="transition-colors group-hover:bg-on-surface/15" />
+          </button>
+        ) : isDom && !mine && (o.status === "completed" || o.status === "excused" || o.status === "missed") ? (
+          // A Dominant changes someone's finished task from its diamond, as from the history.
+          <button
+            type="button"
+            aria-label={`Change “${o.title}”`}
+            title={`Change “${o.title}”`}
+            className="state-layer group flex size-10 items-center justify-center rounded-full"
+            onClick={() => setChanging(true)}
+          >
+            <Diamond state={o.status === "completed" ? "done" : o.status === "missed" ? "owed" : "off"} className="transition-colors group-hover:bg-on-surface/15" />
+          </button>
         ) : (
           <span className="flex size-10 items-center justify-center" title={o.status === "submitted" ? "Waiting for approval" : undefined}>
             <Diamond
@@ -239,6 +271,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
       {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
       {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
       {counting && <CountSheet o={o} open onClose={() => setCounting(false)} />}
+      {changing && <EditEntry entry={o} onClose={() => setChanging(false)} />}
       </div>
     </div>
   );
@@ -312,7 +345,8 @@ function missedWhen(o: Occurrence) {
 
 /**
  * A Dominant's call on a miss, as a card in a sentence: "Kitten missed Hydration yesterday at 10 PM. That costs no phone
- * at dinner." Keep it missed (the consequence stands), excuse it (no penalty, streak intact), or drop only the consequence.
+ * at dinner." Keep it missed (the consequence stands), excuse it (no penalty, streak intact), mark it done (it was, just
+ * never ticked), or drop only the consequence.
  */
 export function MissCard({ o }: { o: Occurrence }) {
   const { rel, memberName } = useRel();
@@ -324,6 +358,15 @@ export function MissCard({ o }: { o: Occurrence }) {
   const who = memberName(o.assigneeId);
   const target = (about: string) => ({ relId: rel.id, occurrenceId: o.id, to: who, about: `${about} “${o.title}”` });
   const busy = edit.isPending || confirm.isPending || drop.isPending;
+  // It was done after all, just never ticked. Steps and counts need saying, so those open the change dialog on Done.
+  const [changing, setChanging] = useState(false);
+  const markDone = () =>
+    isRitual(o) || isCounted(o)
+      ? setChanging(true)
+      : edit.mutate(
+          { id: o.id, change: { status: "completed" } },
+          { onSuccess: () => noteAfter("Marked done", target("marking done")), onError: (e) => snack(errorMessage(e)) },
+        );
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
@@ -362,21 +405,27 @@ export function MissCard({ o }: { o: Occurrence }) {
           Excuse
         </Button>
       </div>
-      {o.missConsequence && (
-        <button
-          type="button"
-          disabled={busy}
-          className="self-start text-label-large text-primary hover:underline disabled:opacity-50"
-          onClick={() =>
-            drop.mutate(o.id, {
-              onSuccess: () => noteAfter(`Dropped “${o.missConsequence}”`, target(`dropping “${o.missConsequence}” for`)),
-              onError: (e) => snack(errorMessage(e)),
-            })
-          }
-        >
-          Drop the consequence only
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <button type="button" disabled={busy} className="text-label-large text-primary hover:underline disabled:opacity-50" onClick={markDone}>
+          Mark done
         </button>
-      )}
+        {o.missConsequence && (
+          <button
+            type="button"
+            disabled={busy}
+            className="text-label-large text-primary hover:underline disabled:opacity-50"
+            onClick={() =>
+              drop.mutate(o.id, {
+                onSuccess: () => noteAfter(`Dropped “${o.missConsequence}”`, target(`dropping “${o.missConsequence}” for`)),
+                onError: (e) => snack(errorMessage(e)),
+              })
+            }
+          >
+            Drop the consequence only
+          </button>
+        )}
+      </div>
+      {changing && <EditEntry entry={o} initial="completed" onClose={() => setChanging(false)} />}
     </article>
   );
 }

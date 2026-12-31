@@ -182,30 +182,37 @@ export function CountSheet({ o, open, onClose }: { o: Occurrence; open: boolean;
         <p className="text-body-medium text-on-surface-variant">
           {countBounds(o).replace(/^./, (c) => c.toUpperCase())}, by {fmtTime(o.dueAt)}. Logged {o.count} so far.
         </p>
-        <div className="flex items-center justify-center gap-6">
-          <button
-            type="button"
-            aria-label="One fewer"
-            disabled={n === 0}
-            onClick={() => setN(n - 1)}
-            className="state-layer flex size-14 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface disabled:opacity-40"
-          >
-            <Icon name="remove" />
-          </button>
-          <span className={cx("min-w-24 text-center text-display-large tabular-nums", state === "over" ? "text-error" : "text-on-surface")} aria-live="polite">
-            {n}
-          </span>
-          <button
-            type="button"
-            aria-label="One more"
-            onClick={() => setN(n + 1)}
-            className="state-layer flex size-14 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface"
-          >
-            <Icon name="add" />
-          </button>
-        </div>
+        <CountStepper n={n} onChange={setN} over={state === "over"} />
         <p className={cx("text-center text-body-medium", state === "over" ? "text-error" : "text-on-surface-variant")}>{hint}</p>
       </div>
     </Dialog>
+  );
+}
+
+/** Minus, the count, plus: fixing a count by hand. */
+export function CountStepper({ n, onChange, over }: { n: number; onChange(n: number): void; over?: boolean }) {
+  return (
+    <div className="flex items-center justify-center gap-6">
+      <button
+        type="button"
+        aria-label="One fewer"
+        disabled={n === 0}
+        onClick={() => onChange(n - 1)}
+        className="state-layer flex size-14 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface disabled:opacity-40"
+      >
+        <Icon name="remove" />
+      </button>
+      <span className={cx("min-w-24 text-center text-display-large tabular-nums", over ? "text-error" : "text-on-surface")} aria-live="polite">
+        {n}
+      </span>
+      <button
+        type="button"
+        aria-label="One more"
+        onClick={() => onChange(n + 1)}
+        className="state-layer flex size-14 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest text-on-surface"
+      >
+        <Icon name="add" />
+      </button>
+    </div>
   );
 }

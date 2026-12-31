@@ -377,20 +377,43 @@ export async function tickStep(db: Tx, series: Series, occ: Occurrence, actorId:
   return updated!;
 }
 
-/** How long the assignee has to take back a completion (the Undo after a tap or swipe). */
+/** How long the assignee has to take back a completion (the Undo after a tap or swipe), even once it's past due. */
 export const UNDO_MINUTES = 10;
 
-/** Takes back a completion made moments ago: the occurrence is pending again and its points and any next occurrence go. */
+/**
+ * Until when the assignee can take back their own Done: until it's due (with its grace), or for a few minutes after
+ * tapping it if that's later. Never once a Dominant has approved it or done it for them; null when it isn't done.
+ */
+export function undoUntil(series: Series, occ: Occurrence): Date | null {
+  if ((occ.status !== "completed" && occ.status !== "submitted") || occ.reviewedBy || !occ.completedAt) return null;
+  return new Date(Math.max(occ.dueAt.getTime() + series.graceMinutes * 60_000, occ.completedAt.getTime() + UNDO_MINUTES * 60_000));
+}
+
+/**
+ * Takes back a completion: the occurrence is pending again and its points and any next occurrence go. The assignee can
+ * until undoUntil; a Dominant can any time, to set it back to not done.
+ */
 export async function undoCompletion(db: Tx, series: Series, occ: Occurrence, actor: { userId: string; role: Role }, now: Date): Promise<Occurrence> {
   if (occ.status !== "completed" && occ.status !== "submitted") throw new HttpError(409, `occurrence is ${occ.status}`);
   if (!canManage(actor.role)) {
     if (actor.userId !== series.assigneeId) throw forbidden("only the assignee can undo this");
-    const recent = occ.completedAt && now.getTime() - occ.completedAt.getTime() <= UNDO_MINUTES * 60_000;
-    if (!recent || occ.reviewedBy) throw new HttpError(409, "too late to undo");
+    const until = undoUntil(series, occ);
+    if (!until || now.getTime() > until.getTime()) throw new HttpError(409, "too late to undo");
   }
   const [reopened] = await db
     .update(occurrences)
-    .set({ status: "pending", completedAt: null, reviewedBy: null, reviewedAt: null, journalNoteId: null })
+    .set({
+      status: "pending",
+      completedAt: null,
+      reviewedBy: null,
+      reviewedAt: null,
+      journalNoteId: null,
+      // Open again, it starts afresh: a later Done isn't shown as someone's edit.
+      editedBy: null,
+      editedAt: null,
+      // A Dominant setting someone's task back to not done: an arrival that finished it doesn't count either.
+      ...(canManage(actor.role) && actor.userId !== series.assigneeId ? { arrivedAt: null, leftAt: null } : {}),
+    })
     .where(eq(occurrences.id, occ.id))
     .returning();
   // The entry written to complete it goes with the undo, so doing it again doesn't leave two.
@@ -414,21 +437,35 @@ export async function reviewOccurrence(db: Tx, series: Series, occ: Occurrence, 
 }
 
 /**
- * A Dominant's correction from a task's history. Points are rebooked to match the new status:
- * completed earns the task's points, missed costs its penalty, excused is neutral.
+ * A Dominant's correction from a task's history. Points are rebooked to match the new status and count:
+ * completed earns the task's points, missed costs its penalty, excused is neutral. "pending" sets a Done back to
+ * not done, as an undo does. A ritual's ticked steps and a count task's count can be put right too.
  */
 export async function editOccurrence(
   db: Tx,
   series: Series,
   occ: Occurrence,
   editorId: string,
-  change: { status?: "completed" | "missed" | "excused"; completedAt?: Date; noteMd?: string | null },
+  change: { status?: "completed" | "missed" | "excused" | "pending"; completedAt?: Date; noteMd?: string | null; stepsDone?: string[]; count?: number },
   now: Date,
 ): Promise<Occurrence> {
   // A skipped due date can be put right too (done anyway, or missed after all); one cancelled with its task can't.
   if (occ.status === "pending" || (occ.status === "cancelled" && !occ.calledOff)) throw new HttpError(409, `occurrence is ${occ.status}`);
   if (occ.status === "cancelled" && !change.status) throw new HttpError(409, "say what it should be instead");
+  if (change.stepsDone?.some((id) => !series.steps.some((st) => st.id === id))) throw new HttpError(400, "no such step");
+  if (change.count !== undefined && !isCountTask(series)) throw new HttpError(409, "this task isn't counted");
+  const fixes = {
+    ...(change.stepsDone !== undefined ? { stepsDone: [...new Set(change.stepsDone)] } : {}),
+    ...(change.count !== undefined ? { count: change.count } : {}),
+    ...(change.noteMd !== undefined ? { noteMd: change.noteMd } : {}),
+  };
+  if (change.status === "pending") {
+    if (occ.status !== "completed" && occ.status !== "submitted") throw new HttpError(409, `occurrence is ${occ.status}`);
+    if (Object.keys(fixes).length) [occ] = (await db.update(occurrences).set(fixes).where(eq(occurrences.id, occ.id)).returning()) as [Occurrence];
+    return undoCompletion(db, series, occ, { userId: editorId, role: "dominant" }, now);
+  }
   const status = change.status ?? occ.status;
+  const n = change.count ?? occ.count;
   const completedAt = status === "completed" ? (change.completedAt ?? occ.completedAt ?? occ.dueAt) : status === "submitted" ? occ.completedAt : null;
   const [updated] = await db
     .update(occurrences)
@@ -436,7 +473,7 @@ export async function editOccurrence(
       status,
       completedAt,
       calledOff: false,
-      ...(change.noteMd !== undefined ? { noteMd: change.noteMd } : {}),
+      ...fixes,
       // A curfew night marked kept means home by then and in all night: the time given is when they got home.
       ...(series.curfewUntil && status === "completed" ? { arrivedAt: completedAt, leftAt: null } : {}),
       // A Dominant setting it to missed has decided it: it stays missed and stops asking for a decision.
@@ -446,12 +483,14 @@ export async function editOccurrence(
     })
     .where(eq(occurrences.id, occ.id))
     .returning();
-  if (status !== occ.status) {
-    if (status === "missed") await issueMissConsequence(db, series, updated!, now);
-    if (occ.status === "missed") await withdrawMissConsequence(db, occ, now);
-    if (status === "completed") await refundLetOff(db, occ);
+  if (status !== occ.status || n !== occ.count) {
+    if (status !== occ.status) {
+      if (status === "missed") await issueMissConsequence(db, series, updated!, now);
+      if (occ.status === "missed") await withdrawMissConsequence(db, occ, now);
+      if (status === "completed") await refundLetOff(db, occ);
+    }
     await db.delete(pointsLedger).where(and(eq(pointsLedger.occurrenceId, occ.id), inArray(pointsLedger.kind, ["completion", "miss"])));
-    const earned = status === "completed" ? series.points : status === "missed" ? -series.missPenalty : 0;
+    const earned = status === "completed" ? countedPoints(series, n) : status === "missed" ? -countedPenalty(series, n) : 0;
     const delta = (await pointsEnabled(db, series.relationshipId)) ? earned : 0;
     if (delta !== 0) {
       await db.insert(pointsLedger).values({

@@ -593,6 +593,21 @@ class TodayViewModel @Inject constructor(
 
     fun undoComplete(o: Occurrence) = action {
         if (o.waitingToSync) offline.removePending(o.id) else api.undoComplete(o.id)
+        say("Marked not done")
+        refresh()
+    }
+
+    /** A Dominant changing someone's finished task from Today, as from the history. */
+    fun edit(entry: app.obey.api.HistoryEntry, fix: app.obey.ui.tasks.HistoryFix) = action {
+        api.editOccurrence(entry.id, fix.toInput(entry))
+        say(if (fix.status == OccurrenceStatus.Pending) "Marked not done" else "Changed")
+        refresh()
+    }
+
+    /** A miss that was done after all, just never ticked. */
+    fun markDone(o: Occurrence) = action {
+        api.editOccurrence(o.id, EditOccurrenceInput(status = OccurrenceStatus.Completed))
+        _noteFor.value = NoteTarget("Marked done", o.id, nameOf(o.assigneeId), "marking “${o.title}” done")
         refresh()
     }
 
