@@ -38,10 +38,15 @@ def find(text, exact=True):
 
 
 def dismiss_anr():
-    p = find("Wait")
-    if p:
+    # The launcher's ANR keeps coming back after "Wait"; closing it is what clears it.
+    for _ in range(3):
+        p = find("Launcher isn't responding", exact=False) and (find("Close app") or find("Wait"))
+        if not p:
+            p = find("Wait")
+        if not p:
+            return
         sh(f"input tap {p[0]} {p[1]}")
-        time.sleep(1)
+        time.sleep(2)
 
 
 def tap(text, exact=True, tries=8):
@@ -91,6 +96,8 @@ def sign_in(who):
     adb("push", "/tmp/design.xml", "/data/local/tmp/design.xml")
     print(sh(f"cat /data/local/tmp/design.xml | run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/design.xml && ls -l shared_prefs' 2>&1"))
     launch()
+    if not find("Dev user id (UUID)", exact=False):
+        launch()
     tap("Dev user id (UUID)", exact=False)
     sh(f"input text {USERS[who]}")
     sh("input keyevent KEYCODE_BACK")
