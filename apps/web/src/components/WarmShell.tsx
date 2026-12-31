@@ -76,6 +76,10 @@ function placeOf(pathname: string, sections: WarmDest[], points: boolean): { tab
   if (points && pathname === W_REWARDS.to) return { tab: W_REWARDS, top: true };
   if (points && pathname === W_CONSEQUENCES.to) return { tab: W_REWARDS, top: false };
   if (UNDER_MORE.includes(pathname) || sections.some((d) => d.to === pathname) || pathname === W_SETTINGS.to) return { tab: W_MORE, top: false };
+  // A page inside a More section (a note, a protocol, a scene, Limits' questions) sits under More too, with a back arrow.
+  const first = `/${pathname.split("/")[1] ?? ""}`;
+  if (first !== "/tasks" && (UNDER_MORE.includes(first) || sections.some((d) => d.to === first) || first === W_SETTINGS.to || first === "/kit"))
+    return { tab: W_MORE, top: false };
   return null;
 }
 
@@ -273,7 +277,7 @@ export function WarmShell() {
         </nav>
 
         <main className={cx(place ? "pb-32" : "pb-10", "md:pb-10 md:pl-60")}>
-          <div className={cx("mx-auto", pathname === "/" ? "max-w-5xl xl:max-w-none" : pathname.startsWith("/notes") || pathname === "/journal" || pathname === "/rewards" ? "max-w-5xl lg:max-w-none" : "max-w-5xl")}>
+          <div className={cx("mx-auto", pathname === "/" ? "max-w-5xl xl:max-w-none" : pathname.startsWith("/notes") || pathname === "/journal" || pathname === "/rewards" || pathname === "/calendar" ? "max-w-5xl lg:max-w-none" : "max-w-5xl")}>
             {rel.endedAt && (
               <div className="mx-4 flex min-h-12 items-center gap-3 border-b border-outline-variant text-body-medium text-on-surface-variant md:mx-6">
                 <Icon name="inventory_2" size={20} className="shrink-0" />

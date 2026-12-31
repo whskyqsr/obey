@@ -11,6 +11,8 @@ import { OccurrenceCard, isOverdue } from "../components/OccurrenceCard";
 import { Button, Diamond, Dialog, type DiamondState, ErrorBox, Fab, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
 import { useOpenOnNew } from "../lib/newParam";
 import { PlanKey, WeekColumns } from "../components/WeekColumns";
+import { WarmWeekDesk } from "../screens/WarmWeekDesk";
+import { ViewToggle } from "../components/kit";
 import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, fmtTime, localDateOf, monthGrid, startOfWeek, today } from "../lib/dates";
 import { storage } from "../lib/storage";
 import { useRel } from "../lib/relationship";
@@ -128,8 +130,8 @@ export function CalendarPage() {
     <>
       <PageHeader
         hero
-        title={isWarm && !desk ? "Calendar" : heading}
-        subtitle={isWarm && !desk ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
+        title={isWarm ? "Calendar" : heading}
+        subtitle={isWarm ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
         // Phones keep the icons in the header row; desktop puts All tasks with the rest so it doesn't sit on a row of its own.
         tools={
           desk ? undefined : (
@@ -145,6 +147,26 @@ export function CalendarPage() {
           )
         }
         actions={
+          isWarm && desk ? (
+            // Round 3 desktop (board 122): the range between the arrows, then All tasks and the week/month toggle.
+            <>
+              <span className="mr-2 flex items-center gap-1 text-row text-on-surface">
+                <IconButton icon="chevron_left" label={view === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} />
+                <span className="px-1 tabular-nums">{view === "month" ? fmtMonth(anchor) : range}</span>
+                <IconButton icon="chevron_right" label={view === "month" ? "Next month" : "Next week"} onClick={() => step(1)} />
+              </span>
+              {back}
+              <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} />
+              <ViewToggle
+                value={view}
+                onChange={setView}
+                views={[
+                  { id: "week", icon: "view_week", label: "Week" },
+                  { id: "month", icon: "calendar_month", label: "Month" },
+                ]}
+              />
+            </>
+          ) : (
           <>
             {desk && <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} className="mr-1" />}
             {desk && back}
@@ -163,6 +185,7 @@ export function CalendarPage() {
               />
             )}
           </>
+          )
         }
       />
       {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
@@ -272,6 +295,16 @@ export function CalendarPage() {
             )}
           </section>
         </div>
+      ) : desk && isWarm ? (
+        <WarmWeekDesk
+          days={days}
+          byDay={byDay}
+          events={events.data ?? []}
+          daily={daily}
+          loading={occ.isLoading}
+          onOpenTask={(o) => setDetailId(o.id)}
+          onOpenPlan={setPlan}
+        />
       ) : desk ? (
         <WeekColumns
           days={days}
@@ -356,6 +389,8 @@ export function CalendarPage() {
       </Dialog>
       <EventDialog event={plan ?? null} day={newTaskDay} open={plan !== undefined} onClose={() => setPlan(undefined)} />
       {/* One + New, as on every page: whoever can add tasks picks a task or a plan; anyone else starts a plan. On phones the + in the tab bar does this. */}
+      {/* Round 3 has its + in the tab bar and the sidebar. */}
+      {!isWarm && (
       <Fab
         icon="add"
         label={addsTasks ? "New task or plan" : "New plan"}
@@ -374,6 +409,7 @@ export function CalendarPage() {
             : undefined
         }
       />
+      )}
     </>
   );
 }

@@ -50,7 +50,20 @@ export function useQuickComplete() {
  * trailing actions. The whole row opens the task.
  */
 /** `markYours` tags a Dominant's own task in a list that mixes both partners' tasks. */
-export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; showDate?: boolean; actions?: ReactNode; markYours?: boolean }) {
+export function TaskRow({
+  o,
+  showDate,
+  actions,
+  markYours,
+  compact,
+}: {
+  o: Occurrence;
+  showDate?: boolean;
+  actions?: ReactNode;
+  markYours?: boolean;
+  /** A narrow column (the desktop week's today): no points, so the title keeps its room. */
+  compact?: boolean;
+}) {
   const { me, isDom, memberName, features, rel, solo } = useRel();
   const quickComplete = useQuickComplete();
   const countTap = useCountTap();
@@ -282,7 +295,7 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
         {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && (
           <span className={cx("px-1 text-body-medium tabular-nums", missed ? "text-error" : "text-on-surface-variant")}>{when}</span>
         )}
-        {features.points && o.points !== 0 && (
+        {features.points && !compact && o.points !== 0 && (
           <span className="min-w-9 px-1 text-right text-label-medium text-outline tabular-nums max-md:hidden">
             {o.points > 0 ? `+${o.points}` : o.points}
             {counted && o.countPer === "count" ? " each" : ""}
