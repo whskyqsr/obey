@@ -58,12 +58,22 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
 
   // The Dom's "Needs you" rows are taken out of the rest of today.
   const decided = new Set([...needs.review, ...needs.missed].map((o) => o.id));
-  // Whoever has tasks of their own is led by the next one, which then leaves the list below.
-  const next = useMemo(() => (occ.data ? pickNext(groups.today, me.user.id) : undefined), [occ.data, groups.today, me.user.id]);
-  const restOfToday = (isDom ? groups.today.filter((o) => !decided.has(o.id)) : groups.today).filter((o) => o.id !== next?.id);
-  const todays = groups.today.filter((o) => o.status !== "excused");
-  const doneToday = todays.filter((o) => o.status === "completed" || o.status === "submitted").length;
   const partner = rel.members.find((m) => m.userId !== me.user.id);
+  // A Dominant's own tasks get a "Yours" list under Needs you, so the partner's day and its progress are only theirs.
+  const splitMine = isDom && !solo && !!partner;
+  // Whoever else has tasks of their own is led by the next one, which then leaves the list below. A Dominant with a
+  // partner isn't: what needs them comes first, and their own tasks sit in Yours.
+  const next = useMemo(
+    () => (occ.data && !splitMine ? pickNext(groups.today, me.user.id) : undefined),
+    [occ.data, splitMine, groups.today, me.user.id],
+  );
+  const restOfToday = (isDom ? groups.today.filter((o) => !decided.has(o.id)) : groups.today).filter((o) => o.id !== next?.id);
+  const isMine = (o: Occurrence) => o.assigneeId === me.user.id;
+  const theirToday = splitMine ? restOfToday.filter((o) => !isMine(o)) : restOfToday;
+  const yours = splitMine ? [...groups.overdue.filter(isMine), ...restOfToday.filter(isMine)] : [];
+  const overdue = splitMine ? groups.overdue.filter((o) => !isMine(o)) : groups.overdue;
+  const todays = groups.today.filter((o) => o.status !== "excused" && (!splitMine || !isMine(o)));
+  const doneToday = todays.filter((o) => o.status === "completed" || o.status === "submitted").length;
   const wide = useMediaQuery(WIDE);
   const part = dayPart(new Date().getHours());
   const weekday = fmtDate(t, { weekday: "long" });
@@ -78,11 +88,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
     : isDom && !solo
       ? [
           needs.count > 0 ? `${cap(count(needs.count))} ${needs.count === 1 ? "thing is" : "things are"} waiting on you.` : null,
-          theirLeft > 0
-            ? `${partner ? memberName(partner.userId) : "They"} has ${tasks(theirLeft)} left ${tonight}.`
-            : needs.count > 0
-              ? "After that, nothing until tomorrow."
-              : "Nothing else until tomorrow.",
+          theirLeft > 0 ? `${partner ? memberName(partner.userId) : "They"} has ${tasks(theirLeft)} left ${tonight}.` : null,
+          myLeft > 0 ? `You have ${tasks(myLeft)} left${theirLeft > 0 ? "" : ` ${tonight}`}.` : null,
+          theirLeft > 0 || myLeft > 0 ? null : needs.count > 0 ? "After that, nothing until tomorrow." : "Nothing else until tomorrow.",
         ]
           .filter(Boolean)
           .join(" ")
@@ -120,10 +128,28 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
             {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
             {occ.data && (
               <>
-                {groups.overdue.length > 0 && (
+                {yours.length > 0 && (
+                  <Section
+                    title="Yours"
+                    action={
+                      myOpenToday.length > 1 ? (
+                        <button type="button" onClick={() => setDaySheet(true)} className="state-layer -mr-2 rounded-md px-2 py-1 text-body-medium text-primary">
+                          More time for today
+                        </button>
+                      ) : undefined
+                    }
+                  >
+                    <RowGroup>
+                      {yours.map((o) => (
+                        <TaskRow key={o.id} o={o} showDate={dueDay(o) < t} />
+                      ))}
+                    </RowGroup>
+                  </Section>
+                )}
+                {overdue.length > 0 && (
                   <Section title="Overdue">
                     <RowGroup>
-                      {groups.overdue.map((o) => (
+                      {overdue.map((o) => (
                         <TaskRow key={o.id} o={o} showDate />
                       ))}
                     </RowGroup>
@@ -138,7 +164,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                         : "Today"
                   }
                   action={
-                    myOpenToday.length > 1 ? (
+                    myOpenToday.length > 1 && !splitMine ? (
                       <button type="button" onClick={() => setDaySheet(true)} className="state-layer -mr-2 rounded-md px-2 py-1 text-body-medium text-primary">
                         More time for today
                       </button>
@@ -150,9 +176,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                   }
                 >
                   {isDom && !solo && todays.length > 0 && <Segments done={doneToday} total={todays.length} />}
-                  {restOfToday.length ? (
+                  {theirToday.length ? (
                     <RowGroup>
-                      {restOfToday.map((o) => (
+                      {theirToday.map((o) => (
                         <TaskRow key={o.id} o={o} />
                       ))}
                     </RowGroup>
@@ -290,7 +316,7 @@ function LaterDay({ day, items }: { day: string; items: Occurrence[] }) {
       {open && (
         <RowGroup>
           {items.map((o) => (
-            <TaskRow key={o.id} o={o} />
+            <TaskRow key={o.id} o={o} markYours />
           ))}
         </RowGroup>
       )}

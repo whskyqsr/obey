@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -124,6 +124,19 @@ describe("app smoke test (dev auth, mocked API)", () => {
     await visit("/settings", "Theme and accent");
     await visit("/settings/look", "Accent");
     await visit("/settings/features", "Limits");
+
+    // Kits from a new task, then Back: the task as it was left, not Us (Jake, 2026-12-30).
+    await visit("/tasks/new", "New task");
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fold laundry" } });
+    fireEvent.click(screen.getByLabelText("Start from a kit"));
+    await screen.findByText("Starter kits");
+    fireEvent.click(await screen.findByRole("button", { name: "New task" }));
+    await waitFor(() => expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Fold laundry"));
+    // Cancelling drops what was typed, so the next new task starts empty.
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
+    await visit("/tasks/new", "New task");
+    expect(((await screen.findByLabelText("Title")) as HTMLInputElement).value).toBe("");
     // Walking every page takes 2 to 4 s on a CI runner, too close to Vitest's 5 s default.
   }, 20_000);
 });

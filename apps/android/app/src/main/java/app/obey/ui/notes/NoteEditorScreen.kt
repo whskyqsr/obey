@@ -101,7 +101,12 @@ internal val moods = listOf(1 to "Low", 2 to "Meh", 3 to "OK", 4 to "Good", 5 to
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NoteEditorScreen(onDone: () -> Unit, vm: NoteEditorViewModel = hiltViewModel()) {
+fun NoteEditorScreen(
+    onDone: () -> Unit,
+    /** After a delete (true for a journal entry): its list, not back through history (DESIGN.md). */
+    onDeleted: (journal: Boolean) -> Unit = { onDone() },
+    vm: NoteEditorViewModel = hiltViewModel(),
+) {
     val load by vm.load.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -109,6 +114,7 @@ fun NoteEditorScreen(onDone: () -> Unit, vm: NoteEditorViewModel = hiltViewModel
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(message, snackbar, vm::messageShown)
     LaunchedEffect(Unit) { vm.closed.collect { onDone() } }
+    LaunchedEffect(Unit) { vm.deleted.collect { onDeleted(it) } }
     if (draft.kind == NoteKind.Note) {
         NotePage(vm, snackbar)
         return
