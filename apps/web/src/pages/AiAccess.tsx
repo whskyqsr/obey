@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { isWarm } from "../lib/design";
 import { useAiAccess, useDisconnectAiApp, useSetAiAccess } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { AiAccess, Relationship } from "../api/types";
@@ -108,8 +109,8 @@ export function AiAccessPage() {
 
   return (
     <div className="flex flex-col pb-10">
-      <div className="mx-auto w-full max-w-2xl"><SubHeader title="AI access" back="Your dynamic" onBack={back} /></div>
-      <div className="mx-auto w-full max-w-2xl px-4 md:px-6">
+      <div className={cx("w-full", !isWarm && "mx-auto max-w-2xl")}><SubHeader title="AI access" back="Your dynamic" onBack={back} /></div>
+      <div className={cx("w-full px-4 md:px-6", !isWarm && "mx-auto max-w-2xl")}>
         <Group>
           <div className="py-1.5">
             <Switch

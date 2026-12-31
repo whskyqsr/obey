@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { cx } from "../components/ui";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import type { CurfewInput } from "../api/types";
 import { useCurfew, useLibrary, usePlaces, useSaveCurfew } from "../api/hooks";
@@ -97,7 +99,7 @@ export function CurfewPage() {
         ]
       : [];
     return (
-      <div className="flex max-w-xl flex-col pb-10">
+      <div className={cx("flex flex-col pb-10", !isWarm && "max-w-xl")}>
         {header}
         <div className="flex flex-col gap-6 px-4 md:px-6">
           {saved?.enabled ? (
@@ -123,7 +125,7 @@ export function CurfewPage() {
 
   if (!places.data?.length)
     return (
-      <div className="flex max-w-xl flex-col pb-10">
+      <div className={cx("flex flex-col pb-10", !isWarm && "max-w-xl")}>
         {header}
         <div className="flex flex-col items-start gap-4 px-4 md:px-6">
           <p className="text-body-large text-on-surface-variant">Curfew checks that {form.assigneeId === me.user.id ? "you're" : `${who} is`} at a place. Add Home first.</p>
@@ -135,7 +137,7 @@ export function CurfewPage() {
     );
 
   return (
-    <div className="flex max-w-xl flex-col pb-10">
+    <div className={cx("flex flex-col pb-10", !isWarm && "max-w-xl")}>
       {header}
       <div className="flex flex-col gap-6 px-4 md:px-6">
         {intro}

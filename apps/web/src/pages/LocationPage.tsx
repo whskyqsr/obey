@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { cx } from "../components/ui";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import type { Member, Place } from "../api/types";
 import { useCurfew, useOccurrences, usePauseLocation, usePlaces } from "../api/hooks";
@@ -114,7 +116,7 @@ export function LocationPage() {
   return (
     <>
       <PageHeader title="Location" subtitle={status} tools={pauseTool} />
-      <div className="flex max-w-3xl flex-col gap-10 px-4 pb-16 md:px-6">
+      <div className={cx("flex flex-col gap-10 px-4 pb-16 md:px-6", !isWarm && "max-w-3xl")}>
         {!watched && watchedOthers.map((m) => <LocationReadiness key={m.userId} member={m} />)}
         {watched && paused && onCurfew && <p className="-mt-6 text-body-large text-on-surface-variant">Curfew still counts: tap I'm home on Today instead.</p>}
 

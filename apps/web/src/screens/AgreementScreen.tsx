@@ -43,7 +43,7 @@ export function AgreementScreen() {
       : "Not written yet";
 
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader title="Agreement" subtitle={subtitle} tools={(current || proposal) && <IconButton icon="history" label="Versions" onClick={() => setVersionsOpen(true)} />} />
       {proposal && <Proposal v={proposal} current={current} onEdit={() => setEditing("edit")} />}
       {current && !proposal && drift.length > 0 && <DriftNote drift={drift} onPropose={readOnly ? undefined : () => setEditing("edit")} />}
@@ -470,7 +470,7 @@ function Editor({
     );
   const items = (list ?? []).map((s, i) => ({ ...s, id: s.id || `i${i}` }));
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <div className="flex items-center gap-2 px-2 pt-3 md:px-4 md:pt-6">
         <IconButton icon="close" label="Close" onClick={() => (dirty ? ask({ title: "Discard this proposal?", action: "Discard", danger: true }, onClose) : onClose())} />
         <div className="flex-1" />

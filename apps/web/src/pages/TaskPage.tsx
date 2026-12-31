@@ -105,7 +105,7 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
         {menu.length > 0 && <OverflowMenu items={menu} />}
         {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
       </header>
-      <div className="flex max-w-3xl flex-col px-4 pb-10 md:px-6 lg:px-16">
+      <div className={cx("flex flex-col px-4 pb-10 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
         {isWarm ? (
           <>
             <p className="mt-4 text-meta font-semibold tracking-wide text-primary uppercase">

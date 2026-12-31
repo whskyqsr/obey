@@ -54,7 +54,7 @@ export function ScenesScreen() {
   };
 
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader title="Scenes" />
       {mine && (
         <Group>
@@ -226,7 +226,7 @@ export function SceneScreen({ sceneId }: { sceneId: string }) {
   const myCheck = s.checks.find((c) => c.userId === me.user.id);
   const eyebrow = [s.what && s.what.length <= 40 ? s.what.replace(/\.$/, "") : null, s.safeword !== "none" ? `${cap(s.safeword)} called` : null].filter(Boolean).join(" · ");
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader
         eyebrow={eyebrow ? <span className="text-primary">{eyebrow}</span> : undefined}
         title={s.title || sceneDay(s, undefined)}
@@ -430,7 +430,7 @@ export function AftercareScreen() {
   const [editing, setEditing] = useState<AftercarePlan | null>(null);
   const list = [...(plans.data ?? [])].sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id));
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader title="Aftercare" />
       <Group>
         {plans.isLoading && <Loading />}

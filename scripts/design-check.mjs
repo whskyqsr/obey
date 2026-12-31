@@ -39,6 +39,12 @@ const rules = [
     allow: [],
   },
   {
+    name: "Page width set by a round 3 screen (the shell sets it: lib/design.ts pageWidth, WARM.md \"Page width\")",
+    files: webScreens,
+    test: /\b(?:[a-z0-9]+:)?max-w-(?:xl|[2-7]xl|screen\S*|none|full)\b|\b(?:[a-z0-9]+:)?mx-auto\b/,
+    allow: [],
+  },
+  {
     name: "Home-made overlay, dialog or card in a round 3 screen (use Panel, Confirm, Rows from components/kit)",
     files: webScreens,
     test: /fixed inset-0|createPortal|<Dialog\b|<FormSheet\b|divide-y|rounded-xl border|<Section\b|<Empty\b|<Switch\b|<TextField\b|<Select\b|<Button\b|useConfirm\(/,
