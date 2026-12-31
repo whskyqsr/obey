@@ -132,8 +132,8 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
 | More | 070–071 | build | done | done |
-| Rules, protocols, rule log | 072–077 | thread 2 | — | — |
-| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | — | — |
+| Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | — |
+| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | done (mood chart is a Panel from the journal's header; tags and pin/private/let-edit in the note's ⋯ menu) | — |
 | Limits | 084–085 | thread 2 | — | — |
 | Agreement | 086–089 | thread 2 | — | — |
 | Scenes | 090–092 | thread 2 | — | — |
