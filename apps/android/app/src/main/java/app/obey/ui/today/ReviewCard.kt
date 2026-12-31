@@ -178,7 +178,7 @@ fun SuggestionCard(
     }
     if (declining) {
         var note by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
+        app.obey.ui.common.Sheet(
             onDismissRequest = { declining = false },
             title = { Text("Decline “${t.title}”") },
             text = {
@@ -186,9 +186,10 @@ fun SuggestionCard(
                     value = note,
                     onValueChange = { note = it.take(500) },
                     label = { Text("Note to $who (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
-            confirmButton = { TextButton(onClick = { declining = false; onDecline(note.trim().ifEmpty { null }) }) { Text("Decline") } },
+            confirmButton = { Button(onClick = { declining = false; onDecline(note.trim().ifEmpty { null }) }) { Text("Decline") } },
             dismissButton = { TextButton(onClick = { declining = false }) { Text("Cancel") } },
         )
     }

@@ -1,7 +1,7 @@
 import type { Db } from "./db/index.js";
 import { managers } from "./services/access.js";
 import { claimCurfewNudges, clockTime } from "./services/curfew.js";
-import { finishStays } from "./services/location.js";
+import { clearSettledFixes, finishStays } from "./services/location.js";
 import { claimReminders, markMissed, materializeAll } from "./services/scheduling.js";
 import { endSwap, expiredSwaps } from "./services/roleSwaps.js";
 import { chastityEvents, chastityLocks, roleSwaps, users } from "./db/schema.js";
@@ -36,6 +36,7 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
   await deleteOldProofs(db, now);
   await deleteOldUpdates(db, now);
   await pruneAi(db, now);
+  await clearSettledFixes(db);
 
   // Stays that are up complete before misses are marked, so a stay running past the deadline isn't counted late.
   const stayed = await db.transaction((tx) => finishStays(tx, now));

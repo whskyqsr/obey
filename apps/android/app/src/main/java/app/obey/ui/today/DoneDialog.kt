@@ -1,6 +1,7 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.background
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.MaterialTheme
 import app.obey.ui.common.LettersField
@@ -51,7 +51,7 @@ fun DoneDialog(o: Occurrence, onDismiss: () -> Unit, sendTo: String? = null, onD
     val sending = o.isCounted
     val sendTitle = (if (o.countMax != null && o.countMax == o.countMin) "${o.count} of ${o.countMax}" else "${o.count} done") +
         ", send it" + (if (o.approvalRequired && sendTo != null) " to $sendTo" else "") + "?"
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (sending) sendTitle else if (o.askMood || o.asksJournal) o.title else "Mark done") },
         text = {

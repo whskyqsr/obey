@@ -1,6 +1,7 @@
 package app.obey.ui.notes
 
 import androidx.activity.compose.BackHandler
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -100,7 +101,12 @@ internal val moods = listOf(1 to "Low", 2 to "Meh", 3 to "OK", 4 to "Good", 5 to
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NoteEditorScreen(onDone: () -> Unit, vm: NoteEditorViewModel = hiltViewModel()) {
+fun NoteEditorScreen(
+    onDone: () -> Unit,
+    /** After a delete (true for a journal entry): its list, not back through history (DESIGN.md). */
+    onDeleted: (journal: Boolean) -> Unit = { onDone() },
+    vm: NoteEditorViewModel = hiltViewModel(),
+) {
     val load by vm.load.collectAsStateWithLifecycle()
     val draft by vm.draft.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -108,6 +114,7 @@ fun NoteEditorScreen(onDone: () -> Unit, vm: NoteEditorViewModel = hiltViewModel
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(message, snackbar, vm::messageShown)
     LaunchedEffect(Unit) { vm.closed.collect { onDone() } }
+    LaunchedEffect(Unit) { vm.deleted.collect { onDeleted(it) } }
     if (draft.kind == NoteKind.Note) {
         NotePage(vm, snackbar)
         return
@@ -572,7 +579,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
 @Composable
 private fun NoteHistoryDialog(vm: NoteEditorViewModel, onClose: () -> Unit) {
     val revisions by vm.revisions.collectAsStateWithLifecycle()
-    AlertDialog(
+    Sheet(
         onDismissRequest = onClose,
         title = { Text("Edit history") },
         text = {
@@ -592,6 +599,6 @@ private fun NoteHistoryDialog(vm: NoteEditorViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { Button(onClick = onClose) { Text("Close") } },
     )
 }

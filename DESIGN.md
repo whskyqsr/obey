@@ -27,6 +27,7 @@ These rules are binding for every change to the web or Android UI. The approved 
 - The diamond is the checkbox and the active marker: open, filled when done, accent when missed or owed, half when waiting. Don't use dots, ticks or strikethrough for task state.
 - A checkbox for picking things (not a task's state) is the diamond too, filled ink with a check drawn inside when ticked, so it can't be read as a status or a rating (Jake, 2026-11-24).
 - Form fields are Letters fields: a small label above, the value, and one hairline under it. On web that's the `ui.tsx` fields (`data-field`). On Android it's `LettersField`. Never use a boxed or outlined field, and never put a focus ring around a field.
+- Anything you fill in, pick from or look at slides up from the bottom as a sheet: editors, forms, choices, lists, date and time pickers, a photo. On web that's `Dialog` (a sheet at phone width, centred on desktop). On Android it's `Sheet` or `DatePickerSheet` from `ui/common/Sheet.kt`, never `AlertDialog` or `DatePickerDialog`. Only a short yes/no confirm is a centred dialog: a question and at most a line under it, with no field, choice or list. On web that's `useConfirm` or `sheetOnMobile={false}`, on Android `AlertDialog`. (Jake, 2026-12-23.)
 - Material icons stay. A down arrow appears only where a menu expands.
 - No logo inside the app UI.
 

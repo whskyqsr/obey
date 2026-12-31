@@ -1,6 +1,7 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Redeem
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import app.obey.ui.common.TonalButton
 import app.obey.ui.common.TonalIconButton
@@ -115,7 +115,7 @@ fun RedemptionCard(e: LedgerEntry, name: String, onRedeemed: () -> Unit) {
 @Composable
 fun RedeemedDialog(e: LedgerEntry, name: String, busy: Boolean, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by remember { mutableStateOf("") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Redeem “${e.note}”") },
         text = {
@@ -165,7 +165,7 @@ fun DelayCard(d: DelayUsed, name: String, onSeen: () -> Unit) {
 @Composable
 fun TellHomeDialog(who: String, busy: Boolean, onDismiss: () -> Unit, onSend: (String?) -> Unit) {
     var note by remember { mutableStateOf("") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Tell $who you're home") },
         text = {

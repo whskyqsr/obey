@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useDecideSuggestion, useLibrary, usePlaces, useSaveTask, useTasks } from "../api/hooks";
 import { PlaceDialog } from "../components/PlaceMap";
 import { AskLocationButton } from "./Places";
@@ -262,6 +262,12 @@ function dayPhrase(d: string) {
 
 const TIMES = ["20:00", "21:00", "22:00"];
 
+/**
+ * New tasks being written, by the history entry they're on, so a trip to another page (Kits, say) and Back finds the
+ * task as it was left. Only for this tab and this visit; saving or cancelling drops it.
+ */
+const drafts = new Map<string, Form>();
+
 /** The editor (mockups 04, 52, 53 and desktop 14): the task as one sentence with tappable parts, then what else it asks. */
 function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readOnly: boolean; defaultAssignee: string; start?: string }) {
   const { rel, features: allFeatures, memberName, solo, me, isDom } = useRel();
@@ -277,7 +283,16 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   const decide = useDecideSuggestion(rel.id);
   const rewards = useLibrary(rel.id, "rewards");
   const consequences = useLibrary(rel.id, "consequences");
-  const [form, setForm] = useState(() => ({ ...formFrom(task, defaultAssignee, start), ...(own && !task ? { points: 0 } : {}) }));
+  const entryKey = useRouterState({ select: (s) => (s.location.state as { __TSR_key?: string }).__TSR_key });
+  // The entry this editor opened on: the location changes before the editor goes, and the draft mustn't follow it.
+  const [draftKey] = useState(() => (task ? undefined : entryKey));
+  const [form, setForm] = useState(
+    () => (draftKey && drafts.get(draftKey)) || { ...formFrom(task, defaultAssignee, start), ...(own && !task ? { points: 0 } : {}) },
+  );
+  useEffect(() => {
+    if (draftKey) drafts.set(draftKey, form);
+  }, [draftKey, form]);
+  const dropDraft = () => draftKey && drafts.delete(draftKey);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [howOften, setHowOften] = useState(false);
   const [showSteps, setShowSteps] = useState(form.steps.length > 0);
@@ -292,7 +307,11 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   }, [form.picker]);
   const canSave = !readOnly && form.title.trim() && !sched.errors.length && form.assigneeId;
   // Back to wherever the editor was opened from: the task's page, or Today, Calendar or Tasks for a new one.
-  const back = useBack(() => (task ? navigate({ to: "/tasks/$taskId", params: { taskId: task.id } }) : navigate({ to: "/" })));
+  const goBack = useBack(() => (task ? navigate({ to: "/tasks/$taskId", params: { taskId: task.id } }) : navigate({ to: "/" })));
+  const back = () => {
+    dropDraft();
+    goBack();
+  };
 
   function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -306,6 +325,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
           if (approving)
             return decide.mutate({ id: saved.id, approve: true }, { onSuccess: () => (snack("Approved"), back()), onError: (err) => snack(errorMessage(err)) });
           snack(task ? "Task saved" : asking ? "Suggested" : "Task created");
+          dropDraft();
           if (task) back();
           else navigate({ to: "/tasks/$taskId", params: { taskId: saved.id }, replace: true });
         },

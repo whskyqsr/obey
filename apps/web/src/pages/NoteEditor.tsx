@@ -353,7 +353,8 @@ function Editor({ note, kind }: { note?: Note; kind: "note" | "journal" }) {
           del.mutate(note.id, {
             onSuccess: () => {
               snack(kind === "journal" ? "Entry deleted" : "Note deleted");
-              back();
+              // To its list, not back through history (DESIGN.md), the same as a note.
+              void navigate({ to: kind === "journal" ? "/journal" : "/notes", replace: true });
             },
             onError: (e) => snack(errorMessage(e)),
           }),

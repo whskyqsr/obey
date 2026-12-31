@@ -1,6 +1,7 @@
 package app.obey.ui.proof
 
 import androidx.compose.material.icons.outlined.Check
+import app.obey.ui.common.Sheet
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -183,7 +184,7 @@ private fun PhotoViewer(
 ) {
     val image by produceState<ImageBitmap?>(null, photo.id) { value = load(photo.id) }
     var reporting by remember { mutableStateOf(false) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         text = {
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) {
@@ -207,7 +208,7 @@ fun ReportDialog(photo: Boolean, onDismiss: () -> Unit, onSubmit: (ReportReason,
     var details by remember { mutableStateOf("") }
     val c = MaterialTheme.colorScheme
     val order = listOf(ReportReason.NonConsensual, ReportReason.Minor, ReportReason.Illegal, ReportReason.Other)
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         title = { Text("What's wrong?", style = MaterialTheme.typography.headlineMedium) },
@@ -240,7 +241,7 @@ fun ProofTermsDialog(onDismiss: () -> Unit, onAgree: () -> Unit) {
     var adult by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         title = { Text("Before your first photo", style = MaterialTheme.typography.headlineMedium) },

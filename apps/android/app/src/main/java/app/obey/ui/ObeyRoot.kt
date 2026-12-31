@@ -401,8 +401,9 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
 
     // Phones: the switcher leads Today, Week and Us; the pages Us lists lead back to it. Tablets have the rail.
     val chipLead: @Composable () -> Unit = { DynamicSwitcherChip(switcher) }
-    // Pages under Us go back to wherever they were opened from (All tasks from Week says "‹ Week"), else to Us.
-    val prevLabel = prev?.let { p -> (tabs + sections).firstOrNull { t -> p.hierarchy.any(t.matches) }?.label }
+    // Pages under Us go back to whatever they were opened from, as the system back does: "‹ Week" for All tasks opened
+    // from Week, "‹ New task" for Kits opened from the task editor. Us only when there's nothing behind them.
+    val prevLabel = remember(entry) { nav.previousBackStackEntry?.let { backLabel(it, tabs + sections) } }
     val backLead: @Composable () -> Unit = { app.obey.ui.common.BackLink(prevLabel ?: "Us") { if (prevLabel != null) nav.popBackStack() else backToUs() } }
     val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) chipLead else if (onSection) backLead else null
     val host: @Composable () -> Unit = {
@@ -445,6 +446,26 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
                 Box(Modifier.padding(bottomOnly).consumeWindowInsets(bottomOnly)) { host() }
             }
         }
+    }
+}
+
+/** What a back link calls the page [e]: its tab or section, else what the page is ("New task"), else plain "Back". */
+private fun backLabel(e: androidx.navigation.NavBackStackEntry, named: List<TopLevel>): String {
+    val d = e.destination
+    named.firstOrNull { t -> d.hierarchy.any(t.matches) }?.let { return it.label }
+    return when {
+        d.hasRoute<TaskEditorRoute>() -> if (e.toRoute<TaskEditorRoute>().taskId == null) "New task" else "Edit task"
+        d.hasRoute<TaskDetailRoute>() || d.hasRoute<TaskHistoryRoute>() -> "Task"
+        d.hasRoute<NoteEditorRoute>() -> if (e.toRoute<NoteEditorRoute>().journal) "Journal" else "Note"
+        d.hasRoute<ProtocolsRoute>() -> "Protocols"
+        d.hasRoute<ProtocolEditorRoute>() -> "Protocol"
+        d.hasRoute<RuleLogRoute>() -> "Rule log"
+        d.hasRoute<DynamicRoute>() -> "Your dynamic"
+        d.hasRoute<SettingsRoute>() -> "Settings"
+        d.hasRoute<KitRoute>() || d.hasRoute<SharedKitRoute>() -> "Kit"
+        d.hasRoute<NewKitRoute>() -> "New kit"
+        d.hasRoute<SceneRoute>() -> "Scene"
+        else -> "Back"
     }
 }
 
@@ -603,7 +624,8 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 r.rewards > 0 -> RewardsRoute
                 else -> ConsequencesRoute
             }
-            nav.navigate(to) { popUpTo<KitsRoute> { inclusive = true } }
+            // On top of Kits, as on the web: Back returns to the kit, then Kits, then whatever opened Kits.
+            nav.navigate(to) { launchSingleTop = true }
         }
         composable<KitsRoute> {
             KitsScreen(
@@ -633,11 +655,24 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 onEdit = { nav.navigate(TaskEditorRoute(taskId = it)) },
                 onHistory = { nav.navigate(TaskHistoryRoute(it)) },
                 onOpenJournal = { nav.navigate(NoteEditorRoute(noteId = it, journal = true)) },
+                // Deleting a task lands on All tasks, as on the web; All tasks already behind it is reused, not stacked twice.
+                onDeleted = {
+                    if (!nav.popBackStack<TaskListRoute>(inclusive = false)) nav.navigate(TaskListRoute) { popUpTo<TaskDetailRoute> { inclusive = true } }
+                },
             )
         }
         composable<TaskHistoryRoute> { TaskHistoryScreen(onBack = { nav.popBackStack() }) }
         composable<TaskEditorRoute> { TaskEditorScreen(onDone = { nav.popBackStack() }, onKits = { nav.navigate(KitsRoute) }) }
-        composable<NoteEditorRoute> { NoteEditorScreen(onDone = { nav.popBackStack() }) }
+        composable<NoteEditorRoute> {
+            NoteEditorScreen(
+                onDone = { nav.popBackStack() },
+                // Deleting lands on Notes or the Journal, as on the web; the list already behind it is reused.
+                onDeleted = { journal ->
+                    val list: Any = if (journal) JournalRoute else NotesRoute
+                    if (!nav.popBackStack(list, inclusive = false)) nav.navigate(list) { popUpTo<NoteEditorRoute> { inclusive = true } }
+                },
+            )
+        }
         composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onOpenDynamic = { nav.navigate(DynamicRoute()) }, onOpenLimits = { nav.navigate(LimitsProfileRoute) }, onOpenFeatures = { nav.navigate(DynamicRoute(features = true)) }) }
         composable<DynamicRoute> { entry -> DynamicScreen(startInvite = entry.toRoute<DynamicRoute>().invite, startFeatures = entry.toRoute<DynamicRoute>().features, onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }, onLocation = { nav.navigate(LocationRoute) }, onCurfew = { nav.navigate(CurfewRoute) }) }
         composable<CurfewRoute> { app.obey.ui.location.CurfewScreen(onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }) }
