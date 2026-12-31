@@ -238,6 +238,7 @@ data class DynamicPause(
     val status: String,
     val createdAt: String,
     val startedAt: String? = null,
+    val reason: String? = null,
 ) {
     val active: Boolean get() = status == "active"
 }

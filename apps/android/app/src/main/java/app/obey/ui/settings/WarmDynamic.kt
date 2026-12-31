@@ -109,7 +109,7 @@ import java.time.temporal.TemporalAdjusters
  * is a page of fields.
  */
 
-private val DATE_PRESETS = listOf("Anniversary", "Together since", "Collaring", "First met")
+private val WARM_DATE_PRESETS = listOf("Anniversary", "Together since", "Collaring", "First met")
 private val medium = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /** "In 5 days", "Tomorrow", "Today": only when the date (or its anniversary) is within two weeks. */
@@ -499,8 +499,8 @@ private fun WarmInvitePanel(vm: SettingsViewModel, myRole: Role?, onDismiss: () 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WarmDatePanel(value: DynamicDate, onDismiss: () -> Unit, onSave: (DynamicDate) -> Unit, onDelete: () -> Unit) {
-    var kind by remember { mutableStateOf(if (value.label.isEmpty()) "Anniversary" else if (value.label in DATE_PRESETS) value.label else "Other") }
-    var other by remember { mutableStateOf(if (value.label in DATE_PRESETS) "" else value.label) }
+    var kind by remember { mutableStateOf(if (value.label.isEmpty()) "Anniversary" else if (value.label in WARM_DATE_PRESETS) value.label else "Other") }
+    var other by remember { mutableStateOf(if (value.label in WARM_DATE_PRESETS) "" else value.label) }
     val initial = runCatching { LocalDate.parse(value.date) }.getOrNull()
     val state = rememberDatePickerState(initialSelectedDateMillis = initial?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
     val label = if (kind == "Other") other.trim() else kind
@@ -514,7 +514,7 @@ private fun WarmDatePanel(value: DynamicDate, onDismiss: () -> Unit, onSave: (Dy
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Chips(kind, (DATE_PRESETS + "Other").map { it to it }) { kind = it }
+            Chips(kind, (WARM_DATE_PRESETS + "Other").map { it to it }) { kind = it }
             if (kind == "Other") Field("Name") { TextInput(other, { other = it.take(40) }, "Name") }
             DatePicker(state = state, title = null, headline = null, showModeToggle = false)
         }
