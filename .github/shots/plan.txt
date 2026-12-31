@@ -11,10 +11,9 @@ shot dom-rewards
 tap Edit Pick the movie
 shot dom-reward-editor
 back
-tap More
-scrollup
-scrollup
 tap Consequences
 shot dom-consequences
 tap Edit Write lines, 50
 shot dom-consequence-editor
+tap Assign one now
+shot dom-assign-picker

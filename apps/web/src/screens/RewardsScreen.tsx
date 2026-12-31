@@ -6,7 +6,8 @@ import { useState } from "react";
 import { useBalances, useDeleteLibraryItem, useLedger, useLibrary, useMarkRedeemed, useRedeemReward, useSaveLibraryItem } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { LedgerEntry, Reward } from "../api/types";
-import { ErrorBox, Icon, Loading, PageHeader, useSnackbar } from "../components/ui";
+import { useNavigate } from "@tanstack/react-router";
+import { ErrorBox, Icon, IconButton, Loading, PageHeader, useSnackbar } from "../components/ui";
 import {
   Chips,
   EmptyState,
@@ -50,6 +51,7 @@ export function RewardsScreen() {
   const [ask, askEl] = useAsk();
   const wide = useMediaQuery("(min-width: 1024px)");
   const domName = useAskWho();
+  const navigate = useNavigate();
 
   const spender = solo || !isDom;
   // Whose consequences show as owed and whose points lead: your own, or for a Dominant, the submissive's.
@@ -84,7 +86,11 @@ export function RewardsScreen() {
   const history = <History ledger={ledger} />;
   return (
     <div className="pb-6">
-      <PageHeader title="Rewards" />
+      <PageHeader
+        title="Rewards"
+        // With points on, Consequences sit under Rewards (board 067's back arrow); this is the way there.
+        tools={features.consequences && <IconButton icon="bolt" label="Consequences" onClick={() => void navigate({ to: "/consequences" })} />}
+      />
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-2">
         <div>
           <Summary
