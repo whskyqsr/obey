@@ -13,6 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { isWarm } from "../lib/design";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useMenu } from "../lib/menu";
@@ -774,7 +775,16 @@ export function PageHeader({
 }) {
   const menu = useMenu();
   const navigate = useNavigate();
-  const hand = menu?.safeWord && (
+  const hand = menu?.safeWord && isWarm ? (
+    <button
+      type="button"
+      onClick={menu.safeWord}
+      className="state-layer flex h-8 shrink-0 items-center gap-1 rounded-lg border border-outline-variant pr-2.5 pl-2 text-[13px] font-semibold text-error md:hidden"
+    >
+      <Icon name="front_hand" size={18} />
+      Safe call
+    </button>
+  ) : menu?.safeWord && (
     <button
       type="button"
       aria-label="Safe word"
@@ -793,7 +803,12 @@ export function PageHeader({
         <div className="-mx-2 flex min-h-10 items-center gap-1">
           <div className="min-w-0 flex-1 md:hidden">
             {menu?.lead === "switcher" && <DynamicSwitcher chip />}
-            {menu?.lead === "back" && <BackLink label={menu.back?.label ?? "Us"} onClick={menu.back?.go ?? (() => void navigate({ to: "/us" }))} />}
+            {menu?.lead === "back" &&
+              (isWarm ? (
+                <IconButton icon="arrow_back" label={`Back to ${menu.back?.label ?? "More"}`} onClick={menu.back?.go ?? (() => void navigate({ to: "/more" }))} />
+              ) : (
+                <BackLink label={menu.back?.label ?? "Us"} onClick={menu.back?.go ?? (() => void navigate({ to: "/us" }))} />
+              ))}
           </div>
           <div className="hidden flex-1 md:block" />
           {tools}
@@ -806,7 +821,11 @@ export function PageHeader({
           <h1
             className={cx(
               "min-w-0 flex-1",
-              hero ? "mt-4 font-serif text-[52px] leading-[1.05] tracking-[-0.01em] text-on-surface" : "text-display-small text-on-surface md:text-[52px] md:leading-[1.05]",
+              isWarm
+                ? "font-serif text-[32px] leading-[1.1] text-on-surface md:text-[34px]"
+                : hero
+                  ? "mt-4 font-serif text-[52px] leading-[1.05] tracking-[-0.01em] text-on-surface"
+                  : "text-display-small text-on-surface md:text-[52px] md:leading-[1.05]",
             )}
           >
             {title}

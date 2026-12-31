@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOpenOnNew } from "../lib/newParam";
 import { useAssignConsequence, useDeleteLibraryItem, useLibrary, useSaveLibraryItem, useTasks } from "../api/hooks";
 import { OwedList, useOwed } from "../components/Owed";
 import { errorMessage } from "../api/client";
@@ -52,6 +53,7 @@ export function ConsequencesPage() {
   const save = useSaveLibraryItem(rel.id, "consequences");
   const del = useDeleteLibraryItem(rel.id, "consequences");
   const [editing, setEditing] = useState<Consequence | "new" | null>(null);
+  useOpenOnNew(() => setEditing("new"), isDom);
   const [assigning, setAssigning] = useState<Consequence | null>(null);
   const [confirm, confirmEl] = useConfirm();
   const current = editing && editing !== "new" ? editing : null;

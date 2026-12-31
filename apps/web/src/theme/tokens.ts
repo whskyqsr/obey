@@ -27,10 +27,29 @@ export const DEFAULT_SEED = ACCENTS[0]!.light;
 /** Accent choices offered in Settings, as their stored values. */
 export const SEED_PRESETS = ACCENTS.map((a) => a.light);
 
+/**
+ * The round 3 ("Warm") accents: plum first, then the same four others lifted for cream paper. Each shares an `id` with
+ * its Letters accent, so a choice made in one look carries into the other.
+ */
+export const WARM_ACCENTS: readonly Accent[] = [
+  { id: "plum", name: "Plum", light: "#7a3b5e", dark: "#d79ab8" },
+  { id: "oxblood", name: "Oxblood", light: "#8f3a2d", dark: "#d98a76" },
+  { id: "pine", name: "Pine", light: "#2f5a44", dark: "#8db49a" },
+  { id: "ink-blue", name: "Indigo", light: "#3f4f86", dark: "#a8b4e0" },
+  { id: "ink", name: "Ink", light: "#2a2320", dark: "#f3ece4" },
+];
+
 /** The accent for a stored value. Anything else, such as an old Material seed colour, falls back to oxblood. */
 export function accentFor(seedHex: string): Accent {
   const hex = seedHex.toLowerCase();
-  return ACCENTS.find((a) => a.light === hex) ?? ACCENTS[0]!;
+  return ACCENTS.find((a) => a.light === hex) ?? WARM_ACCENTS.find((a) => a.light === hex) ?? ACCENTS[0]!;
+}
+
+/** The Warm accent for a stored value (matched by id across both looks); plum when nothing was picked. */
+export function warmAccentFor(seedHex: string | null): Accent {
+  const hex = seedHex?.toLowerCase();
+  const id = ACCENTS.find((a) => a.light === hex)?.id ?? WARM_ACCENTS.find((a) => a.light === hex)?.id;
+  return WARM_ACCENTS.find((a) => a.id === id) ?? WARM_ACCENTS[0]!;
 }
 
 const PAPER = {
@@ -114,6 +133,88 @@ export function schemeTokens(seedHex: string, dark: boolean): ColorTokens {
     scrim: "#000000",
     shadow: "#000000",
   };
+}
+
+const WARM = {
+  light: { bg: "#f6f1ea", surf: "#fffcf8", surf2: "#efe7dd", ink: "#2a2320", ink2: "#4d433d", mute: "#8a7e75", line: "#e8dfd4", line2: "#d6cabd", good: "#4f7a5a", goodsoft: "#e4ece4", bad: "#b5443b", badsoft: "#f5e2df" },
+  dark: { bg: "#1e1a18", surf: "#29231f", surf2: "#342c27", ink: "#f3ece4", ink2: "#d5cabf", mute: "#9c9087", line: "#3a322c", line2: "#4a4039", good: "#9dc0a5", goodsoft: "#22302a", bad: "#e58e83", badsoft: "#3a2220" },
+};
+
+/**
+ * Round 3 ("Warm"): cream paper, white-ish cards, one accent. Same role names as Letters, so pages that haven't been
+ * rebuilt yet still pick up the colours. `surface-container-lowest` is the card colour.
+ */
+export function warmTokens(seedHex: string | null, dark: boolean): ColorTokens {
+  const accent = warmAccentFor(seedHex);
+  const p = dark ? WARM.dark : WARM.light;
+  const a = dark ? accent.dark : accent.light;
+  const soft = mix(p.surf, a, dark ? 0.16 : 0.12);
+  return {
+    primary: a,
+    "on-primary": dark ? mix(a, "#000000", 0.8) : "#ffffff",
+    "primary-container": soft,
+    "on-primary-container": mix(a, p.ink, dark ? 0.3 : 0.4),
+    secondary: p.ink2,
+    "on-secondary": p.bg,
+    "secondary-container": p.surf2,
+    "on-secondary-container": p.ink,
+    tertiary: p.good,
+    "on-tertiary": dark ? p.bg : "#ffffff",
+    "tertiary-container": p.goodsoft,
+    "on-tertiary-container": mix(p.good, p.ink, 0.4),
+    error: p.bad,
+    "on-error": dark ? p.bg : "#ffffff",
+    "error-container": p.badsoft,
+    "on-error-container": mix(p.bad, p.ink, 0.35),
+    background: p.bg,
+    "on-background": p.ink,
+    surface: p.bg,
+    "surface-dim": dark ? mix(p.bg, "#000000", 0.25) : mix(p.bg, p.surf2, 0.6),
+    "surface-bright": p.surf,
+    "surface-container-lowest": p.surf,
+    "surface-container-low": mix(p.bg, p.surf, 0.5),
+    "surface-container": mix(p.bg, p.surf2, 0.5),
+    "surface-container-high": p.surf2,
+    "surface-container-highest": mix(p.surf2, p.ink, 0.05),
+    "on-surface": p.ink,
+    "surface-variant": p.surf2,
+    "on-surface-variant": p.ink2,
+    "inverse-surface": p.ink,
+    "inverse-on-surface": p.surf,
+    "inverse-primary": dark ? accent.light : accent.dark,
+    outline: p.mute,
+    "outline-variant": p.line,
+    scrim: "#000000",
+    shadow: "#000000",
+  };
+}
+
+/** Warm's fixed plan colours: plan-1 the Dominant's (blue), plan-2 the submissive's (the accent), then two spares. */
+export function warmPlanTokens(seedHex: string | null, dark: boolean): Record<string, string> {
+  const p = dark ? WARM.dark : WARM.light;
+  const a = warmAccentFor(seedHex);
+  const lines = [dark ? "#8fa9d6" : "#3f5f8f", dark ? a.dark : a.light, dark ? "#c9ad84" : "#9a7b4f", dark ? "#9dc0a5" : "#4f7a5a"];
+  const out: Record<string, string> = {};
+  lines.forEach((c, i) => {
+    out[`plan-${i + 1}`] = c;
+    out[`plan-${i + 1}-container`] = mix(p.surf, c, dark ? 0.2 : 0.14);
+    out[`on-plan-${i + 1}-container`] = mix(c, p.ink, 0.4);
+  });
+  out["outline-strong"] = p.line2;
+  out["warn"] = dark ? "#d9a95c" : "#a8762a";
+  out["warn-container"] = dark ? "#3a2f1f" : "#f4ebdb";
+  return out;
+}
+
+/** CSS text for both Warm schemes, laid out like `themeCss`. */
+export function warmThemeCss(seedHex: string | null): string {
+  const light = declarations(warmTokens(seedHex, false), warmPlanTokens(seedHex, false));
+  const dark = declarations(warmTokens(seedHex, true), warmPlanTokens(seedHex, true));
+  return [
+    `:root{${light}color-scheme:light;}`,
+    `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${dark}color-scheme:dark;}}`,
+    `:root[data-theme="dark"]{${dark}color-scheme:dark;}`,
+  ].join("\n");
 }
 
 /**

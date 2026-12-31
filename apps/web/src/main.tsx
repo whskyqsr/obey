@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import "./lib/design";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ApiError } from "./api/client";

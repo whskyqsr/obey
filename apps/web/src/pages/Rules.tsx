@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useOpenOnNew } from "../lib/newParam";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useDeleteLibraryItem, useLibrary, useReorder, useSaveLibraryItem } from "../api/hooks";
 import { errorMessage } from "../api/client";
@@ -29,6 +30,7 @@ export function RulesPage() {
   const reorder = useReorder(rel.id, "rules");
   const protocolsQ = useLibrary(rel.id, "protocols", features.protocols);
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
+  useOpenOnNew(() => setEditing("new"), isDom);
   const [category, setCategory] = useState<string | null>(null);
   const [confirm, confirmEl] = useConfirm();
   const current = editing && editing !== "new" ? editing : null;

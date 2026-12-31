@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { storage } from "../lib/storage";
-import { DEFAULT_SEED, accentFor, isHexColor, schemeTokens, themeCss } from "./tokens";
+import { isWarm } from "../lib/design";
+import { DEFAULT_SEED, accentFor, isHexColor, schemeTokens, themeCss, warmAccentFor, warmThemeCss, warmTokens } from "./tokens";
 
 export type ThemeMode = "system" | "light" | "dark";
 
@@ -18,6 +19,8 @@ const MODE_KEY = "obey.theme.mode";
 
 function initialSeed(): string {
   const stored = storage.get(SEED_KEY);
+  // The Warm look defaults to plum; a choice made in either look carries over by its id.
+  if (isWarm) return warmAccentFor(stored && isHexColor(stored) ? stored : null).light;
   return stored && isHexColor(stored) ? accentFor(stored).light : DEFAULT_SEED;
 }
 
@@ -37,7 +40,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       style.id = "obey-theme";
       document.head.appendChild(style);
     }
-    style.textContent = themeCss(seed);
+    style.textContent = isWarm ? warmThemeCss(seed) : themeCss(seed);
   }, [seed]);
 
   useEffect(() => {
@@ -48,7 +51,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const meta = document.querySelector('meta[name="theme-color"]');
     const update = () => {
       const dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      meta?.setAttribute("content", schemeTokens(seed, dark).surface);
+      meta?.setAttribute("content", (isWarm ? warmTokens(seed, dark) : schemeTokens(seed, dark)).surface);
     };
     update();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -62,7 +65,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       mode,
       setSeed(next) {
         if (!isHexColor(next)) return;
-        const accent = accentFor(next).light;
+        const accent = isWarm ? warmAccentFor(next).light : accentFor(next).light;
         storage.set(SEED_KEY, accent);
         setSeedState(accent);
       },
