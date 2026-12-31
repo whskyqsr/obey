@@ -33,6 +33,8 @@ data class TodaySnapshot(
     val noTasks: Boolean = false,
     /** Tasks a submissive suggested that a Dominant hasn't answered yet. */
     val suggested: List<app.obey.api.Task> = emptyList(),
+    /** Tasks that repeat every day; round 3's Coming up leaves them out. */
+    val dailySeries: List<String> = emptyList(),
 )
 
 /** Balances and rewards as the Points widget last saw them. */

@@ -38,6 +38,25 @@ export type DiamondState = "open" | "done" | "owed" | "waiting" | "off";
 
 /** A diamond in the state of a task: open, done (filled ink), owed or missed (accent), waiting (half), off (muted). */
 export function Diamond({ state = "open", size = 14, className }: { state?: DiamondState; size?: number; className?: string }) {
+  // Round 3: a rounded-square checkbox, filled with the accent and ticked when done.
+  if (isWarm)
+    return (
+      <span
+        aria-hidden
+        className={cx(
+          "inline-flex shrink-0 items-center justify-center rounded-[6px] border-[1.5px] text-on-primary",
+          state === "open" && "border-outline",
+          state === "done" && "border-primary bg-primary",
+          state === "owed" && "border-error bg-error-container",
+          state === "waiting" && "border-primary bg-[linear-gradient(135deg,var(--md-primary)_50%,transparent_50%)]",
+          state === "off" && "border-outline-variant",
+          className,
+        )}
+        style={{ width: Math.max(size + 8, 20), height: Math.max(size + 8, 20) }}
+      >
+        {state === "done" && <Icon name="check" size={16} />}
+      </span>
+    );
   return (
     <span
       aria-hidden
@@ -76,6 +95,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
 }
 
+/** Round 3: the accent for the main action, a hairline for the rest, 12px corners. */
+const WARM_VARIANTS: Record<Variant, string> = {
+  filled: "bg-primary text-on-primary font-semibold",
+  tonal: "border border-outline-variant bg-surface-container-lowest text-on-surface",
+  outlined: "border border-[var(--md-outline-strong)] text-on-surface font-semibold",
+  text: "text-primary px-3 font-semibold",
+  plain: "text-on-surface px-3",
+  elevated: "border border-outline-variant bg-surface-container-lowest text-on-surface",
+  danger: "bg-error text-on-error font-semibold",
+};
+
 export function Button({ variant = "filled", icon, busy, className, children, disabled, ...rest }: ButtonProps) {
   return (
     <button
@@ -83,10 +113,11 @@ export function Button({ variant = "filled", icon, busy, className, children, di
       {...rest}
       disabled={disabled || busy}
       className={cx(
-        "state-layer inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-sm px-5 text-label-large whitespace-nowrap",
+        "state-layer inline-flex h-10 shrink-0 items-center justify-center gap-2 px-5 text-label-large whitespace-nowrap",
+        isWarm ? "rounded-lg" : "rounded-sm",
         "disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
         icon && variant !== "text" && "pl-4",
-        VARIANTS[variant],
+        (isWarm ? WARM_VARIANTS : VARIANTS)[variant],
         className,
       )}
     >
@@ -843,10 +874,10 @@ export function PageHeader({
 /** A group on a page. A page with one group leaves out its title: the page heading already names it. */
 export function Section({ title, children, action }: { title?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="px-4 pb-6 md:px-6">
+    <section className={isWarm ? "px-5 pb-5 md:px-6" : "px-4 pb-6 md:px-6"}>
       {(title || action) && (
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="eyebrow flex-1">{title}</h2>
+        <div className={isWarm ? "mb-1.5 flex min-h-6 items-center gap-2" : "mb-2 flex items-center gap-2"}>
+          <h2 className={isWarm ? "flex-1 text-[13px] font-semibold text-outline" : "eyebrow flex-1"}>{title}</h2>
           {action}
         </div>
       )}
@@ -857,7 +888,7 @@ export function Section({ title, children, action }: { title?: ReactNode; childr
 
 export function Empty({ icon, title, body, action }: { icon: string; title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 border-y border-outline-variant px-6 py-10 text-center">
+    <div className={cx("flex flex-col items-center gap-2 px-6 py-10 text-center", !isWarm && "border-y border-outline-variant")}>
       <Icon name={icon} size={32} className="text-outline" />
       <div className="text-title-large text-on-surface">{title}</div>
       {body && <div className="max-w-sm text-body-medium text-on-surface-variant">{body}</div>}

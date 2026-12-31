@@ -229,6 +229,12 @@ internal val WarmDarkColors: ColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF3D3530),
 )
 
+/** Round 3's plan colours: the Dominant's blue, then the submissive's (the accent), and gold for plans for both. */
+val WarmPlanDom = Color(0xFF3F5F8F)
+val WarmPlanDomDark = Color(0xFF8FA9D6)
+val WarmPlanBoth = Color(0xFF9A7B4F)
+val WarmPlanBothDark = Color(0xFFC9AD84)
+
 /** Round 3 headings and numbers. */
 val Bricolage = FontFamily(
     Font(R.font.bricolage_grotesque_semibold, FontWeight.SemiBold),

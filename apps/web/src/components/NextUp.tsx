@@ -11,6 +11,7 @@ import { RescheduleSheet } from "./RescheduleSheet";
 import { RitualDialog, isRitual, stepProgress } from "./Ritual";
 import { useQuickComplete } from "./TaskRow";
 import { Button, cx } from "./ui";
+import { isWarm } from "../lib/design";
 
 /**
  * The one thing to do next, picked from today's open tasks that are this person's own.
@@ -50,6 +51,37 @@ export function NextUp({ o }: { o: Occurrence }) {
     o.approvalRequired && !o.proofRequired ? (by ? `${by} approves it` : "Needs approval") : null,
   ].filter(Boolean);
 
+  if (isWarm)
+    return (
+      <section aria-label="Next" className={cx("mx-5 mb-4 rounded-2xl border bg-surface-container-lowest p-4 md:mx-6", urgent ? "border-error" : "border-outline-variant")}>
+        <div className={cx("text-[11.5px] font-semibold tracking-[0.06em] uppercase tabular-nums", urgent ? "text-error" : "text-primary")}>
+          Next{o.points > 0 ? ` · +${o.points} points` : ""}
+        </div>
+        <Link
+          to="/tasks/$taskId"
+          params={{ taskId: o.seriesId }}
+          className="mt-1.5 block font-serif text-[21px] leading-[1.2] text-on-surface hover:underline focus-visible:underline focus-visible:outline-none"
+        >
+          {o.title}
+        </Link>
+        <div className="mt-1 text-[13px] text-outline tabular-nums">
+          {[isAllDayDue(o.dueAt) ? "Any time today" : `Due ${fmtTime(o.dueAt)}`, soon ? `${mmss(left)} left` : isAllDayDue(o.dueAt) ? null : fmtRelative(o.dueAt, now), ...meta.slice(1)]
+            .filter(Boolean)
+            .join(" · ")}
+        </div>
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <Button icon={ritual ? "play_arrow" : "check_circle"} className="h-[46px]" onClick={() => (ritual ? setRunning(true) : needsSheet ? setCompleting(true) : quickComplete(o))}>
+            {ritual ? (o.stepsDone.length ? "Carry on" : "Start") : "Done"}
+          </Button>
+          <Button variant="outlined" className="h-[46px]" onClick={() => setRescheduling(true)}>
+            More time
+          </Button>
+        </div>
+        <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
+        {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
+        {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
+      </section>
+    );
   return (
     <section aria-label="Next" className="mx-4 mb-8 md:mx-6">
       <div className={cx("eyebrow tabular-nums", urgent && "text-error")}>

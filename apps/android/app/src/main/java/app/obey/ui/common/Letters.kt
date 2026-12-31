@@ -39,7 +39,13 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Material
 
 /** The ink button: the one filled button in Letters. Disabled, it fades like the web's instead of turning grey. */
 @Composable
-fun inkButtonColors() = ButtonDefaults.buttonColors(
+fun inkButtonColors() = if (app.obey.ui.theme.Design.warm) ButtonDefaults.buttonColors(
+    // Round 3: the main action is filled with the accent.
+    containerColor = MaterialTheme.colorScheme.primary,
+    contentColor = MaterialTheme.colorScheme.onPrimary,
+    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+    disabledContentColor = MaterialTheme.colorScheme.onPrimary,
+) else ButtonDefaults.buttonColors(
     containerColor = MaterialTheme.colorScheme.onSurface,
     contentColor = MaterialTheme.colorScheme.surface,
     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
@@ -55,7 +61,7 @@ fun Button(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.small,
+    shape: androidx.compose.ui.graphics.Shape = if (app.obey.ui.theme.Design.warm) MaterialTheme.shapes.medium else MaterialTheme.shapes.small,
     colors: androidx.compose.material3.ButtonColors = inkButtonColors(),
     contentPadding: androidx.compose.foundation.layout.PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,

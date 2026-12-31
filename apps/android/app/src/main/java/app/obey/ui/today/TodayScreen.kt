@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import app.obey.ui.plans.PlanDialog
 import app.obey.ui.plans.PlanHeadsUp
@@ -613,9 +614,29 @@ fun TodayScreen(
                     else -> "${tasksWord(myLeft).replaceFirstChar { it.uppercase() }} left $tonight."
                 }
 
+                val warm = app.obey.ui.theme.Design.warm
+                val cardFill = MaterialTheme.colorScheme.surfaceContainerLowest
+                val cardLine = MaterialTheme.colorScheme.outlineVariant
+                // Round 3: a list's rows share one card.
+                fun androidx.compose.foundation.lazy.LazyListScope.rows(prefix: String, list: List<Occurrence>) {
+                    if (!warm) {
+                        items(list, key = { prefix + it.id }) { o -> row(o)() }
+                        return
+                    }
+                    itemsIndexed(list, key = { _, o -> prefix + o.id }) { i, o ->
+                        androidx.compose.foundation.layout.Box(Modifier.cardSlice(i == 0, i == list.lastIndex, cardFill, cardLine)) { row(o)() }
+                    }
+                }
+                val finished = { o: Occurrence -> o.status == OccurrenceStatus.Completed || o.status == OccurrenceStatus.Submitted || o.status == OccurrenceStatus.Excused }
+                val doneList = if (warm) theirToday.filter(finished) else emptyList()
+                val openList = if (warm) theirToday.filterNot(finished) else theirToday
                 LazyColumn(Modifier.fillMaxSize()) {
                     // While paused, the pause line says it all.
-                    item(key = "greeting") { Greeting(greeting, if (session?.relationship?.pause?.active == true) "" else summary) }
+                    item(key = "greeting") {
+                        val quiet = session?.relationship?.pause?.active == true
+                        if (warm) WarmGreeting(if (isDom && !solo && !quiet) doneToday to todays.size else null, if (quiet) "" else summary)
+                        else Greeting(greeting, if (quiet) "" else summary)
+                    }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
                     session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
                     if (session?.relationship?.pause != null) item(key = "pause") { app.obey.ui.roles.PauseCard(session, onChanged = vm::refresh) }
@@ -705,20 +726,35 @@ fun TodayScreen(
                     val mine = myOpenToday(d, me)
                     if (yours.isNotEmpty()) {
                         item(key = "h-yours") { SectionHeader("Yours", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null) }
-                        items(yours, key = { "y-" + it.id }) { o -> row(o)() }
+                        rows("y-", yours)
                     }
                     if (overdue.isNotEmpty()) {
                         item(key = "h-over") { SectionHeader("Overdue") }
-                        items(overdue, key = { "o-" + it.id }) { o -> row(o)() }
+                        rows("o-", overdue)
                     }
-                    if (isDom && !solo && partner != null) {
+                    if (warm) {
+                        if (openList.isNotEmpty()) item(key = "h-today") {
+                            SectionHeader(
+                                if (isDom && !solo && partner != null) "${partner.displayName}, later $tonight" else "Later $tonight",
+                                action = if (mine.size > 1 && !splitMine) ("More time for today" to { dayTasks = mine }) else null,
+                                trailing = if (todays.isNotEmpty()) "$doneToday of ${todays.size} done" else null,
+                            )
+                        }
+                    } else if (isDom && !solo && partner != null) {
                         item(key = "h-today") { PartnerDayHeader("${partner.displayName}'s ${if (part == "night") "evening" else part}", doneToday, todays.size) }
                     } else {
                         item(key = "h-today") {
                             SectionHeader(if (next != null) "Later $tonight" else "Today", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null)
                         }
                     }
-                    if (theirToday.isEmpty()) {
+                    if (warm) {
+                        if (openList.isEmpty() && doneList.isEmpty() && yours.isEmpty()) item(key = "e-today") { EmptyBox("Nothing due today.") }
+                        rows("t-", openList)
+                        if (doneList.isNotEmpty()) item(key = "done-fold") {
+                            var open by remember { mutableStateOf(false) }
+                            DoneFold(doneList, open, { open = !open }) { o -> row(o)() }
+                        }
+                    } else if (theirToday.isEmpty()) {
                         item(key = "e-today") {
                             EmptyBox("Nothing else due today")
                         }
@@ -726,7 +762,20 @@ fun TodayScreen(
                         items(theirToday, key = { "t-" + it.id }) { o -> row(o)() }
                     }
                     if (!isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { TodayInbox("For you", inbox, busy) }
-                    if (d.later.isNotEmpty()) {
+                    val coming = if (warm) comingUp(d.later, d.dailySeries, d.upcomingPlans) else emptyList()
+                    if (warm && coming.isNotEmpty()) {
+                        item(key = "h-coming") { SectionHeader("Coming up") }
+                        itemsIndexed(coming, key = { _, it -> "c-" + it.key }) { i, it ->
+                            androidx.compose.foundation.layout.Box(Modifier.cardSlice(i == 0, i == coming.lastIndex, cardFill, cardLine)) {
+                                ComingUpRow(
+                                    it,
+                                    showDay = i == 0 || coming[i - 1].day != it.day,
+                                    dot = it.event?.let { e -> app.obey.ui.plans.planTone(e, session?.relationship).dot },
+                                    onOpen = it.task?.let { o -> { onOpenTask(o.seriesId) } },
+                                )
+                            }
+                        }
+                    } else if (!warm && d.later.isNotEmpty()) {
                         item(key = "h-later") { SectionHeader("Later") }
                         items(d.later, key = { "l-" + it.first }) { (day, list) ->
                             LaterDay(day, list) { o -> OccurrenceRow(o, if (splitMine && o.assigneeId == me) "yours" else nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
