@@ -28,3 +28,14 @@ tapc Greeting at the door
 shot dom-protocol
 tap Edit
 shot dom-protocol-edit
+user sub
+tap More
+tap Notes
+shot sub-notes
+tapc Ideas
+shot sub-note
+back
+tap Show journal
+shot sub-journal
+tap Mood
+shot sub-mood
