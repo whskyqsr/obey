@@ -1,0 +1,24 @@
+# One step per line. user dom|sub signs in fresh (clears the app); tap/tapc text taps exact/contains; shot name;
+# back; restart; scroll / scrollup (one screen); wait seconds.
+user dom
+tap More
+tap Location
+shot dom-location
+tap Gym
+shot dom-place
+tap Close
+tap Curfew
+shot dom-curfew
+scroll
+shot dom-curfew-2
+user sub
+tap More
+tap Location
+shot sub-location-setup
+tap Not now
+shot sub-location
+tap Pause location
+shot sub-pause
+back
+tap Curfew
+shot sub-curfew
