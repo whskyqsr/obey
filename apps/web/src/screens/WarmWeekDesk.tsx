@@ -1,5 +1,5 @@
 import type { CalendarEvent, Occurrence } from "../api/types";
-import { Status, Tile } from "../components/kit";
+import { Check, Status, Tile } from "../components/kit";
 import { TaskRow } from "../components/TaskRow";
 import { Icon, cx } from "../components/ui";
 import { isOverdue } from "../components/OccurrenceCard";
@@ -17,6 +17,13 @@ function span(e: CalendarEvent) {
   const a = fmtTime(e.startsAt).replace(":00", "");
   const b = fmtTime(e.endsAt).replace(":00", "");
   return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+}
+
+/** A bar's dates: weekdays when it starts and ends this week, else the dates ("Dec 23–Jan 1"). */
+function when(first: string, last: string, days: string[]) {
+  const inWeek = first >= days[0]! && last <= days[days.length - 1]!;
+  const f = (d: string) => (inWeek ? fmtDate(d, { weekday: "short" }) : fmtDate(d, { month: "short", day: "numeric" }));
+  return first === last ? f(first) : `${f(first)}–${f(last)}`;
 }
 
 /** Day-covering plans as bars, each packed into the first label row that's free from its first day to its last. */
@@ -69,6 +76,8 @@ export function WarmWeekDesk({
   const long = bars(days, events);
   const labelRows = long.length ? Math.max(...long.map((s) => s.row)) + 1 : 0;
   const partner = rel.members.find((m) => m.userId !== me.user.id);
+  // Plans carry their person's colour; the bar also says whose, by name alone (Jake).
+  const whose = (e: CalendarEvent) => (e.withPartner ? "Both" : e.authorId === me.user.id ? "You" : memberName(e.authorId));
   const cols = days.map((d) => (d === t ? "minmax(0,2.5fr)" : "minmax(0,1fr)")).join(" ");
 
   return (
@@ -86,7 +95,7 @@ export function WarmWeekDesk({
           </div>
         ))}
         {days.map((d, i) => (
-          <div key={`head-${d}`} className="flex flex-col px-5 pt-5 pb-2" style={{ gridColumn: i + 1, gridRow: 1 }}>
+          <div key={`head-${d}`} className="flex flex-col px-3 pt-4 pb-2" style={{ gridColumn: i + 1, gridRow: 1 }}>
             <span className={cx("text-meta font-semibold tracking-wide uppercase", d === t ? "text-primary" : "text-outline")}>
               {fmtDate(d, { weekday: "short" })}
             </span>
@@ -104,8 +113,7 @@ export function WarmWeekDesk({
             }}
             className={cx("relative z-10 mx-1.5 mb-1 truncate rounded-md px-3 py-1 text-left text-meta font-semibold text-on-primary", planTone(s.e, rel).dot)}
           >
-            {s.e.title} · {fmtDate(s.first, { weekday: "short" })}
-            {s.last !== s.first && `–${fmtDate(s.last, { weekday: "short" })}`}
+            {whose(s.e)} · {s.e.title} · {when(s.first, s.last, days)}
           </button>
         ))}
         {days.map((d, i) => {
@@ -125,16 +133,19 @@ export function WarmWeekDesk({
                 {plans.map((e) => (
                   <Plan key={e.id} e={e} onOpen={onOpenPlan} />
                 ))}
-                {items.map((o) => (
-                  <TaskRow key={o.id} o={o} showDate={false} compact />
-                ))}
+                {/* The rows bleed 14px into their padding, as in a card of rows; this keeps them inside the day. */}
+                <div className="flex flex-col px-3.5">
+                  {items.map((o) => (
+                    <TaskRow key={o.id} o={o} showDate={false} compact />
+                  ))}
+                </div>
                 {!loading && !items.length && !plans.length && <p className="py-2 text-row-sub text-outline">Nothing today.</p>}
               </>
             ) : (
               <DayList d={d} t={t} items={items} plans={plans} daily={daily} loading={loading} onOpenTask={onOpenTask} onOpenPlan={onOpenPlan} />
             );
           return (
-            <div key={d} className="flex min-w-0 flex-col gap-2 px-5 pt-2 pb-6" style={{ gridColumn: i + 1, gridRow: long.some((s) => s.from <= i && i <= s.to) ? labelRows + 2 : "2 / -1" }}>
+            <div key={d} className="flex min-w-0 flex-col gap-2 px-3 pt-2 pb-6" style={{ gridColumn: i + 1, gridRow: long.some((s) => s.from <= i && i <= s.to) ? labelRows + 2 : "2 / -1" }}>
               {body}
             </div>
           );
@@ -150,7 +161,7 @@ function Plan({ e, onOpen }: { e: CalendarEvent; onOpen(e: CalendarEvent): void 
   const { rel } = useRel();
   return (
     <button type="button" onClick={() => onOpen(e)} className={cx("state-layer flex flex-col border-l-[3px] py-0.5 pl-3 text-left", planTone(e, rel).rule)}>
-      <span className="text-row font-semibold break-words text-on-surface">{e.title}</span>
+      <span className="overflow-hidden text-row font-semibold break-normal text-on-surface">{e.title}</span>
       <span className="text-row-sub text-outline">{e.allDay ? "All day" : span(e)}</span>
     </button>
   );
@@ -214,10 +225,12 @@ function DayList({
 function Item({ o, onOpen }: { o: Occurrence; onOpen(): void }) {
   const done = settled(o);
   return (
-    <button type="button" onClick={onOpen} className="state-layer flex items-start gap-2.5 py-0.5 text-left">
-      <Icon name={done ? "check_box" : "check_box_outline_blank"} size={20} className={cx("mt-0.5 shrink-0", done ? "text-primary" : "text-outline")} />
-      <span className="flex min-w-0 flex-col">
-        <span className={cx("text-row break-words", done ? "text-outline" : missed(o) ? "text-error" : "text-on-surface")}>{o.title}</span>
+    <button type="button" onClick={onOpen} title={o.title} className="state-layer flex min-w-0 items-start gap-2 py-0.5 text-left">
+      <span className="mt-0.5">
+        <Check on={done} tone={missed(o) ? "missed" : o.status === "excused" ? "off" : "accent"} size={18} />
+      </span>
+      <span className="flex min-w-0 flex-col overflow-hidden">
+        <span className={cx("text-row break-normal", done ? "text-outline" : missed(o) ? "text-error" : "text-on-surface")}>{o.title}</span>
         <span className="text-row-sub text-outline">{fmtTime(o.dueAt)}</span>
       </span>
     </button>
