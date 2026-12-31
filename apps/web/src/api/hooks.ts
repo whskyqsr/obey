@@ -586,6 +586,15 @@ export function useReschedule(rel: string) {
   });
 }
 
+/** Takes back your own one-tap move or ask straight after it; the deadline goes back and the delay is given back. */
+export function useUndoReschedule(rel: string) {
+  const invalidate = useInvalidateRel(rel);
+  return useMutation({
+    mutationFn: (id: string) => api<Occurrence>(`/reschedules/${id}/undo`, { method: "POST", body: {} }),
+    onSuccess: () => invalidate(),
+  });
+}
+
 /** Skip one due date: a Dominant's applies at once, the assignee's asks a Dominant. */
 export function useSkip(rel: string) {
   const invalidate = useInvalidateRel(rel);

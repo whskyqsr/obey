@@ -355,6 +355,10 @@ interface ObeyApi {
     suspend fun skip(@Path("id") occurrenceId: String, @Body body: Map<String, String> = emptyMap()): RescheduleResult
 
     /** Undo a Dominant's skip straight after it. */
+    /** Takes back your own one-tap move or ask straight after it. */
+    @POST("reschedules/{id}/undo")
+    suspend fun undoReschedule(@Path("id") rescheduleId: String, @Body body: Map<String, String> = emptyMap()): Occurrence
+
     @POST("occurrences/{id}/unskip")
     suspend fun unskip(@Path("id") occurrenceId: String, @Body body: Map<String, String> = emptyMap()): Occurrence
 

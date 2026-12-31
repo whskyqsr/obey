@@ -17,6 +17,8 @@ import { CountRing, CountSheet, canCount, countLine, isCounted, readyToSend, use
 import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, useCheckIn, usePlaceLookup } from "./Location";
 import { Button, Diamond, Icon, IconButton, cx, useSnackbar } from "./ui";
 import { EditEntry } from "./TaskHistory";
+import { MoreTimePanel, TaskPanel } from "./TaskPanel";
+import { WholeDayContext } from "./DayRescheduleSheet";
 
 /** Where a row opens its task. Today's wide layout points it at the side panel instead of the task page. */
 export const RowLink = createContext<
@@ -60,6 +62,11 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
   // A task that needs proof opens the Done sheet instead of completing in one tap.
   const [completing, setCompleting] = useState(false);
   const [running, setRunning] = useState(false);
+  // Round 3: a tap opens the panel of every action, and More time opens the one-tap choices.
+  const [panel, setPanel] = useState(false);
+  // Mounted from the first tap on, so the sheets it opens (Done with a photo, a ritual) outlive the panel itself.
+  const [panelUsed, setPanelUsed] = useState(false);
+  const wholeDay = useContext(WholeDayContext);
   const mine = o.assigneeId === me.user.id;
   // Someone still staying at a place past the deadline got there in time.
   const overdue = isOverdue(o) && !o.arrivedAt;
@@ -226,6 +233,15 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
         {...(link as { to: "/tasks/$taskId"; params: { taskId: string } })}
         data-card-link
         data-task-row
+        onClick={
+          isWarm
+            ? (e) => {
+                e.preventDefault();
+                setPanelUsed(true);
+                setPanel(true);
+              }
+            : undefined
+        }
         className="min-w-0 flex-1 py-1 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
       >
         <div className={cx("truncate text-body-large text-on-surface", done && !counted && "text-on-surface-variant")}>{o.title}</div>
@@ -273,7 +289,12 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
           </span>
         )}
       </div>
-      <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
+      {isWarm ? (
+        <MoreTimePanel o={o} open={rescheduling} onClose={() => setRescheduling(false)} onWholeDay={mine && isToday ? (wholeDay ?? undefined) : undefined} />
+      ) : (
+        <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
+      )}
+      {panelUsed && <TaskPanel o={o} open={panel} onClose={() => setPanel(false)} />}
       {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
       {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
       {counting && <CountSheet o={o} open onClose={() => setCounting(false)} />}

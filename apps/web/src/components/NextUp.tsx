@@ -8,6 +8,7 @@ import { isCounted } from "./Count";
 import { isPlaced } from "./Location";
 import { CompleteDialog, isOpen } from "./OccurrenceCard";
 import { RescheduleSheet } from "./RescheduleSheet";
+import { MoreTimePanel } from "./TaskPanel";
 import { RitualDialog, isRitual, stepProgress } from "./Ritual";
 import { useQuickComplete } from "./TaskRow";
 import { Button, cx } from "./ui";
@@ -77,7 +78,7 @@ export function NextUp({ o }: { o: Occurrence }) {
             More time
           </Button>
         </div>
-        <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
+        {isWarm ? <MoreTimePanel o={o} open={rescheduling} onClose={() => setRescheduling(false)} /> : <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />}
         {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
         {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
       </section>
@@ -106,7 +107,7 @@ export function NextUp({ o }: { o: Occurrence }) {
           More time
         </Button>
       </div>
-      <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
+      {isWarm ? <MoreTimePanel o={o} open={rescheduling} onClose={() => setRescheduling(false)} /> : <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />}
       {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
       {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
     </section>
