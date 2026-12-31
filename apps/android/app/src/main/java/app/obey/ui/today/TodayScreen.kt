@@ -191,8 +191,11 @@ fun TodayScreen(
                 val isDom = session?.canManage == true
                 val reviewIds = d.awaitingReview.map { it.id }.toSet()
                 val missIds = d.recentMisses.map { it.id }.toSet()
-                // Whoever has tasks of their own is led by the next one, which then leaves the list below.
-                val next = pickNext(d.today, me)
+                // A Dominant's own tasks get a "Yours" list under Needs you, so the partner's day and its progress are only theirs.
+                val splitMine = isDom && session?.solo != true && session?.partners?.firstOrNull() != null
+                // Whoever else has tasks of their own is led by the next one, which then leaves the list below. A Dominant
+                // with a partner isn't: what needs them comes first, and their own tasks sit in Yours.
+                val next = if (splitMine) null else pickNext(d.today, me)
                 val restOfToday = (if (isDom) d.today.filter { it.id !in reviewIds && it.id !in missIds } else d.today).filter { it.id != next?.id }
                 fun row(o: Occurrence, actions: OccurrenceActions = actionsFor(o)): @Composable () -> Unit = {
                     val mineRow = o.assigneeId == me
@@ -531,7 +534,10 @@ fun TodayScreen(
                 val partner = session?.partners?.firstOrNull()
                 val part = dayPart(java.time.LocalTime.now().hour)
                 val tonight = if (part == "evening" || part == "night") "tonight" else "today"
-                val todays = d.today.filter { it.status != OccurrenceStatus.Excused }
+                val theirToday = if (splitMine) restOfToday.filter { it.assigneeId != me } else restOfToday
+                val yours = if (splitMine) d.overdue.filter { it.assigneeId == me } + restOfToday.filter { it.assigneeId == me } else emptyList()
+                val overdue = if (splitMine) d.overdue.filter { it.assigneeId != me } else d.overdue
+                val todays = d.today.filter { it.status != OccurrenceStatus.Excused && (!splitMine || it.assigneeId != me) }
                 val doneToday = todays.count { it.status == OccurrenceStatus.Completed || it.status == OccurrenceStatus.Submitted }
                 val myLeft = d.today.count { it.status == OccurrenceStatus.Pending && it.assigneeId == me }
                 val theirLeft = d.today.count { it.status == OccurrenceStatus.Pending && it.assigneeId != me }
@@ -542,8 +548,10 @@ fun TodayScreen(
                 val summary = if (isDom && !solo) {
                     listOfNotNull(
                         if (waiting > 0) "${countWord(waiting).replaceFirstChar { it.uppercase() }} ${if (waiting == 1) "thing is" else "things are"} waiting on you." else null,
+                        if (theirLeft > 0) "${partner?.displayName ?: "They"} has ${tasksWord(theirLeft)} left $tonight." else null,
+                        if (myLeft > 0) "You have ${tasksWord(myLeft)} left${if (theirLeft > 0) "" else " $tonight"}." else null,
                         when {
-                            theirLeft > 0 -> "${partner?.displayName ?: "They"} has ${tasksWord(theirLeft)} left $tonight."
+                            theirLeft > 0 || myLeft > 0 -> null
                             waiting > 0 -> "After that, nothing until tomorrow."
                             else -> "Nothing else until tomorrow."
                         },
@@ -642,12 +650,16 @@ fun TodayScreen(
                         }
                     }
                     if (isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { NeedsYouCards(inbox, busy) }
-                    if (d.overdue.isNotEmpty()) {
-                        item(key = "h-over") { SectionHeader("Overdue") }
-                        items(d.overdue, key = { "o-" + it.id }) { o -> row(o)() }
-                    }
                     // Whole-day extension: the user's own open tasks for today, plus today's that already slipped.
                     val mine = myOpenToday(d, me)
+                    if (yours.isNotEmpty()) {
+                        item(key = "h-yours") { SectionHeader("Yours", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null) }
+                        items(yours, key = { "y-" + it.id }) { o -> row(o)() }
+                    }
+                    if (overdue.isNotEmpty()) {
+                        item(key = "h-over") { SectionHeader("Overdue") }
+                        items(overdue, key = { "o-" + it.id }) { o -> row(o)() }
+                    }
                     if (isDom && !solo && partner != null) {
                         item(key = "h-today") { PartnerDayHeader("${partner.displayName}'s ${if (part == "night") "evening" else part}", doneToday, todays.size) }
                     } else {
@@ -655,18 +667,18 @@ fun TodayScreen(
                             SectionHeader(if (next != null) "Later $tonight" else "Today", action = if (mine.size > 1) ("More time for today" to { dayTasks = mine }) else null)
                         }
                     }
-                    if (restOfToday.isEmpty()) {
+                    if (theirToday.isEmpty()) {
                         item(key = "e-today") {
                             EmptyBox("Nothing else due today")
                         }
                     } else {
-                        items(restOfToday, key = { "t-" + it.id }) { o -> row(o)() }
+                        items(theirToday, key = { "t-" + it.id }) { o -> row(o)() }
                     }
                     if (!isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { TodayInbox("For you", inbox, busy) }
                     if (d.later.isNotEmpty()) {
                         item(key = "h-later") { SectionHeader("Later") }
                         items(d.later, key = { "l-" + it.first }) { (day, list) ->
-                            LaterDay(day, list) { o -> OccurrenceRow(o, nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
+                            LaterDay(day, list) { o -> OccurrenceRow(o, if (splitMine && o.assigneeId == me) "yours" else nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
                         }
                     }
                     item(key = "spacer") { androidx.compose.foundation.layout.Spacer(Modifier.padding(48.dp)) }
