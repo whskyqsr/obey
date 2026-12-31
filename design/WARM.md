@@ -59,7 +59,7 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | The page's main number | `Summary` | Points, streak, time locked. One per page. |
 | A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. |
 | Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
-| A card with no rows (web only) | `Tile` (`active` outlines it in the accent) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
+| A card with no rows (web only) | `Tile` (`active` outlines it in the accent; `tint` fills it, for your own comment) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
 | Small figures in a row | `Figures` + `Figure(value, label)` (up to three) | Stats tiles. One big figure is `Summary`. |
 | Tick box | `Check(on, tone)`: tone accent / missed ("!") / off (dash) | Rounded 6px square. As a `ListRow` lead; web `ListRow leadSeparate` when the box is its own button. |
 | A row that ends or removes something | `ListRow danger` (web and Android) | Title in the error colour: "End the dynamic", "Delete for me". |
@@ -69,7 +69,7 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | A value or status at the end of a row | `RowValue`, `Status` (tone done/missed/waiting/muted) | Missed is error red, waiting is gold. |
 | Nothing yet | `EmptyState` | One line, at most one action, no explainer. |
 | A form, a picker, a list of actions | `Panel` | Slides up on phones, a right drawer on desktop (web 1024px+). Title + close; `footer` holds one `PrimaryButton`, Delete as a danger `TextAction` under it. |
-| Fields | `Field` + `TextInput` / `TextBox` / `SelectBox` / `Chips`; yes/no in `SwitchRows` + `SwitchRow` | Label above, plain noun ("Name", "Points"), no help text unless it changes what someone does. |
+| Fields | `Field` + `TextInput` / `TextBox` / `SelectBox` / `Chips`; yes/no in `SwitchRows` + `SwitchRow` | Label above, plain noun ("Name", "Points"), no help text unless it changes what someone does. Android `TextInput(password = true)` / `email = true` for sign-in; web passes `type`. |
 | Pick one of a few | `Chips` | Up to about five short options. More than that: a `ListRow` that opens a `Panel`. |
 | A setting on a form (who, when, points) | `ToggleChip` | Outlined, filled accent once set, tap opens its panel (task form, board 045). |
 | Are you sure? | `Confirm` (web `useAsk()` for one per page) | Only for a yes/no that is hard to undo. Danger actions get `danger`. Anything with a field is a `Panel`. |
@@ -135,7 +135,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
 | Safe call | 041–043 | thread 3 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form not yet | same |
-| All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures (`screens/TaskPageParts.tsx`); due row, comments and history still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures (`tasks/WarmTaskDetail.kt`); due row, comments and history still Letters |
+| All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures, due row, actions and comments (`screens/TaskPageParts.tsx`); history still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures, due row, actions and comments (`tasks/WarmTaskDetail.kt`; count and place tasks keep the shared row); history still Letters |
 | Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done as "Wide today, fitted" (picked Dec 31; `screens/WarmWeekDesk.tsx`) | week and month marks done; month overview still Letters rows |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
