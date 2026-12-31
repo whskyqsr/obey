@@ -1,6 +1,7 @@
 package app.obey.ui.chastity
 
 import androidx.compose.foundation.background
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -506,7 +507,7 @@ fun LockLine(l: ChastityLock, session: Session, onOpen: () -> Unit) {
 private fun TimeDialog(sign: Int, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {
     var minutes by remember { mutableStateOf(1440) }
     var note by remember { mutableStateOf("") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (sign > 0) "Add time" else "Take off time") },
         text = {
@@ -526,7 +527,7 @@ private fun TimeDialog(sign: Int, onDismiss: () -> Unit, onSave: (Int, String) -
 @Composable
 private fun PhotoAskDialog(wearer: String, onDismiss: () -> Unit, onAsk: (Int) -> Unit) {
     var minutes by remember { mutableStateOf(60) }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Ask for a photo") },
         text = {
@@ -549,7 +550,7 @@ private fun AskDialog(kind: String, l: ChastityLock, keyholder: String, onDismis
     var minutes by remember { mutableStateOf(20) }
     var note by remember { mutableStateOf("") }
     val isBreak = kind == "break"
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (isBreak) "Ask for a hygiene break" else "Ask to be released") },
         text = {
@@ -574,7 +575,7 @@ private fun AskDialog(kind: String, l: ChastityLock, keyholder: String, onDismis
 @Composable
 private fun KeyboxDialog(l: ChastityLock, vm: ChastityViewModel, onDismiss: () -> Unit) {
     val image by produceState<Load<ImageBitmap>>(Load.Loading, l.id) { value = vm.keybox(l)?.let { Load.Ready(it) } ?: Load.Failed("The photo couldn't load.") }
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Keybox code") },
         text = {

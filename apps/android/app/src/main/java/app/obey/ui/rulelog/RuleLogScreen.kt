@@ -1,6 +1,8 @@
 package app.obey.ui.rulelog
 
 import androidx.compose.foundation.horizontalScroll
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +35,6 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -260,7 +261,7 @@ fun RuleLogScreen(onBack: () -> Unit, onOpenTask: (String) -> Unit, vm: RuleLogV
     open?.let { e ->
         val canRemove = !readOnly && (e.loggedBy == me || isDom)
         val result = outcome(e)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { open = null },
             title = { Text(e.title) },
             text = {
@@ -286,11 +287,11 @@ fun RuleLogScreen(onBack: () -> Unit, onOpenTask: (String) -> Unit, vm: RuleLogV
             confirmButton = {
                 val taskId = e.consequenceTaskId
                 if (taskId != null) OutlinedButton(onClick = { open = null; onOpenTask(taskId) }) { Text("See the consequence") }
-                else TextButton(onClick = { open = null }) { Text("Close") }
+                else Button(onClick = { open = null }) { Text("Close") }
             },
-            dismissButton = {
-                if (canRemove) TextButton(onClick = { open = null; removing = e }) { Text("Remove", color = colors.error) }
-            },
+            extraButton = if (canRemove) {
+                { TextButton(onClick = { open = null; removing = e }) { Text("Remove", color = colors.error) } }
+            } else null,
         )
     }
 
@@ -335,7 +336,7 @@ private fun LogDialog(vm: RuleLogViewModel, session: Session, onDismiss: () -> U
     var picking by remember { mutableStateOf<String?>(null) }
     val options = choices.rules.mapIndexed { i, r -> Broken.R(r, i + 1) } + choices.protocols.map { Broken.P(it) }
 
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(if (isDom) "Log a broken rule" else "Own up to one", style = MaterialTheme.typography.headlineMedium) },
         text = {
@@ -389,10 +390,10 @@ private fun LogDialog(vm: RuleLogViewModel, session: Session, onDismiss: () -> U
         "on", "due" -> {
             val initial = if (picking == "on") on else due
             val state = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
+            DatePickerSheet(
                 onDismissRequest = { picking = null },
                 confirmButton = {
-                    TextButton(onClick = {
+                    Button(onClick = {
                         state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }?.let { d ->
                             if (picking == "on") on = minOf(d, LocalDate.now()) else due = maxOf(d, LocalDate.now())
                         }
@@ -404,10 +405,10 @@ private fun LogDialog(vm: RuleLogViewModel, session: Session, onDismiss: () -> U
         }
         "time" -> {
             val state = rememberTimePickerState(initialHour = dueTime.hour, initialMinute = dueTime.minute)
-            AlertDialog(
+            Sheet(
                 onDismissRequest = { picking = null },
                 text = { TimePicker(state = state) },
-                confirmButton = { TextButton(onClick = { dueTime = LocalTime.of(state.hour, state.minute); picking = null }) { Text("Set") } },
+                confirmButton = { Button(onClick = { dueTime = LocalTime.of(state.hour, state.minute); picking = null }) { Text("Set") } },
                 dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
             )
         }

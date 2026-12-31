@@ -1,6 +1,7 @@
 package app.obey.ui.today
 
 import app.obey.ui.plans.whenLabel
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,7 +22,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
@@ -110,7 +110,7 @@ private fun TimeChoices(options: List<Pair<String, Instant>>, value: Instant?, a
     if (picking) {
         val start = (value ?: after).local()
         val state = rememberTimePickerState(initialHour = start.hour, initialMinute = start.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { picking = false },
             text = { TimePicker(state = state) },
             confirmButton = {
@@ -372,7 +372,7 @@ fun PlanChangeCard(event: CalendarEvent, name: String, onSeen: () -> Unit) {
 fun NoteDialog(target: NoteTarget, busy: Boolean, title: String = "Note to ${target.to}", onDismiss: () -> Unit, onSend: (String) -> Unit) {
     var body by remember { mutableStateOf("") }
     val reply = title != "Note to ${target.to}"
-    AlertDialog(
+    Sheet(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

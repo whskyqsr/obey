@@ -1,6 +1,7 @@
 package app.obey.ui.limits
 
 import androidx.activity.compose.BackHandler
+import app.obey.ui.common.Sheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -211,7 +211,7 @@ fun LimitsProfileScreen(onClose: () -> Unit, vm: LimitsProfileViewModel = hiltVi
 
     noting?.let { (noted, side) ->
         var note by remember(noted.key, side) { mutableStateOf(answers[side][noted.key]?.note.orEmpty()) }
-        AlertDialog(
+        Sheet(
             onDismissRequest = { noting = null },
             title = { Text(limitSentence(if (side == "dom") noted.sentences.dom else noted.sentences.sub, null)) },
             text = { LettersField(note, { note = it.take(500) }, label = { Text("Note") }, placeholder = { Text("Only soft ones, and not for long") }, modifier = Modifier.fillMaxWidth()) },

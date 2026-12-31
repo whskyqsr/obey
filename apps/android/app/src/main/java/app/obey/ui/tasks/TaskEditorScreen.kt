@@ -1,6 +1,8 @@
 package app.obey.ui.tasks
 
 import androidx.compose.foundation.border
+import app.obey.ui.common.Sheet
+import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,11 +32,9 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -509,7 +509,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
     if (pickZone) {
         var query by remember { mutableStateOf("") }
         val zones = remember { ZoneId.getAvailableZoneIds().filter { "/" in it && !it.startsWith("Etc/") }.sorted() }
-        AlertDialog(
+        Sheet(
             onDismissRequest = { pickZone = false },
             title = { Text("Time zone") },
             text = {
@@ -531,7 +531,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickZone = false }) { Text("Cancel") } },
+            confirmButton = { Button(onClick = { pickZone = false }) { Text("Cancel") } },
         )
     }
 
@@ -539,10 +539,10 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
         val state = rememberDatePickerState(
             initialSelectedDateMillis = form.start.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
-        DatePickerDialog(
+        DatePickerSheet(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                Button(onClick = {
                     state.selectedDateMillis?.let { ms ->
                         val date = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
                         vm.update { it.copy(start = date) }
@@ -557,7 +557,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
 
     if (pickTime) {
         val state = rememberTimePickerState(initialHour = form.dueTime.hour, initialMinute = form.dueTime.minute)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { pickTime = false },
             title = { Text("Due time") },
             text = { TimePicker(state = state) },
@@ -574,7 +574,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
 
     if (pickConsequenceTime) {
         val state = rememberTimePickerState(initialHour = form.consequenceDueTime?.hour ?: 21, initialMinute = form.consequenceDueTime?.minute ?: 0)
-        AlertDialog(
+        Sheet(
             onDismissRequest = { pickConsequenceTime = false },
             title = { Text("Consequence due by") },
             text = { TimePicker(state = state) },

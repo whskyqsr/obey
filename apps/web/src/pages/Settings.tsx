@@ -217,6 +217,7 @@ function RevealDialog({ open, onClose }: { open: boolean; onClose(): void }) {
     <Dialog
       open={open}
       onClose={onClose}
+      sheetOnMobile={false}
       title="Show photos unblurred?"
       actions={
         <>
