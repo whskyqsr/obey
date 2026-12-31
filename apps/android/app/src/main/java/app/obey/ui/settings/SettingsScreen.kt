@@ -381,7 +381,7 @@ private fun quietSpan(start: String, end: String): String {
  */
 @Composable
 private fun DesignPreview() {
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
+    val activity = androidx.activity.compose.LocalActivity.current ?: return
     var taps by remember { mutableStateOf(0) }
     val warm = app.obey.ui.theme.Design.warm
     if (warm || taps >= 7) {
