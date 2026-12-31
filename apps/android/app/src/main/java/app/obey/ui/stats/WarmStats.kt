@@ -318,7 +318,7 @@ fun WarmReviewScreen(onOpenStats: (month: String, who: String) -> Unit, vm: Mont
 
     Scaffold(
         topBar = {
-            PageHeader(title) {
+            PageHeader(title, eyebrow = eyebrow) {
                 if (viewingPast) TextAction("This month", { vm.load(current) })
                 val subject = summary?.subjectId
                 if (LocalFeatures.current.stats && subject != null) IconButton(onClick = { onOpenStats(month, subject) }) { Icon(Icons.Outlined.Insights, "See $name in Stats") }
@@ -327,7 +327,6 @@ fun WarmReviewScreen(onOpenStats: (month: String, who: String) -> Unit, vm: Mont
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(bottom = 32.dp)) {
-            Text(eyebrow.uppercase(), style = KitType.meta, color = c.primary, modifier = Modifier.padding(start = PageGutter, bottom = 16.dp))
             when (val s = state) {
                 Load.Loading -> LoadingBox()
                 is Load.Failed -> ErrorBox(s.message, { vm.load() })
@@ -393,17 +392,6 @@ fun WarmReviewScreen(onOpenStats: (month: String, who: String) -> Unit, vm: Mont
     }
 }
 
-/** A rounded square, ticked once done. */
-@Composable
-private fun TickBox(on: Boolean) {
-    val c = MaterialTheme.colorScheme
-    val shape = MaterialTheme.shapes.small
-    Box(
-        Modifier.size(24.dp).clip(shape).then(if (on) Modifier.background(c.primary) else Modifier.border(1.dp, c.outline, shape)),
-        contentAlignment = Alignment.Center,
-    ) { if (on) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary) }
-}
-
 /** Five boxes, one picked: how well the focus was kept. */
 @Composable
 private fun RatingBoxes(value: Int, label: String, onChange: ((Int) -> Unit)?) {
@@ -436,7 +424,7 @@ private fun WarmQuestions(s: MonthSummary, session: Session, mine: MonthReview?,
             ListRow(
                 q.q,
                 sub = if (text(q).isNotBlank()) "Answered" else null,
-                lead = { TickBox(text(q).isNotBlank()) },
+                lead = { app.obey.ui.kit.Check(text(q).isNotBlank()) },
                 trailing = { Icon(if (open == q) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.outline) },
                 onClick = if (readOnly) null else ({ open = if (open == q) null else q }),
             )

@@ -649,20 +649,7 @@ private fun LastNights(recent: List<CurfewNightResult>) {
             val kept = n.status == OccurrenceStatus.Completed
             val broken = n.status == OccurrenceStatus.Missed
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(
-                    Modifier.size(24.dp).clip(MaterialTheme.shapes.small)
-                        .then(
-                            when {
-                                kept -> Modifier.background(c.primary)
-                                broken -> Modifier.background(c.error)
-                                else -> Modifier.border(1.dp, c.outline, MaterialTheme.shapes.small)
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (kept) Icon(Icons.Outlined.Check, "Kept", Modifier.size(16.dp), tint = c.onPrimary)
-                    if (broken) Icon(Icons.Outlined.PriorityHigh, "Broken", Modifier.size(16.dp), tint = c.onError)
-                }
+                app.obey.ui.kit.Check(kept, if (broken) app.obey.ui.kit.CheckTone.Missed else app.obey.ui.kit.CheckTone.Accent)
                 Text(DAY_LETTER[day.dayOfWeek.value - 1], style = KitType.meta, color = c.outline)
             }
         }

@@ -8,7 +8,7 @@ import type { Kit, KitItem } from "@obey/contracts";
 import { useApplyKit, useCopySharedKit, useDeleteKit, useLibrary, useMyKits, useSaveKit, useShareKit, useSharedKit, useTasks, useUpdateKit } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, TextAction, TextInput, useAsk } from "../components/kit";
+import { Check, Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, TextAction, TextInput, useAsk } from "../components/kit";
 import { browserTimeZone, fmtClock, fmtDate, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { kitItemSummary, kitLink, usable, useKits } from "../pages/Kits";
@@ -31,18 +31,9 @@ const shareCodeFrom = (text: string) => {
 };
 const dashed = (code: string) => `${code.slice(0, 3)}-${code.slice(3)}`;
 
-/** A rounded square, ticked when on. */
-function Box({ on }: { on: boolean }) {
-  return (
-    <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-sm", on ? "bg-primary text-on-primary" : "border border-outline-strong")}>
-      {on && <Icon name="check" size={16} />}
-    </span>
-  );
-}
-
 /** A row you tick on or off. */
 function TickRow({ on, title, sub, onChange, locked }: { on: boolean; title: string; sub?: ReactNode; onChange(on: boolean): void; locked?: boolean }) {
-  return <ListRow lead={<Box on={on} />} title={title} sub={sub} onClick={locked ? undefined : () => onChange(!on)} trailing={<span />} label={`${on ? "Untick" : "Tick"} ${title}`} />;
+  return <ListRow lead={<Check on={on} />} title={title} sub={sub} onClick={locked ? undefined : () => onChange(!on)} trailing={<span />} label={`${on ? "Untick" : "Tick"} ${title}`} />;
 }
 
 export function KitsScreen() {

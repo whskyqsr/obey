@@ -8,7 +8,7 @@ import type { Curfew, CurfewInput } from "../api/types";
 import { useCurfew, useLibrary, usePlaces, useSaveCurfew } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { ErrorBox, Icon, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { EmptyState, Field, Group, ListRow, PrimaryButton, Rows, RowValue, SelectBox, SwitchRow, SwitchRows, TextAction, TextInput } from "../components/kit";
+import { Check, EmptyState, Field, Group, ListRow, PrimaryButton, Rows, RowValue, SelectBox, SwitchRow, SwitchRows, TextAction, TextInput } from "../components/kit";
 import { browserTimeZone } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { fmtClock } from "../pages/Curfew";
@@ -214,15 +214,7 @@ function LastNights({ recent }: { recent: Curfew["recent"] }) {
           const broken = n.status === "missed";
           return (
             <div key={n.dueAt} className="flex flex-1 flex-col items-center gap-1" title={d.toLocaleDateString(undefined, { weekday: "long" })}>
-              <span
-                className={cx(
-                  "flex size-6 items-center justify-center rounded-sm",
-                  kept ? "bg-primary text-on-primary" : broken ? "bg-error text-on-error" : "border border-outline-strong",
-                )}
-              >
-                {kept && <Icon name="check" size={16} />}
-                {broken && <Icon name="priority_high" size={16} />}
-              </span>
+              <Check on={kept} tone={broken ? "missed" : "accent"} />
               <span className="text-meta text-outline">{DAY[d.getDay()]}</span>
             </div>
           );

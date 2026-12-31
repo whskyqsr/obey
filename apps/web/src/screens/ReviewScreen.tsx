@@ -10,7 +10,7 @@ import { useMonth, usePastMonths, useSaveMonthReview, useSetFocus, useTasks } fr
 import type { MonthFocus, MonthReview, MonthSummary } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Field, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, TextAction, TextBox, TextInput, ToggleChip } from "../components/kit";
+import { Check, Field, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, TextAction, TextBox, TextInput, ToggleChip } from "../components/kit";
 import { fmtDate, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { MonthMoodLine } from "../pages/MonthReview";
@@ -102,15 +102,6 @@ export function ReviewScreen() {
   );
 }
 
-/** A rounded square, ticked once done. */
-function Box({ on }: { on: boolean }) {
-  return (
-    <span className={cx("flex size-6 items-center justify-center rounded-sm", on ? "bg-primary text-on-primary" : "border border-outline-strong")}>
-      {on && <Icon name="check" size={16} />}
-    </span>
-  );
-}
-
 /** Five boxes, one picked: how well the focus was kept. */
 function Rating({ value, onChange, label }: { value: number; onChange?(n: number): void; label: string }) {
   return (
@@ -161,7 +152,7 @@ function Questions({ s, mine, onSent }: { s: MonthSummary; mine?: MonthReview; o
           {QUESTIONS.map(({ key, q }) => (
             <ListRow
               key={key}
-              lead={<Box on={!!draft[key].trim()} />}
+              lead={<Check on={!!draft[key].trim()} />}
               title={q}
               sub={draft[key].trim() ? "Answered" : undefined}
               trailing={<Icon name={open === key ? "expand_less" : "expand_more"} size={20} className="text-outline" />}
