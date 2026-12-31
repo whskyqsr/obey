@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +65,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -196,6 +198,8 @@ fun LocationScreen(onCurfew: () -> Unit, vm: LocationViewModel = hiltViewModel()
     val placeName = { o: app.obey.api.Occurrence -> places?.firstOrNull { it.id == o.placeId }?.name ?: "A place" }
     val paused = me?.locationPaused == true
     var pauseMenu by remember { mutableStateOf(false) }
+    // Play wants what's collected and who sees it said in the app right before each location prompt.
+    var disclosing by remember { mutableStateOf<(() -> Unit)?>(null) }
     var editing by remember { mutableStateOf<Pair<Boolean, Place?>?>(null) }
     val status = when {
         !watched -> if (watchedOthers.isEmpty()) null else if (watchedOthers.size == 1) "You see arrivals and curfew, never where ${watchedOthers[0].displayName} is." else "You see arrivals and curfew, never where they are."
@@ -203,6 +207,13 @@ fun LocationScreen(onCurfew: () -> Unit, vm: LocationViewModel = hiltViewModel()
             if (underCurfew) " Curfew still counts: tap I'm home on Today instead." else ""
         setup.ready -> "Sharing is on." + if (solo) "" else " $who never sees where you are, only arrivals and curfew."
         else -> "Not set up yet. Fealty watches only the places your tasks name, including while it's closed, and sends only when you arrive or leave."
+    }
+
+    disclosing?.let { ask ->
+        LocationDisclosure(partners = if (solo) null else who, onDismiss = { disclosing = null }) {
+            disclosing = null
+            ask()
+        }
     }
 
     Scaffold(
@@ -250,7 +261,8 @@ fun LocationScreen(onCurfew: () -> Unit, vm: LocationViewModel = hiltViewModel()
                             if (setup.any) "Settings" else "Allow",
                         ) {
                             vm.markAsked()
-                            if (setup.any) openAppSettings() else foreground.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            if (setup.any) openAppSettings()
+                            else disclosing = { foreground.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             HorizontalDivider(color = c.outlineVariant)
@@ -261,7 +273,7 @@ fun LocationScreen(onCurfew: () -> Unit, vm: LocationViewModel = hiltViewModel()
                                 if (setup.precise) "Allow" else null,
                             ) {
                                 vm.markAsked()
-                                background.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                                disclosing = { background.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
                             }
                         }
                         HorizontalDivider(color = c.outlineVariant)
@@ -389,5 +401,28 @@ fun PlaceEditor(vm: LocationViewModel, place: Place?, busy: Boolean, onClose: ()
         onDismiss = onClose,
         onSave = { input -> vm.save(place, input, onClose) },
         onDelete = place?.let { p -> { vm.delete(p, onClose) } },
+    )
+}
+
+/**
+ * Says what Fealty collects and who sees it, right before Android's location prompt (Play's prominent disclosure).
+ * [once] is for "I'm here", which reads the location a single time; otherwise it covers watching while closed.
+ * Keep it in step with the Location section of the privacy policy (apps/site/public/privacy.html).
+ */
+@Composable
+fun LocationDisclosure(partners: String?, once: Boolean = false, onDismiss: () -> Unit, onContinue: () -> Unit) {
+    val seen = partners?.let { " $it sees when you arrived or left, never where you are." }.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Location") },
+        text = {
+            Text(
+                if (once) "Fealty uses your location once, to check you're at the place.$seen"
+                else "Fealty collects your location to check your location tasks and curfew, even when the app is closed or not in use. " +
+                    "It watches only the places your tasks name, while one is due.$seen You can pause it at any time.",
+            )
+        },
+        confirmButton = { Button(onClick = onContinue) { Text("Continue") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
     )
 }

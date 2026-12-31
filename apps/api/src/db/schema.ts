@@ -610,7 +610,10 @@ export const places = pgTable(
   (t) => [index("places_relationship_idx").on(t.relationshipId)],
 );
 
-/** An arrival, departure or check-in a phone or browser reported for a location task. Kept as the record. */
+/**
+ * An arrival, departure or check-in a phone or browser reported for a location task. Kept as the record; the fix
+ * (lat, lng, accuracy) is cleared once the task settles (clearSettledFixes).
+ */
 export const locationEvents = pgTable(
   "location_events",
   {
