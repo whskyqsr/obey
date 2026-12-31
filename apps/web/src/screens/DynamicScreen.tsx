@@ -123,7 +123,7 @@ export function DynamicScreen() {
   const blockRows = partners.map((p) => (
     <ListRow
       key={`block-${p.userId}`}
-      title={<span className="text-error">Block {p.displayName}</span>}
+      danger title={`Block ${p.displayName}`}
       trailing={<span />}
       onClick={() =>
         ask(
@@ -158,7 +158,7 @@ export function DynamicScreen() {
         <Group>
           <Rows>
             <ListRow
-              title={<span className="text-error">Delete for me</span>}
+              danger title="Delete for me"
               sub={partners.length ? "It's erased once both of you delete it." : undefined}
               trailing={<span />}
               onClick={() =>
@@ -259,7 +259,7 @@ export function DynamicScreen() {
       <Group title="Leaving">
         <Rows>
           <ListRow
-            title={<span className="text-error">{partners.length ? "End the dynamic" : "Leave"}</span>}
+            danger title={partners.length ? "End the dynamic" : "Leave"}
             trailing={<span />}
             onClick={() =>
               ask(

@@ -304,8 +304,8 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
     }
     Group("Leaving") {
         Rows {
-            ListRow(if (s.partners.isEmpty()) "Leave" else "End the dynamic", trailing = {}, onClick = { onPanel("end") })
-            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, onClick = { onPanel("block:${m.userId}") }) }
+            ListRow(if (s.partners.isEmpty()) "Leave" else "End the dynamic", trailing = {}, danger = true, onClick = { onPanel("end") })
+            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") }) }
             s.partners.forEach { m -> ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") }) }
         }
     }
@@ -319,9 +319,10 @@ private fun EndedBody(s: Session, rel: Relationship, onAi: () -> Unit, onPanel: 
                 "Delete for me",
                 if (s.partners.isNotEmpty()) "It's erased once both of you delete it." else null,
                 trailing = {},
+                danger = true,
                 onClick = { onPanel("delete") },
             )
-            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, onClick = { onPanel("block:${m.userId}") }) }
+            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") }) }
             s.partners.forEach { m -> ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") }) }
             if (rel.members.any { it.userId == s.userId && it.aiAccess }) ListRow("AI access", onClick = onAi)
         }
