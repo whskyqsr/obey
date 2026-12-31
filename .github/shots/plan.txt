@@ -1,7 +1,7 @@
-# One step per line. user dom|sub signs in fresh (clears the app); tap/tapc text taps exact/contains; shot name;
-# back; restart; scroll / scrollup (one screen); wait seconds.
+# One step per line. user dom|sub signs in fresh (clears the app); tap/tapc text taps exact/contains, tapl the last
+# exact match (the tab bar's More, not a row's); shot name; back; restart; scroll / scrollup (one screen); wait seconds.
 user dom
-tap More
+tapl More
 tap Location
 shot dom-location
 tap Gym
@@ -11,8 +11,22 @@ tap Curfew
 shot dom-curfew
 scroll
 shot dom-curfew-2
+back
+back
+tap Stats
+shot dom-stats
+scroll
+shot dom-stats-2
+back
+tap Monthly review
+shot dom-review
+back
+tap Kits
+shot dom-kits
+tap Daily basics
+shot dom-kit-add
 user sub
-tap More
+tapl More
 tap Location
 shot sub-location-setup
 tap Not now
@@ -22,3 +36,7 @@ shot sub-pause
 back
 tap Curfew
 shot sub-curfew
+back
+back
+tap Monthly review
+shot sub-review
