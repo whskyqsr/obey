@@ -123,10 +123,11 @@ function Tab({ d, active, badge }: { d: Dest; active: boolean; badge?: number })
 
 /** What the + button can start (mockup 17). Each one opens where it's made, with its form already open where the page has one. */
 function useNewItems() {
-  const { isDom, features, solo, rel } = useRel();
+  const { isDom, features, solo, rel, addsTasks } = useRel();
   const items: { label: string; icon: string; go: { to: string; params?: Record<string, string>; search?: Record<string, string> } }[] = [];
   if (rel.endedAt) return items;
-  if (isDom) items.push({ label: "Task", icon: "check_box", go: { to: "/tasks/$taskId", params: { taskId: "new" } } });
+  if (addsTasks)
+    items.push({ label: isDom || rel.subTasks === "on" ? "Task" : "Suggest a task", icon: "check_box", go: { to: "/tasks/$taskId", params: { taskId: "new" } } });
   items.push({ label: "Plan", icon: "event", go: { to: "/calendar", search: { new: "1" } } });
   items.push({ label: "Note", icon: "edit_square", go: { to: "/notes/$noteId", params: { noteId: "new" } } });
   if (features.journal) items.push({ label: "Journal entry", icon: "menu_book", go: { to: "/journal/$noteId", params: { noteId: "new" } } });

@@ -17,6 +17,7 @@ export const WRITE_ROUTES = [
   "POST /curfew-requests/:id/approve",
   "POST /curfew-requests/:id/decline",
   "POST /occurrences/:id/review",
+  "POST /tasks/:id/suggestion",
   "POST /occurrences/:id/complete",
   "POST /occurrences/:id/count",
   "POST /occurrences/:id/skip",
@@ -123,14 +124,24 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     "decide_request",
     {
       title: "Answer a request",
-      description: "A Dominant approves or declines a More time request or a curfew request (ids from get_pending).",
-      inputSchema: { relationshipId, kind: z.enum(["more_time", "curfew"]), requestId: uuid, approve: z.boolean() },
+      description:
+        "A Dominant approves or declines a More time request, a curfew request, or a task the submissive suggested (ids from get_pending; a task_suggestion's id is the task's). " +
+        "To change a suggested task before approving it, edit_task it first.",
+      inputSchema: {
+        relationshipId,
+        kind: z.enum(["more_time", "curfew", "task_suggestion"]),
+        requestId: uuid,
+        approve: z.boolean(),
+        note: z.string().max(500).optional().describe("A line back to the submissive, for a task_suggestion."),
+      },
       annotations: change,
     },
-    logged("decide_request", async (a: { relationshipId: string; kind: "more_time" | "curfew"; requestId: string; approve: boolean }) =>
+    logged("decide_request", async (a: { relationshipId: string; kind: "more_time" | "curfew" | "task_suggestion"; requestId: string; approve: boolean; note?: string }) =>
       a.kind === "more_time"
         ? act("POST", `/reschedules/${a.requestId}/decide`, { approve: a.approve })
-        : act("POST", `/curfew-requests/${a.requestId}/${a.approve ? "approve" : "decline"}`, {}),
+        : a.kind === "task_suggestion"
+          ? ((await inList(a.relationshipId, "tasks", a.requestId)) ?? act("POST", `/tasks/${a.requestId}/suggestion`, defined({ approve: a.approve, note: a.note })))
+          : act("POST", `/curfew-requests/${a.requestId}/${a.approve ? "approve" : "decline"}`, {}),
     ),
   );
 
@@ -325,7 +336,9 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     "create_task",
     {
       title: "Create a task",
-      description: "A Dominant sets a task. Leave repeat out for a one-off task; repeat follows RRULE-like fields (freq daily/weekly/monthly/yearly/cycle, interval, byWeekday MO..SU).",
+      description:
+        "A Dominant sets a task. A submissive can add one for themselves only if the Dominant allows it: then it's a suggestion the Dominant approves first, or starts at once, and points and penalties stay 0. " +
+        "Leave repeat out for a one-off task; repeat follows RRULE-like fields (freq daily/weekly/monthly/yearly/cycle, interval, byWeekday MO..SU).",
       inputSchema: {
         relationshipId,
         title: z.string().min(1).max(200),
@@ -355,7 +368,8 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
     "edit_task",
     {
       title: "Change a task",
-      description: "A Dominant changes a task's title, details, time, points or options. Only the fields given change.",
+      description:
+        "A Dominant changes a task's title, details, time, points or options. A submissive can change only a task they added, while it's a suggestion or if the Dominant lets them add tasks straight away. Only the fields given change.",
       inputSchema: {
         relationshipId,
         taskId: uuid.describe("The task's id, from list_tasks."),
@@ -378,7 +392,7 @@ export function registerWriteTools(server: McpServer, call: Call, logged: Logged
 
   server.registerTool(
     "delete_task",
-    { title: "Delete a task", description: "A Dominant deletes a task and its upcoming occurrences. Past ones stay in the history.", inputSchema: { relationshipId, taskId: uuid }, annotations: removal },
+    { title: "Delete a task", description: "A Dominant deletes a task and its upcoming occurrences. Past ones stay in the history. A submissive can delete only a task they added, as for edit_task.", inputSchema: { relationshipId, taskId: uuid }, annotations: removal },
     logged("delete_task", async (a: { relationshipId: string; taskId: string }) => (await inList(a.relationshipId, "tasks", a.taskId)) ?? act("DELETE", `/tasks/${a.taskId}`)),
   );
 

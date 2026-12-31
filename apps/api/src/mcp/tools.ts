@@ -103,7 +103,7 @@ export function registerUserTools(server: McpServer, call: Call, logged: Logged)
     "get_pending",
     {
       title: "Waiting on someone",
-      description: "Open requests for more time, curfew requests, and tasks sent in and waiting for review in the last two weeks.",
+      description: "Open requests for more time, curfew requests, tasks the submissive suggested, and tasks sent in and waiting for review in the last two weeks.",
       inputSchema: { relationshipId, today: day.describe("Today's date where the person is.") },
       annotations: read,
     },
@@ -114,7 +114,9 @@ export function registerUserTools(server: McpServer, call: Call, logged: Logged)
       const due = await fetch(`/relationships/${rel}/occurrences?from=${from}&to=${today}`);
       if (due.error) return due.error;
       const curfew = await fetch(`/relationships/${rel}/curfew`);
+      const tasks = await fetch(`/relationships/${rel}/tasks`);
       return text({
+        suggestedTasks: tasks.error ? [] : (tasks.body as { suggested: boolean }[]).filter((t) => t.suggested),
         moreTimeRequests: requests.body,
         curfewRequests: curfew.error ? [] : ((curfew.body as { requests?: unknown[] }).requests ?? []),
         waitingForReview: (due.body as { status: string }[]).filter((o) => o.status === "submitted"),

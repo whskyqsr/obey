@@ -14,7 +14,7 @@ import { useRel } from "../lib/relationship";
 type Filter = "theirs" | "mine" | "paused" | null;
 
 export function TasksPage() {
-  const { rel, isDom, memberName, me } = useRel();
+  const { rel, isDom, memberName, me, addsTasks } = useRel();
   const tasks = useTasks(rel.id);
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -87,6 +87,7 @@ export function TasksPage() {
                   </span>
                 </span>
                 {t.pausedAt && <span className="shrink-0 text-body-small text-on-surface-variant">paused</span>}
+                {t.suggested && <span className="shrink-0 text-body-small text-on-surface-variant">suggested</span>}
               </button>
               <NowStatus occurrences={byTask.get(t.id) ?? []} mine={mine} onComplete={setCompleting} />
             </li>
@@ -95,7 +96,7 @@ export function TasksPage() {
       </ul>
       {completing && !isRitual(completing) && <CompleteDialog o={completing} open onClose={() => setCompleting(null)} />}
       {completing && isRitual(completing) && <RitualDialog o={completing} open onClose={() => setCompleting(null)} />}
-      {isDom && <Fab icon="add" label="New task" onClick={() => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } })} />}
+      {addsTasks && <Fab icon="add" label={isDom || rel.subTasks === "on" ? "New task" : "Suggest a task"} onClick={() => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } })} />}
     </>
   );
 }

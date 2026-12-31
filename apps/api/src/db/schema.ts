@@ -48,6 +48,10 @@ export const relationships = pgTable("relationships", {
   features: jsonb("features").$type<Partial<Features>>().notNull().default({}),
   /** Whether a submissive may write notes of their own. */
   subNotes: boolean("sub_notes").notNull().default(true),
+  /** Whether a submissive may add tasks for themselves: not at all, as suggestions a Dominant approves, or straight away. */
+  subTasks: text("sub_tasks", { enum: ["off", "ask", "on"] })
+    .notNull()
+    .default("off"),
   /** Proof photos are deleted this many days after their task is settled; null keeps them. */
   proofDays: integer("proof_days"),
   /** Local time ("HH:mm") a task with no due time is reminded about on its day; a Dominant sets it. */
@@ -337,6 +341,8 @@ export const taskSeries = pgTable(
     pausedAt: ts("paused_at"),
     /** Added from a kit and waiting for the Dominant to look it over: no occurrences, and hidden from the assignee. */
     draft: boolean("draft").notNull().default(false),
+    /** A submissive suggested it for themselves and a Dominant hasn't approved it yet: no occurrences until they do. */
+    suggested: boolean("suggested").notNull().default(false),
     /** Set on the consequence handed out automatically for this missed occurrence; unique, so it's issued once. */
     causedByOccurrenceId: uuid("caused_by_occurrence_id").references((): AnyPgColumn => occurrences.id, { onDelete: "set null" }),
     /** Set when "this and following" rescheduling splits the series. */

@@ -21,7 +21,7 @@ const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const weekdayLabels = (ws: WeekStart) => (ws === "mon" ? WEEKDAY_LABELS : ["Sun", ...WEEKDAY_LABELS.slice(0, 6)]);
 
 export function CalendarPage() {
-  const { rel, isDom, me } = useRel();
+  const { rel, isDom, me, addsTasks } = useRel();
   const weekStart = me.user.weekStart ?? "sun";
   const navigate = useNavigate();
   const [view, setViewState] = useState<View>(() => (storage.get("obey.calendar.view") === "month" ? "month" : "week"));
@@ -317,13 +317,17 @@ export function CalendarPage() {
       {/* One + New, as on every page: a Dominant picks a task or a plan; anyone else starts a plan. On phones the + in the tab bar does this. */}
       <Fab
         icon="add"
-        label={isDom ? "New task or plan" : "New plan"}
+        label={addsTasks ? "New task or plan" : "New plan"}
         className="max-md:hidden"
-        onClick={isDom ? undefined : () => setPlan(null)}
+        onClick={addsTasks ? undefined : () => setPlan(null)}
         items={
-          isDom
+          addsTasks
             ? [
-                { label: "Task", icon: "check_box", onClick: () => void navigate({ to: "/tasks/$taskId", params: { taskId: "new" }, search: { start: newTaskDay } }) },
+                {
+                  label: isDom || rel.subTasks === "on" ? "Task" : "Suggest a task",
+                  icon: "check_box",
+                  onClick: () => void navigate({ to: "/tasks/$taskId", params: { taskId: "new" }, search: { start: newTaskDay } }),
+                },
                 { label: "Plan", icon: "event", onClick: () => setPlan(null) },
               ]
             : undefined

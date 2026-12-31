@@ -1,6 +1,6 @@
 import { checkWantsPartner } from "@obey/contracts";
 import type { Occurrence, Scene, SceneCheck } from "../api/types";
-import { useLedger, useOccurrences, usePendingReschedules, useScenes } from "../api/hooks";
+import { useLedger, useOccurrences, usePendingReschedules, useScenes, useTasks } from "../api/hooks";
 import { addDays, localDateOf, today } from "./dates";
 import { useRel } from "./relationship";
 
@@ -22,7 +22,7 @@ export const LOW_MOOD = 2;
 /**
  * What a Dominant has to decide or answer: extension requests, completions to approve, fresh misses (today and
  * yesterday) not yet excused or left as missed, low check-ins (the last two days) not yet answered, and rewards spent
- * but not yet marked redeemed. Scene check-ins that ask for the others (low, or something still needed) go to anyone,
+ * but not yet marked redeemed, and tasks a submissive suggested. Scene check-ins that ask for the others (low, or something still needed) go to anyone,
  * not just a Dominant.
  */
 export function useNeedsYou() {
@@ -31,6 +31,7 @@ export function useNeedsYou() {
   const occ = useTodayOccurrences();
   const pending = usePendingReschedules(rel.id);
   const ledger = useLedger(rel.id, isDom && features.points);
+  const tasks = useTasks(rel.id);
   const t = today();
   const list = occ.data ?? [];
   const review = list.filter((o) => o.status === "submitted").sort(byDue);
@@ -43,9 +44,13 @@ export function useNeedsYou() {
     .flatMap((scene) => scene.checks.map((check): SceneCheckFor => ({ scene, check })))
     .filter(({ check: c }) => c.userId !== me.user.id && !c.seen && checkWantsPartner(c) && localDateOf(new Date(c.at)) >= addDays(t, -1))
     .sort((a, b) => b.check.at.localeCompare(a.check.at));
+  const suggested = (tasks.data ?? []).filter((t) => t.suggested && t.active).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  // A Dominant answers them; the submissive who suggested them sees them waiting.
+  const suggestions = isDom ? suggested.filter((t) => t.createdBy !== me.user.id) : [];
+  const mySuggestions = isDom ? [] : suggested.filter((t) => t.createdBy === me.user.id);
   const requests = new Set((pending.data ?? []).map((r) => r.groupId ?? r.id)).size;
-  const forDom = isDom ? requests + review.length + missed.length + lowMoods.length + redemptions.length : 0;
+  const forDom = isDom ? requests + review.length + missed.length + lowMoods.length + redemptions.length + suggestions.length : 0;
   // An ended dynamic asks nothing of anyone.
-  return { review, missed, lowMoods, redemptions, sceneChecks, count: rel.endedAt ? 0 : forDom + sceneChecks.length };
+  return { review, missed, lowMoods, redemptions, suggestions, mySuggestions, sceneChecks, count: rel.endedAt ? 0 : forDom + sceneChecks.length };
 }
 

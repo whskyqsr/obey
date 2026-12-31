@@ -42,6 +42,7 @@ export const taskDto = (s: Series) => ({
   active: s.active,
   pausedAt: isoOrNull(s.pausedAt),
   draft: s.draft,
+  suggested: s.suggested,
   createdBy: s.createdBy,
   createdAt: iso(s.createdAt),
 });

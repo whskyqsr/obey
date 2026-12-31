@@ -15,6 +15,8 @@ interface RelState {
   isDom: boolean;
   /** On their own in a live dynamic: they set and do their own tasks until a partner joins. */
   solo: boolean;
+  /** Can start a task: a Dominant always, a submissive when the dynamic lets them add or suggest their own (rel.subTasks). */
+  addsTasks: boolean;
   partners: Member[];
   /** The relationship's name, or the partners' names when it has none. */
   title: string;
@@ -59,6 +61,7 @@ export function RelationshipProvider({ me, children, fallback }: { me: Me; child
       self,
       isDom: self ? solo || self.role !== "submissive" : false,
       solo,
+      addsTasks: !!self && !rel.endedAt && (solo || self.role !== "submissive" || rel.subTasks !== "off"),
       partners: rel.members.filter((m) => m.userId !== me.user.id),
       title: relTitle(rel, me.user.id),
       features: allFeatures(rel.features),
@@ -90,6 +93,20 @@ export function linkedRel(search = typeof location === "undefined" ? "" : locati
 /** Whether the dynamic in view has ended and is kept read-only; false outside one. */
 export function useReadOnly(): boolean {
   return useContext(RelContext)?.rel.endedAt != null;
+}
+
+/**
+ * Whether this person may change or delete [task]: a Dominant any task; a submissive one they added for themselves,
+ * while it's still a suggestion or if the dynamic lets them add tasks straight away. Matches the API's requireOwnTask.
+ */
+export function canEditTask(
+  s: Pick<RelState, "isDom" | "rel" | "me">,
+  task: { createdBy: string; assigneeId: string; suggested?: boolean; assignedConsequenceId?: string | null },
+) {
+  if (s.rel.endedAt) return false;
+  if (s.isDom) return true;
+  const own = task.createdBy === s.me.user.id && task.assigneeId === s.me.user.id && !task.assignedConsequenceId;
+  return own && (!!task.suggested || s.rel.subTasks === "on");
 }
 
 export function useRel(): RelState {

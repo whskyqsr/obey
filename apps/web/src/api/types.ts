@@ -53,6 +53,7 @@ export type Tally = c.Tally;
 export type Member = z.infer<typeof c.member>;
 export type Role = c.Role;
 export type ReschedulePolicy = z.infer<typeof c.reschedulePolicy>;
+export type SubTasks = c.SubTasks;
 export type Invite = z.infer<typeof c.invite>;
 export type InvitePreview = z.infer<typeof c.invitePreview>;
 export type Task = c.Task;

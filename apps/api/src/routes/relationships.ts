@@ -76,6 +76,7 @@ export async function relationshipDto(db: Tx, ids: string[]) {
     weeklyDelayAllowance: r.weeklyDelayAllowance,
     features: allFeatures(r.features),
     subNotes: r.subNotes,
+    subTasks: r.subTasks,
     proofDays: r.proofDays,
     anytimeReminder: r.anytimeReminder,
     dates: r.dates,
