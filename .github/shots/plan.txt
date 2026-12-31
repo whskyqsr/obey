@@ -1,5 +1,5 @@
 # One step per line. user dom|sub signs in fresh (clears the app); tap/tapc text taps exact/contains; shot name;
-# back; restart; scroll (down one screen); wait seconds.
+# back; restart; scroll / scrollup (one screen); wait seconds.
 user sub
 shot sub-today
 tap Rewards
@@ -12,6 +12,8 @@ tap Edit Pick the movie
 shot dom-reward-editor
 back
 tap More
+scrollup
+scrollup
 tap Consequences
 shot dom-consequences
 tap Edit Write lines, 50

@@ -430,7 +430,12 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 content = content,
             )
-            if (footer != null) Column(Modifier.padding(horizontal = PageGutter).padding(top = 4.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = footer)
+            if (footer != null) Column(
+                Modifier.fillMaxWidth().padding(horizontal = PageGutter).padding(top = 4.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = footer,
+            )
         }
     }
 }

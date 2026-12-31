@@ -124,6 +124,9 @@ for line in open(os.path.join(os.path.dirname(__file__), "plan.txt")):
     elif cmd == "scroll":
         sh("input swipe 540 1700 540 700 400")
         time.sleep(1)
+    elif cmd == "scrollup":
+        sh("input swipe 540 700 540 1900 400")
+        time.sleep(1)
     elif cmd == "wait":
         time.sleep(float(arg))
 print(sh("logcat -d -b crash")[-4000:])
