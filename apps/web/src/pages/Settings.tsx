@@ -24,6 +24,7 @@ import { type PushState, pushState, registerPush } from "../push";
 import { type ThemeMode, useTheme } from "../theme/ThemeProvider";
 import { ACCENTS, WARM_ACCENTS } from "../theme/tokens";
 import { isWarm, setDesign } from "../lib/design";
+import { SettingsScreen } from "../screens/SettingsScreen";
 
 /** Settings' own pages. "Your dynamic" is a page of its own, linked from the list. */
 export const SETTINGS_SECTIONS = [
@@ -70,6 +71,10 @@ const span = (start: string, end: string) => `${fmtClock(start).replace(":00", "
  * groups sit in a list beside the open one.
  */
 export function SettingsPage({ section }: { section?: SettingsSection }) {
+  return isWarm ? <SettingsScreen section={section} /> : <LettersSettingsPage section={section} />;
+}
+
+function LettersSettingsPage({ section }: { section?: SettingsSection }) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const navigate = useNavigate();
   const back = useBack(() => navigate({ to: "/settings" }));

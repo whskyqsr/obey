@@ -189,7 +189,7 @@ export function DynamicSwitcher({
 }
 
 /** Round 3 (board 109): every live dynamic, the current one ticked (tap it for Your dynamic), then joining and past ones. */
-function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
+export function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
   const { me, rel, select } = useRel();
   const navigate = useNavigate();
   const past = pastDynamics(me);

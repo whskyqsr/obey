@@ -9,6 +9,9 @@ import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { Group, Label, Row, useDynamicTitle } from "./Dynamic";
 
+import { isWarm } from "../lib/design";
+import { AiAccessScreen } from "../screens/AiAccessScreen";
+
 export const MCP_URL = `${API_URL}/mcp`;
 
 /** What a call did, in the words of the history list: "added a plan". */
@@ -90,6 +93,10 @@ export function aiAccessState(rel: Relationship, myId: string): string {
 const when = (iso: string) => (localDateOf(new Date(iso)) === today() ? fmtTime(iso) : fmtDate(localDateOf(new Date(iso))));
 
 export function AiAccessPage() {
+  return isWarm ? <AiAccessScreen /> : <LettersAiAccessPage />;
+}
+
+function LettersAiAccessPage() {
   const { rel, me, memberName } = useRel();
   const navigate = useNavigate();
   const snack = useSnackbar();
