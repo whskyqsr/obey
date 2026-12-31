@@ -139,6 +139,9 @@ export type DynamicPause = z.infer<typeof dynamicPause>;
 
 export const roleSwapInput = z.object({ endsAt: z.string().datetime({ offset: true }).nullable().default(null), pauseTasks: z.boolean().default(true) });
 
+export const subTasks = z.enum(["off", "ask", "on"]);
+export type SubTasks = z.infer<typeof subTasks>;
+
 export const relationship = z.object({
   id,
   /** Optional; apps show the partners' names instead. */
@@ -149,6 +152,8 @@ export const relationship = z.object({
   features,
   /** Whether a submissive may write notes of their own. Dominants always can. */
   subNotes: z.boolean(),
+  /** Whether a submissive may add tasks for themselves: no, as suggestions a Dominant approves first, or straight away. */
+  subTasks: subTasks.default("off"),
   /** Proof photos are deleted this many days after their task is settled; null keeps them. */
   proofDays: z.number().int().nullable().default(null),
   /** When tasks with no due time are reminded about on their day, local "HH:mm". */
@@ -217,6 +222,7 @@ export const updateRelationship = z.object({
   weeklyDelayAllowance: z.number().int().min(0).max(50).optional(),
   features: features.partial().optional(),
   subNotes: z.boolean().optional(),
+  subTasks: subTasks.optional(),
   /** Either partner may change it: the photos are of them, or for them. */
   proofDays: z.number().int().min(1).max(365).nullable().optional(),
   /** A Dominant's call, like the other task settings. */
@@ -295,12 +301,16 @@ export const task = taskInput.extend({
   pausedAt: z.string().nullable().default(null),
   /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
   draft: z.boolean().default(false),
+  /** A submissive suggested it for themselves; nothing comes due until a Dominant approves it. */
+  suggested: z.boolean().default(false),
   createdBy: id,
   createdAt: z.string(),
 });
 export type Task = z.infer<typeof task>;
 /** Sends kit tasks waiting for review to whoever they're for; with no ids, all of them. */
 export const sendDraftsInput = z.object({ ids: z.array(id).max(200).optional() });
+/** A Dominant's answer to a task a submissive suggested, with a line back if they like. */
+export const decideSuggestionInput = z.object({ approve: z.boolean(), note: z.string().trim().max(500).nullish() });
 
 export const occurrenceStatus = z.enum(["pending", "submitted", "completed", "missed", "excused", "cancelled"]);
 export type OccurrenceStatus = z.infer<typeof occurrenceStatus>;

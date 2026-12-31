@@ -8,7 +8,8 @@ import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { TaskHistory } from "../components/TaskHistory";
 import { BackLink, Button, Diamond, type DiamondState, ErrorBox, IconButton, Loading, OverflowMenu, useSnackbar, cx } from "../components/ui";
 import { addDays, daysBetween, fmtClock, fmtDate, fmtRelative, localDateOf, startOfWeek, today } from "../lib/dates";
-import { useRel } from "../lib/relationship";
+import { canEditTask, useRel } from "../lib/relationship";
+import { SuggestionCard } from "../components/NeedsYou";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
 
@@ -35,7 +36,11 @@ export function TaskPage({ taskId, onClose, occurrenceId }: { taskId: string; on
 }
 
 function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () => void; occurrenceId?: string }) {
-  const { rel, me, isDom, memberName, features } = useRel();
+  const state = useRel();
+  const { rel, me, isDom, memberName, features } = state;
+  const editable = canEditTask(state, task);
+  // A submissive takes back a suggestion rather than deleting a task.
+  const withdraw = task.suggested && !isDom;
   const navigate = useNavigate();
   const snack = useSnackbar();
   const del = useDeleteTask(rel.id);
@@ -51,21 +56,21 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
   const back = useBack(() => navigate({ to: "/" }));
 
   const menu = [
-    ...(isDom ? [{ label: "Edit", icon: "edit", onClick: () => navigate({ to: "/tasks/$taskId/edit", params: { taskId: task.id } }) }] : []),
-    ...(isDom
+    ...(editable ? [{ label: "Edit", icon: "edit", onClick: () => navigate({ to: "/tasks/$taskId/edit", params: { taskId: task.id } }) }] : []),
+    ...(isDom && !task.suggested
       ? [task.pausedAt ? { label: "Resume", icon: "play_arrow", onClick: () => setPaused(false) } : { label: "Pause", icon: "pause", onClick: () => setPaused(true) }]
       : []),
-    ...(isDom
+    ...(editable
       ? [
           {
-            label: "Delete",
+            label: withdraw ? "Withdraw" : "Delete",
             icon: "delete",
             danger: true,
             onClick: () =>
-              confirm(`Delete “${task.title}”? Upcoming occurrences are removed; finished ones stay in the history.`, () =>
+              confirm(withdraw ? `Withdraw “${task.title}”?` : `Delete “${task.title}”? Upcoming occurrences are removed; finished ones stay in the history.`, () =>
                 del.mutate(task.id, {
                   onSuccess: () => {
-                    snack("Task deleted");
+                    snack(withdraw ? "Withdrawn" : "Task deleted");
                     // Back to the list of tasks, wherever it was opened from.
                     void navigate({ to: "/tasks", replace: true });
                   },
@@ -86,7 +91,9 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
     task.approvalRequired ? "approved by you" : null,
     task.proofRequired ? "with a photo" : null,
     task.pausedAt ? "paused" : null,
+    task.suggested ? "suggested" : null,
   ].filter(Boolean);
+  const dom = rel.members.find((m) => m.role !== "submissive" && m.userId !== me.user.id);
   return (
     <div className="flex flex-col">
       <header className={cx("flex min-h-10 items-center gap-1 px-2 pt-3 md:px-4 md:pt-6", onClose && "sticky top-0 z-20 bg-surface")}>
@@ -110,17 +117,29 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
             )}
           </div>
         )}
+        {task.suggested && (
+          <div className="mt-4">
+            {isDom ? (
+              <SuggestionCard t={task} onPage />
+            ) : (
+              <p className="flex items-center gap-3 text-body-large text-on-surface-variant">
+                <Diamond state="waiting" />
+                Waiting for {dom ? memberName(dom.userId) : "a Dominant"} to approve it.
+              </p>
+            )}
+          </div>
+        )}
         {query.isLoading && <Loading />}
-        {query.data && !current.length && !task.pausedAt && <p className="mt-4 text-body-large text-on-surface-variant">Nothing due in the next week.</p>}
+        {query.data && !current.length && !task.pausedAt && !task.suggested && <p className="mt-4 text-body-large text-on-surface-variant">Nothing due in the next week.</p>}
         <div className="mt-2 flex flex-col divide-y divide-outline-variant">
           {current.map((o) => (
             <OccurrenceCard key={o.id} o={o} plain linkTask={false} />
           ))}
         </div>
 
-        <ThisWeek taskId={task.id} />
+        {!task.suggested && <ThisWeek taskId={task.id} />}
 
-        {s && (
+        {s && !task.suggested && (
           <dl className="mt-8 grid grid-cols-3 gap-4">
             <Stat label="done" value={s.rate === null ? "–" : `${Math.round(s.rate * 100)}%`} sub={`${s.done} of ${s.done + s.missed}`} />
             <Stat label="streak" value={String(s.streak)} sub={`best ${s.bestStreak}`} />

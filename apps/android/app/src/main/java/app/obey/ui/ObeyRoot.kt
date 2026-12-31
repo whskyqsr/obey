@@ -426,7 +426,7 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
         if (!manage && features.points) add(NewItem("Spend points", Icons.Outlined.Redeem) { go(RewardsRoute) })
     } else buildList {
         if (session.readOnly) return@buildList
-        if (manage) add(NewItem("Task", Icons.Outlined.CheckBox) { nav.navigate(TaskEditorRoute()) })
+        if (session.addsTasks) add(NewItem(if (session.suggestsTasks) "Suggest a task" else "Task", Icons.Outlined.CheckBox) { nav.navigate(TaskEditorRoute()) })
         add(NewItem("Plan", Icons.Outlined.Event) { app.obey.ui.plans.NewPlanRequest.pending.value = true; go(UpcomingRoute) })
         add(NewItem("Note", Icons.Outlined.EditNote) { nav.navigate(NoteEditorRoute()) })
         if (features.journal) add(NewItem("Journal entry", Icons.AutoMirrored.Outlined.MenuBook) { nav.navigate(NoteEditorRoute(journal = true)) })

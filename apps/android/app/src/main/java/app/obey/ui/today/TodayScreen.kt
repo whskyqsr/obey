@@ -3,9 +3,11 @@ package app.obey.ui.today
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import app.obey.ui.comments.CommentsSheet
+import app.obey.ui.common.Sheet
 import app.obey.ui.comments.SendBackDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,11 +31,11 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.TonalButton
@@ -282,6 +284,55 @@ fun TodayScreen(
                                             onAddWord = { commenting = o },
                                             onOpen = { onOpenTask(o.seriesId) },
                                         )
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                    if (d.suggestions.isNotEmpty()) add(
+                        InboxGroup(
+                            key = "suggestions",
+                            icon = Icons.Outlined.Lightbulb,
+                            tone = InboxTone.Primary,
+                            title = plural(d.suggestions.size, "suggested task"),
+                            subtitle = d.suggestions.joinToString(", ") { it.title },
+                            count = d.suggestions.size,
+                            cards = d.suggestions.map { t ->
+                                t.id to @Composable {
+                                    SuggestionCard(
+                                        t,
+                                        who = session?.nameOf(t.createdBy) ?: "They",
+                                        busy = busy,
+                                        onApprove = { vm.decideSuggestion(t, true) },
+                                        onChange = { onEditTask(t.id) },
+                                        onDecline = { vm.decideSuggestion(t, false, it) },
+                                        onOpen = { onOpenTask(t.id) },
+                                        padded = false,
+                                    )
+                                }
+                            },
+                        ),
+                    )
+                    if (d.mySuggestions.isNotEmpty()) add(
+                        InboxGroup(
+                            key = "mySuggestions",
+                            icon = Icons.Outlined.Lightbulb,
+                            tone = InboxTone.Neutral,
+                            title = if (d.mySuggestions.size == 1) "Your suggestion is waiting for approval" else "${plural(d.mySuggestions.size, "suggestion")} waiting for approval",
+                            subtitle = d.mySuggestions.joinToString(", ") { it.title },
+                            count = d.mySuggestions.size,
+                            body = {
+                                InboxRows {
+                                    d.mySuggestions.forEach { t ->
+                                        Column(Modifier.fillMaxWidth().clickable { onOpenTask(t.id) }.padding(vertical = 10.dp)) {
+                                            Text(t.title, style = MaterialTheme.typography.bodyLarge)
+                                            Text(
+                                                t.summary + (t.dueTime?.let { " by ${app.obey.ui.common.formatClock(it)}" } ?: ""),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     }
                                 }
@@ -755,8 +806,12 @@ fun TodayScreen(
     val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
         askLocation?.let { o -> vm.checkIn(o, afterAsking = true) }
     }
-    LaunchedEffect(askLocation) {
-        if (askLocation != null) locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+    if (askLocation != null) {
+        app.obey.ui.location.LocationDisclosure(
+            partners = session?.partners.orEmpty().joinToString(" and ") { it.displayName }.ifEmpty { null },
+            once = true,
+            onDismiss = vm::dismissLocationAsk,
+        ) { locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)) }
     }
 
     noting?.let { o -> DoneDialog(o, onDismiss = { noting = null }, sendTo = askWho, onDone = { note, mood, entry -> vm.complete(o, note, mood, entry); noting = null }) }
@@ -797,7 +852,7 @@ fun TodayScreen(
         // When they got home, on the night's own evening: a time well after curfew is the night before's small hours.
         val due = app.obey.ui.common.parseInstant(n.dueAt).atZone(java.time.ZoneId.systemDefault())
         val state = androidx.compose.material3.rememberTimePickerState(initialHour = due.hour, initialMinute = due.minute)
-        androidx.compose.material3.AlertDialog(
+        Sheet(
             onDismissRequest = { wasHome = null },
             title = { Text("${session?.nameOf(n.assigneeId) ?: "They"} was home by") },
             text = { androidx.compose.material3.TimePicker(state = state) },

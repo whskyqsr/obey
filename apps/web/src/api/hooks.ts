@@ -298,7 +298,7 @@ export function useDisconnectAiApp(rel: string) {
 export function useUpdateRelationship(rel: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Partial<Pick<Relationship, "name" | "reschedulePolicy" | "weeklyDelayAllowance" | "subNotes" | "proofDays" | "anytimeReminder" | "dates">> & { features?: Partial<Features> }) =>
+    mutationFn: (body: Partial<Pick<Relationship, "name" | "reschedulePolicy" | "weeklyDelayAllowance" | "subNotes" | "subTasks" | "proofDays" | "anytimeReminder" | "dates">> & { features?: Partial<Features> }) =>
       api<Relationship>(`/relationships/${rel}`, { method: "PATCH", body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.me }),
   });
@@ -351,6 +351,16 @@ export function useSendDrafts(rel: string) {
   const invalidate = useInvalidateRel(rel);
   return useMutation({
     mutationFn: (ids?: string[]) => api<Task[]>(`/relationships/${rel}/tasks/send`, { method: "POST", body: ids ? { ids } : {} }),
+    onSuccess: () => invalidate(),
+  });
+}
+
+/** A Dominant approves or declines a task a submissive suggested. */
+export function useDecideSuggestion(rel: string) {
+  const invalidate = useInvalidateRel(rel);
+  return useMutation({
+    mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note?: string | null }) =>
+      api<Task>(`/tasks/${id}/suggestion`, { method: "POST", body: { approve, note: note || null } }),
     onSuccess: () => invalidate(),
   });
 }

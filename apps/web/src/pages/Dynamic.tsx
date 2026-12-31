@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useCreateInvite, useDeleteRelationship, useLeaveRelationship, useMoods, useUpdateRelationship } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import type { DynamicDate, Features, Invite, Member, Relationship, ReschedulePolicy, Role } from "../api/types";
+import type { DynamicDate, Features, Invite, Member, Relationship, ReschedulePolicy, Role, SubTasks } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { CollarIcon } from "../components/CollarIcon";
 import { DynamicHero } from "../components/DynamicHero";
@@ -515,6 +515,7 @@ function DeleteDynamicDialog({ onClose }: { onClose(): void }) {
     <Dialog
       open
       onClose={onClose}
+      sheetOnMobile={false}
       title="Delete this dynamic?"
       actions={
         <>
@@ -769,6 +770,11 @@ export function HowItWorksPage() {
     { value: "request", label: `${subName} may ask`, supporting: isDom ? "You approve or decline" : "A Dominant approves or declines" },
     { value: "allowance", label: "Weekly allowance", supporting: "Free delays each week, more need a yes" },
   ];
+  const taskOptions: { value: SubTasks; label: string; supporting?: string }[] = [
+    { value: "off", label: "Dominant only" },
+    { value: "ask", label: `${subName} may suggest their own`, supporting: isDom ? "You approve, change or decline each one" : "A Dominant approves each one first" },
+    { value: "on", label: `${subName} may add their own`, supporting: isDom ? "You're told about each one" : "A Dominant is told about each one" },
+  ];
   const saveAllowance = () => {
     const n = Math.max(0, Math.min(50, Math.trunc(Number(allowance) || 0)));
     if (n !== rel.weeklyDelayAllowance) patch({ reschedulePolicy: "allowance", weeklyDelayAllowance: n });
@@ -811,6 +817,18 @@ export function HowItWorksPage() {
               />
             </div>
           )}
+        </Group>
+        <Label>Adding tasks</Label>
+        <Group>
+          {taskOptions.map((o) => (
+            <Row
+              key={o.value}
+              leading={<Diamond state={rel.subTasks === o.value ? "done" : "open"} className="mx-1" />}
+              headline={o.label}
+              supporting={o.supporting}
+              onClick={isDom && rel.subTasks !== o.value ? () => patch({ subTasks: o.value }) : undefined}
+            />
+          ))}
         </Group>
         <Label>Reminders</Label>
         <Group>

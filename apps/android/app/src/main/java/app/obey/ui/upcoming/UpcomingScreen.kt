@@ -285,8 +285,8 @@ fun UpcomingScreen(
                         }
                         if (isOpen) {
                             dayItems(day, occs, events, occurrenceRow, planRow, planChip)
-                            if (canManage && !day.isBefore(today)) item(key = "add-$day") {
-                                TextButton(onClick = { onNewTask(day) }, modifier = Modifier.padding(start = 64.dp)) { Text("Add a task") }
+                            if (session?.addsTasks == true && !day.isBefore(today)) item(key = "add-$day") {
+                                TextButton(onClick = { onNewTask(day) }, modifier = Modifier.padding(start = 64.dp)) { Text(if (session.suggestsTasks) "Suggest a task" else "Add a task") }
                             }
                         }
                         item(key = "rule-$day") { HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant) }

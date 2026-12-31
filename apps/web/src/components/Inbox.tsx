@@ -22,14 +22,14 @@ import {
 } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { CalendarEvent, DelayUsed, LibraryChange, RescheduleRequest, Update } from "../api/types";
-import { addDays, fmtDateTime, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
+import { addDays, fmtClock, fmtDateTime, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useNeedsYou } from "../lib/today";
 import { Clash } from "./CurfewStrip";
 import { useNoteAfter } from "./DecisionNote";
 import { EventDialog, PauseAnswer, eventOn, eventWhen, repeatLine } from "./EventDialog";
 import { MOOD_LABELS } from "./Mood";
-import { MoodRow, RedemptionCard, SceneCheckRow } from "./NeedsYou";
+import { MoodRow, RedemptionCard, SceneCheckRow, SuggestionCard } from "./NeedsYou";
 import { MissActions, MissCard, RowGroup, TaskRow } from "./TaskRow";
 import { Button, Dialog, Icon, IconButton, TextField, cx, useSnackbar } from "./ui";
 
@@ -133,6 +133,42 @@ export function TodayInbox() {
         </div>
       ),
       cards: list.map((o) => <ReviewCard key={o.id} o={o} />),
+    });
+  }
+  if (needs.suggestions.length) {
+    const list = needs.suggestions;
+    groups.push({
+      key: "suggestions",
+      icon: "lightbulb",
+      tone: "primary",
+      title: plural(list.length, "suggested task"),
+      sub: names(list.map((t) => t.title)),
+      count: list.length,
+      cards: list.map((t) => <SuggestionCard key={t.id} t={t} />),
+    });
+  }
+  if (needs.mySuggestions.length) {
+    const list = needs.mySuggestions;
+    groups.push({
+      key: "mySuggestions",
+      icon: "lightbulb",
+      tone: "neutral",
+      title: list.length === 1 ? "Your suggestion is waiting for approval" : `${plural(list.length, "suggestion")} waiting for approval`,
+      sub: names(list.map((t) => t.title)),
+      count: list.length,
+      body: (
+        <RowGroup>
+          {list.map((t) => (
+            <Link key={t.id} to="/tasks/$taskId" params={{ taskId: t.id }} className="state-layer state-row flex min-h-14 flex-col justify-center py-2">
+              <span className="text-body-large text-on-surface">{t.title}</span>
+              <span className="text-body-medium text-on-surface-variant">
+                {t.summary}
+                {t.dueTime ? ` by ${fmtClock(t.dueTime)}` : ""}
+              </span>
+            </Link>
+          ))}
+        </RowGroup>
+      ),
     });
   }
   if (isDom && needs.missed.length) {
