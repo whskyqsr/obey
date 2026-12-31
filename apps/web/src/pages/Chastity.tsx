@@ -5,6 +5,8 @@ import { LockCard, StartLockDialog, eventText, fmtLockTime, fmtSpan, fmtWhen, lo
 import { Button, ErrorBox, Loading, PageHeader, cx } from "../components/ui";
 import { fmtDateTime } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { ChastityScreen } from "../screens/ChastityScreen";
 
 /** Hairline rows under a small heading, as in the mockups' HISTORY. */
 function Rows({ title, children }: { title: string; children: React.ReactNode[] }) {
@@ -59,6 +61,10 @@ function PastLock({ l }: { l: ChastityLock }) {
 }
 
 export function ChastityPage() {
+  return isWarm ? <ChastityScreen /> : <LettersChastityPage />;
+}
+
+function LettersChastityPage() {
   const { rel, me, isDom, memberName } = useRel();
   const readOnly = useReadOnly();
   const view = useChastity(rel.id, true);
