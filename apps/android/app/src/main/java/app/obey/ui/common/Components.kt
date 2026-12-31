@@ -307,7 +307,7 @@ fun PageHeader(
             maxLines = 2,
             modifier = Modifier.padding(horizontal = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp).semantics { heading() },
         )
-        if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp, end = 16.dp, top = 4.dp))
         if (tabs != null) Box(Modifier.padding(start = 16.dp, top = 16.dp)) { tabs() }
         androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp))
     }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -409,6 +410,25 @@ fun TextInput(value: String, onValueChange: (String) -> Unit, label: String, num
             }
         },
     )
+}
+
+/**
+ * A field that picks from a list or a time: looks like [TextInput], shows [value] with a down arrow, and [onClick] opens
+ * a [Panel] of choices or a time picker. Put it in a [Field] for its label. Same as the web `SelectBox`.
+ */
+@Composable
+fun SelectBox(value: String, onClick: () -> Unit, label: String, placeholder: String? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+            .semantics { contentDescription = "$label: ${value.ifEmpty { placeholder ?: "" }}" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(value.ifEmpty { placeholder ?: "" }, style = KitType.row, color = if (value.isEmpty()) c.outline else c.onSurface, modifier = Modifier.weight(1f))
+        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = c.outline)
+    }
 }
 
 /** Yes/no settings in one card. Put [SwitchRow]s in it with [RowDivider] between. */

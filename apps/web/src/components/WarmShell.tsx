@@ -76,6 +76,10 @@ function placeOf(pathname: string, sections: WarmDest[], points: boolean): { tab
   if (points && pathname === W_REWARDS.to) return { tab: W_REWARDS, top: true };
   if (points && pathname === W_CONSEQUENCES.to) return { tab: W_REWARDS, top: false };
   if (UNDER_MORE.includes(pathname) || sections.some((d) => d.to === pathname) || pathname === W_SETTINGS.to) return { tab: W_MORE, top: false };
+  // A page inside a More section (a note, a protocol, a scene, Limits' questions) sits under More too, with a back arrow.
+  const first = `/${pathname.split("/")[1] ?? ""}`;
+  if (first !== "/tasks" && (UNDER_MORE.includes(first) || sections.some((d) => d.to === first) || first === W_SETTINGS.to || first === "/kit"))
+    return { tab: W_MORE, top: false };
   return null;
 }
 
