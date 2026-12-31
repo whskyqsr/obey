@@ -52,5 +52,5 @@ shot sub-scenes
 tap Log a scene
 shot sub-scene-log
 back
-tapc Rope, light
+tapc Anniversary
 shot sub-scene
