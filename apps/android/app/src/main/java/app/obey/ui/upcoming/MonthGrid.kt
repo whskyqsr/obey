@@ -44,7 +44,7 @@ import java.util.Locale
  * day is filled in ink; days outside the month are left blank. Tapping a day lists it below.
  */
 @Composable
-fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, @Suppress("UNUSED_PARAMETER") rel: Relationship?, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, rel: Relationship?, onSelect: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val month = data.anchor.month
     val now = Instant.now()
@@ -78,7 +78,7 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, @Suppr
                             Modifier
                                 .size(48.dp, 52.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (on) colors.onSurface else Color.Transparent)
+                                .background(if (on) (if (app.obey.ui.theme.Design.warm) colors.primary else colors.onSurface) else Color.Transparent)
                                 .clickable { onSelect(d) }
                                 .semantics(mergeDescendants = true) {
                                     contentDescription = label
@@ -91,12 +91,19 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, @Suppr
                                 "${d.dayOfMonth}",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
                                 color = when {
+                                    on && app.obey.ui.theme.Design.warm -> colors.onPrimary
                                     on -> colors.surface
                                     d == today -> colors.primary
                                     else -> colors.onSurface
                                 },
                             )
-                            Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            if (app.obey.ui.theme.Design.warm) {
+                                // Round 3 (board 058): a red dot only for a missed day, and a line for plans.
+                                Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (monthState(items, now) == app.obey.ui.common.DiamondState.Owed) Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) colors.onPrimary else colors.error))
+                                }
+                                Box(Modifier.width(28.dp).height(3.dp).clip(MaterialTheme.shapes.extraSmall).background(if (plans.isEmpty()) Color.Transparent else if (on) colors.onPrimary else app.obey.ui.plans.planTone(plans.first(), rel).dot))
+                            } else Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 monthState(items, now)?.let { st ->
                                     if (on) Box(Modifier.size(5.dp).rotate(45f).background(colors.surface)) else Diamond(st, size = 6.dp)
                                 }
