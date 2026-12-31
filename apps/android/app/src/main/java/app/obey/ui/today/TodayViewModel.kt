@@ -17,6 +17,7 @@ import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
 import app.obey.api.RescheduleDayInput
 import app.obey.api.RescheduleInput
+import app.obey.api.RescheduleResult
 import app.obey.api.RescheduleRequest
 import app.obey.api.ReviewOccurrenceInput
 import app.obey.api.TaskStreak
@@ -698,6 +699,31 @@ class TodayViewModel @Inject constructor(
             if (result.applied) "Moved to ${formatDue(result.occurrence.dueAt)}"
             else "Extension requested; waiting for approval"
         )
+        refresh()
+    }
+
+    /** A one-tap move (round 3), for the screen's snackbar with Undo. */
+    private val _moved = MutableStateFlow<Pair<Occurrence, RescheduleResult>?>(null)
+    val moved: StateFlow<Pair<Occurrence, RescheduleResult>?> = _moved
+    fun movedShown() { _moved.value = null }
+
+    /** More time in one tap: this one occurrence, counted from now if it's already overdue. */
+    fun quickMove(o: Occurrence, minutes: Long) = action {
+        val from = maxOf(app.obey.ui.common.parseInstant(o.dueAt), Instant.now())
+        val result = api.reschedule(o.id, RescheduleInput(dueAt = from.plusSeconds(minutes * 60).toString()))
+        _moved.value = o to result
+        refresh()
+    }
+
+    fun undoMove(requestId: String) = action {
+        api.undoReschedule(requestId)
+        refresh()
+    }
+
+    /** A Dominant pauses a task from its panel on Today. */
+    fun pauseTask(taskId: String) = action {
+        api.pauseTask(taskId)
+        say("Paused")
         refresh()
     }
 

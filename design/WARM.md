@@ -54,7 +54,7 @@ pages must not assume one navigation (back links, where + and Calendar live, Us 
 | Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | done | done (tablet keeps the rail for now) |
 | Sign in, setup list, invite, app lock, solo | 001–011 | — | — |
 | Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | done (Needs you heading still to do) | done, not run on a device |
-| Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | — | — |
+| Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
 | Safe call | 041–043 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | — | — |
 | All tasks, task page, history, pause | 051–055, 123 | — | — |

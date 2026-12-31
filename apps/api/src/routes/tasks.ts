@@ -44,6 +44,7 @@ import {
   materializeSeries,
   resumeSeries,
   requestReschedule,
+  undoReschedule,
   reviewOccurrence,
   tickStep,
   delaysLeft,
@@ -861,6 +862,16 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       request: rescheduleDto(result.request, current!.title),
       occurrence: occurrenceDto(result.occurrence, current!),
     };
+  });
+
+  // Undo straight after a one-tap move or ask, by the person who made it.
+  app.post<{ Params: { id: string } }>("/reschedules/:id/undo", async (req) => {
+    const [r] = await db.select().from(reschedules).where(eq(reschedules.id, req.params.id));
+    if (!r) throw new HttpError(404, "not found");
+    await requireMember(db, r.relationshipId, req.user.id);
+    const occ = await db.transaction((tx) => undoReschedule(tx, req.params.id, req.user.id, deps.now()));
+    const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, occ.seriesId));
+    return occurrenceDto(occ, series!);
   });
 
   // Skipping one due date: it drops off Today and the calendar but stays in the task's history (a miss becomes excused).

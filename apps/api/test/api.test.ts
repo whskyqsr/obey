@@ -953,6 +953,29 @@ describe("rescheduling", () => {
     expect((await sub.post(`/occurrences/${second.id}/reschedule`, { delayHours: 24 })).body.applied).toBe(false);
   });
 
+  it("undoes a one-tap move and gives the delay back", async () => {
+    const { sub, dom, relId, first } = await withTask("allowance", 1);
+    const moved = await sub.post(`/occurrences/${first.id}/reschedule`, { delayHours: 1 });
+    expect(moved.body.applied).toBe(true);
+    expect((await dom.post(`/reschedules/${moved.body.request.id}/undo`, {})).status).toBe(404);
+    const back = await sub.post(`/reschedules/${moved.body.request.id}/undo`, {});
+    expect(back.status).toBe(200);
+    expect(back.body.dueAt).toBe(first.dueAt);
+    // The allowance is whole again, so the next move applies too.
+    expect((await sub.post(`/occurrences/${first.id}/reschedule`, { delayHours: 1 })).body.applied).toBe(true);
+    // A request can be taken back as well, and too late is too late.
+    await dom.patch(`/relationships/${relId}`, { reschedulePolicy: "request" });
+    const [second] = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-19&to=2026-10-19`)).body;
+    const asked = await sub.post(`/occurrences/${second.id}/reschedule`, { delayHours: 1 });
+    expect(asked.body.applied).toBe(false);
+    expect((await sub.post(`/reschedules/${asked.body.request.id}/undo`, {})).status).toBe(200);
+    expect((await dom.get(`/relationships/${relId}/reschedules?status=requested`)).body).toHaveLength(0);
+    const again = await sub.post(`/occurrences/${second.id}/reschedule`, { delayHours: 1 });
+    ctx.clock.now = new Date(ctx.clock.now.getTime() + 3 * 60_000);
+    expect((await sub.post(`/reschedules/${again.body.request.id}/undo`, {})).status).toBe(409);
+    ctx.clock.now = new Date("2026-10-16T12:00:00Z");
+  });
+
   it("moves this and following occurrences", async () => {
     const { dom, relId, first } = await withTask("dominant_only");
     const res = await dom.post(`/occurrences/${first.id}/reschedule`, { scope: "following", delayHours: 24 });

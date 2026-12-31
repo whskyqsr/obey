@@ -814,6 +814,33 @@ export async function applyReschedule(db: Tx, series: Series, occ: Occurrence, s
   return first;
 }
 
+/** How long after a one-tap "More time" its Undo still works. */
+export const RESCHEDULE_UNDO_MS = 2 * 60_000;
+
+/**
+ * Takes back your own one-tap move straight after it (round 3's Undo): the deadline goes back and the row is deleted,
+ * so a delay from the weekly allowance is given back and a request disappears from the Dominant's list. Only for a move
+ * of this one occurrence, made in the last two minutes, that was still before its deadline.
+ */
+export async function undoReschedule(db: Tx, rescheduleId: string, userId: string, now: Date) {
+  const [r] = await db.select().from(reschedules).where(eq(reschedules.id, rescheduleId));
+  if (!r || r.requestedBy !== userId) throw new HttpError(404, "not found");
+  if (r.kind !== "move" || r.scope !== "this" || r.groupId) throw new HttpError(409, "only a single move can be undone");
+  if (r.status !== "applied" && r.status !== "requested") throw new HttpError(409, `request is ${r.status}`);
+  if (now.getTime() - r.createdAt.getTime() > RESCHEDULE_UNDO_MS) throw new HttpError(409, "too late to undo");
+  if (r.fromDueAt.getTime() <= now.getTime()) throw new HttpError(409, "the old deadline has passed");
+  const [occ] = await db.select().from(occurrences).where(eq(occurrences.id, r.occurrenceId));
+  if (!occ || occ.status !== "pending") throw new HttpError(409, "the task has changed since");
+  let current = occ;
+  if (r.status === "applied") {
+    if (occ.dueAt.getTime() !== r.toDueAt.getTime()) throw new HttpError(409, "the deadline has changed since");
+    const [back] = await db.update(occurrences).set({ dueAt: r.fromDueAt, reminderSentAt: null }).where(eq(occurrences.id, occ.id)).returning();
+    current = back!;
+  }
+  await db.delete(reschedules).where(eq(reschedules.id, r.id));
+  return current;
+}
+
 /**
  * Whether the actor's reschedule applies directly. Dominants and switches always may; submissives
  * follow the relationship's policy. Under `allowance`, a whole-day request counts as one delay.
@@ -875,6 +902,7 @@ export async function requestReschedule(
       reason: change.reason ?? null,
       status: direct ? "applied" : "requested",
       usedAllowance,
+      createdAt: now,
       decidedBy: direct ? actor.userId : null,
       decidedAt: direct ? now : null,
     })

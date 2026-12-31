@@ -137,6 +137,11 @@ fun TodayScreen(
     }
 
     var rescheduling by remember { mutableStateOf<Occurrence?>(null) }
+    // Round 3: a tap on a row opens its panel of actions, and More time opens the one-tap choices before the full sheet.
+    var panel by remember { mutableStateOf<Occurrence?>(null) }
+    var pickingTime by remember { mutableStateOf<Occurrence?>(null) }
+    val warmPanels = app.obey.ui.theme.Design.warm
+    val openRow: (Occurrence) -> Unit = { o -> if (warmPanels) panel = o else onOpenTask(o.seriesId) }
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     var running by remember { mutableStateOf<Occurrence?>(null) }
     var changing by remember { mutableStateOf<Occurrence?>(null) }
@@ -222,7 +227,7 @@ fun TodayScreen(
                         else -> null
                     }
                     SwipeableRow(start, end) {
-                        OccurrenceRow(o, nameFor(o), actions, onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId])
+                        OccurrenceRow(o, nameFor(o), actions, onOpen = { openRow(o) }, streak = d.streaks[o.seriesId])
                     }
                 }
 
@@ -268,7 +273,7 @@ fun TodayScreen(
                                         onApprove = { vm.review(o, true) },
                                         onSendBack = { sendingBack = o },
                                         onAddWord = { commenting = o },
-                                        onOpen = { onOpenTask(o.seriesId) },
+                                        onOpen = { openRow(o) },
                                         padded = false,
                                     )
                                 }
@@ -283,7 +288,7 @@ fun TodayScreen(
                                             onApprove = { vm.review(o, true) },
                                             onSendBack = { sendingBack = o },
                                             onAddWord = { commenting = o },
-                                            onOpen = { onOpenTask(o.seriesId) },
+                                            onOpen = { openRow(o) },
                                         )
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     }
@@ -360,14 +365,14 @@ fun TodayScreen(
                                         onExcuse = { vm.excuse(o) },
                                         onMarkDone = { if (o.isRitual || o.isCounted) { changingTo = OccurrenceStatus.Completed; changing = o } else vm.markDone(o) },
                                         onDropConsequence = if (o.missConsequence != null) ({ vm.dropConsequence(o) }) else null,
-                                        onOpen = { onOpenTask(o.seriesId) },
+                                        onOpen = { openRow(o) },
                                     )
                                 }
                             },
                             body = {
                                 InboxRows {
                                     d.recentMisses.forEach { o ->
-                                        OccurrenceRow(o, nameFor(o), OccurrenceActions(onExcuse = { vm.excuse(o) }, onConfirmMiss = { vm.confirmMiss(o) }, onDropConsequence = if (o.missConsequence != null) ({ vm.dropConsequence(o) }) else null, onComments = { commenting = o }), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId])
+                                        OccurrenceRow(o, nameFor(o), OccurrenceActions(onExcuse = { vm.excuse(o) }, onConfirmMiss = { vm.confirmMiss(o) }, onDropConsequence = if (o.missConsequence != null) ({ vm.dropConsequence(o) }) else null, onComments = { commenting = o }), onOpen = { openRow(o) }, streak = d.streaks[o.seriesId])
                                     }
                                 }
                             },
@@ -717,7 +722,7 @@ fun TodayScreen(
                                 by = if (!isDom) session?.partners?.firstOrNull()?.displayName else null,
                                 onDone = { if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) },
                                 onMoreTime = { rescheduling = o },
-                                onOpen = { onOpenTask(o.seriesId) },
+                                onOpen = { openRow(o) },
                             )
                         }
                     }
@@ -778,7 +783,7 @@ fun TodayScreen(
                     } else if (!warm && d.later.isNotEmpty()) {
                         item(key = "h-later") { SectionHeader("Later") }
                         items(d.later, key = { "l-" + it.first }) { (day, list) ->
-                            LaterDay(day, list) { o -> OccurrenceRow(o, if (splitMine && o.assigneeId == me) "yours" else nameFor(o), actionsFor(o), onOpen = { onOpenTask(o.seriesId) }, streak = d.streaks[o.seriesId]) }
+                            LaterDay(day, list) { o -> OccurrenceRow(o, if (splitMine && o.assigneeId == me) "yours" else nameFor(o), actionsFor(o), onOpen = { openRow(o) }, streak = d.streaks[o.seriesId]) }
                         }
                     }
                     item(key = "spacer") { androidx.compose.foundation.layout.Spacer(Modifier.padding(48.dp)) }
@@ -799,6 +804,13 @@ fun TodayScreen(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) vm.undoComplete(o)
+    } }
+
+    // A one-tap move gets Undo, which puts the deadline back and gives the delay back.
+    LaunchedEffect(vm) { vm.moved.filterNotNull().collectLatest { (o, r) ->
+        vm.movedShown()
+        val text = if (r.applied) "${o.title}, moved to ${formatDue(r.occurrence.dueAt)}." else "Asked for more time on ${o.title}."
+        if (snackbar.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) r.request?.let { vm.undoMove(it.id) }
     } }
 
     // A Dominant's skip gets Undo too, since a swipe is easy to make by accident.
@@ -823,12 +835,45 @@ fun TodayScreen(
     rescheduling?.let { o ->
         val mine = (state as? Load.Ready)?.value?.let { myOpenToday(it, session?.userId) }.orEmpty()
         val dueToday = parseInstant(o.dueAt).local().toLocalDate() == LocalDate.now()
-        RescheduleSheet(
+        val wholeDay: (() -> Unit)? = if (dueToday && mine.size > 1 && o.assigneeId == session?.userId) ({ dayTasks = mine }) else null
+        if (warmPanels) {
+            MoreTimePanel(o, session, onDismiss = { rescheduling = null }, onQuickMove = { vm.quickMove(o, it) }, onPickTime = { pickingTime = o }, onWholeDay = wholeDay)
+        } else {
+            RescheduleSheet(
+                o,
+                onDismiss = { rescheduling = null },
+                onSubmit = { vm.reschedule(o, it) },
+                session = session,
+                onWholeDay = wholeDay,
+            )
+        }
+    }
+    pickingTime?.let { o ->
+        RescheduleSheet(o, onDismiss = { pickingTime = null }, onSubmit = { vm.reschedule(o, it) }, session = session)
+    }
+    panel?.let { o ->
+        val me = session?.userId
+        val isDomHere = session?.canManage == true
+        TaskPanel(
             o,
-            onDismiss = { rescheduling = null },
-            onSubmit = { vm.reschedule(o, it) },
-            session = session,
-            onWholeDay = if (dueToday && mine.size > 1) ({ dayTasks = mine }) else null,
+            OccurrenceActions(
+                onComplete = if (o.assigneeId == me && !o.isPlaced && !o.isCounted) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
+                onUndo = if (o.assigneeId == me && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
+                onEditTask = if (isDomHere) ({ onEditTask(o.seriesId) }) else null,
+                onComments = { commenting = o },
+                onSkip = if (o.status == OccurrenceStatus.Pending && (o.assigneeId == me || isDomHere)) ({ vm.skip(o) }) else null,
+                skipAsks = !isDomHere,
+                onExcuse = { vm.excuse(o) },
+                onConfirmMiss = { vm.confirmMiss(o) },
+            ),
+            session,
+            onDismiss = { panel = null },
+            onQuickMove = { vm.quickMove(o, it) },
+            onPickTime = { pickingTime = o },
+            onDoneFor = if (isDomHere && o.assigneeId != me && !o.isPlaced && !o.isCounted) ({ vm.complete(o) }) else null,
+            onHistory = { onOpenTask(o.seriesId) },
+            onPause = if (isDomHere) ({ vm.pauseTask(o.seriesId) }) else null,
+            onSteps = if (o.isRitual && o.status == OccurrenceStatus.Pending && o.assigneeId == me) ({ running = o }) else null,
         )
     }
 
