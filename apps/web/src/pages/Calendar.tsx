@@ -160,14 +160,16 @@ export function CalendarPage() {
         }
         actions={
           isWarm && desk ? (
-            // Round 3 desktop (board 122): the range between the arrows, then All tasks and the week/month toggle.
+            // Round 3 desktop (board 122): "Current", then the range between the arrows, then All tasks and the
+            // week/month toggle. "Current" sits left of the arrows and the range has a fixed width, so the arrows never
+            // move under the cursor while you click through months or weeks.
             <>
+              {back}
               <span className="mr-2 flex items-center gap-1 text-row text-on-surface">
                 <IconButton icon="chevron_left" label={view === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} />
-                <span className="px-1 tabular-nums">{view === "month" ? fmtMonth(anchor) : range}</span>
+                <span className="w-40 text-center tabular-nums">{view === "month" ? fmtMonth(anchor) : range}</span>
                 <IconButton icon="chevron_right" label={view === "month" ? "Next month" : "Next week"} onClick={() => step(1)} />
               </span>
-              {back}
               <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} />
               <ViewToggle
                 value={view}
