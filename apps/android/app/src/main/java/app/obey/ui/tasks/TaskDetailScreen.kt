@@ -67,6 +67,7 @@ import app.obey.api.ObeyApi
 import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
 import app.obey.api.RescheduleInput
+import app.obey.api.Role
 import app.obey.api.Task
 import app.obey.api.TaskStats
 import app.obey.data.Session
@@ -205,6 +206,18 @@ class TaskDetailViewModel @Inject constructor(
         api.deleteTask(taskId)
         _deleted.trySend(Unit)
     }
+
+    /** A Dominant approves or declines the task a submissive suggested. */
+    fun decide(approve: Boolean, note: String? = null) = action {
+        val t = api.decideSuggestion(taskId, app.obey.api.DecideSuggestionInput(approve, note))
+        if (approve) {
+            say("Approved")
+            refresh()
+        } else {
+            say("Declined: ${t.title}")
+            _deleted.trySend(Unit)
+        }
+    }
 }
 
 /** One task: what it is, how it's going and what's due now. History and editing live under the ⋮ menu. */
@@ -242,6 +255,11 @@ fun TaskDetailScreen(
     var sendingBack by remember { mutableStateOf<Occurrence?>(null) }
     var changing by remember { mutableStateOf<Occurrence?>(null) }
     val title = (state as? Load.Ready)?.value?.task?.title.orEmpty()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val loaded = (state as? Load.Ready)?.value?.task
+    val editable = loaded != null && session?.canEditTask(loaded) == true
+    // A submissive takes back a suggestion rather than deleting a task.
+    val withdraw = loaded?.suggested == true && !canManage
 
     Scaffold(
         topBar = {
@@ -251,7 +269,7 @@ fun TaskDetailScreen(
                 navigationIcon = { app.obey.ui.common.BackLink("Back", onBack) },
                 actions = {
                     IconButton(onClick = { onHistory(vm.taskId) }) { Icon(Icons.Outlined.History, "History") }
-                    if (canManage) Box {
+                    if (editable) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "More options") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
@@ -259,15 +277,15 @@ fun TaskDetailScreen(
                                 leadingIcon = { Icon(Icons.Outlined.Edit, null) },
                                 onClick = { menu = false; onEdit(vm.taskId) },
                             )
-                            val paused = (state as? Load.Ready)?.value?.task?.pausedAt != null
-                            DropdownMenuItem(
+                            val paused = loaded?.pausedAt != null
+                            if (canManage && loaded?.suggested != true) DropdownMenuItem(
                                 text = { Text(if (paused) "Resume" else "Pause") },
                                 leadingIcon = { Icon(if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause, null) },
                                 onClick = { menu = false; vm.setPaused(!paused) },
                             )
                             run {
                                 DropdownMenuItem(
-                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text(if (withdraw) "Withdraw" else "Delete", color = MaterialTheme.colorScheme.error) },
                                     leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error) },
                                     onClick = { menu = false; confirmDelete = true },
                                 )
@@ -293,6 +311,7 @@ fun TaskDetailScreen(
                         if (task.approvalRequired) "approved by you" else null,
                         if (task.proofRequired) "with a photo" else null,
                         if (task.pausedAt != null) "paused" else null,
+                        if (task.suggested) "suggested" else null,
                     )
                     Text(
                         eyebrow.joinToString(" · ").uppercase(),
@@ -302,7 +321,32 @@ fun TaskDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Text(task.title, style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    if (task.pausedAt != null) {
+                    if (task.suggested) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            if (canManage) {
+                                app.obey.ui.today.SuggestionCard(
+                                    task,
+                                    who = session?.nameOf(task.createdBy) ?: "They",
+                                    busy = busy,
+                                    onApprove = { vm.decide(true) },
+                                    onChange = { onEdit(task.id) },
+                                    onDecline = { vm.decide(false, it) },
+                                    onPage = true,
+                                    padded = false,
+                                )
+                            } else {
+                                val dom = session?.relationship?.members?.firstOrNull { it.role != Role.Submissive && it.userId != session?.userId }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    app.obey.ui.common.Diamond(app.obey.ui.common.DiamondState.Waiting)
+                                    Text(
+                                        "Waiting for ${dom?.displayName ?: "a Dominant"} to approve it.",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    } else if (task.pausedAt != null) {
                         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "Paused since ${formatDate(parseInstant(task.pausedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())}.",
@@ -354,7 +398,7 @@ fun TaskDetailScreen(
                         }
                     }
 
-                    stats?.let { st ->
+                    stats?.takeIf { !task.suggested }?.let { st ->
                         Row(Modifier.padding(16.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             StatCard("done", st.rate?.let { "${Math.round(it * 100)}%" } ?: "–", "${st.done} of ${st.done + st.missed}", Modifier.weight(1f))
                             StatCard("streak", st.streak.toString(), "best ${st.bestStreak}", Modifier.weight(1f))
@@ -380,9 +424,9 @@ fun TaskDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this task?") },
-            text = { Text("Upcoming occurrences are removed. Finished ones stay in the history.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
+            title = { Text(if (withdraw) "Withdraw this suggestion?" else "Delete this task?") },
+            text = if (withdraw) null else ({ Text("Upcoming occurrences are removed. Finished ones stay in the history.") }),
+            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete() }) { Text(if (withdraw) "Withdraw" else "Delete", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }

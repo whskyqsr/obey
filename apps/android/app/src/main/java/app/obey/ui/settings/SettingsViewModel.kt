@@ -268,6 +268,11 @@ class SettingsViewModel @Inject constructor(
         say(if (on) "Notes turned on for them" else "Notes turned off for them")
     }
 
+    fun setSubTasks(mode: app.obey.api.SubTasks) = action {
+        val rel = sessions.requireRelationshipId()
+        sessions.onRelationshipChanged(api.updateRelationship(rel, UpdateRelationshipInput(subTasks = mode)))
+    }
+
     fun setFeatures(features: Features, confirmation: String) = action {
         val rel = sessions.requireRelationshipId()
         sessions.onRelationshipChanged(api.updateRelationship(rel, UpdateRelationshipInput(features = features)))

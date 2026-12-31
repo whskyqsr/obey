@@ -77,6 +77,10 @@ data class TodayData(
     val clashingPlans: List<CalendarEvent> = emptyList(),
     /** A Dominant with no tasks set yet gets a nudge towards the starter kits. */
     val noTasks: Boolean = false,
+    /** Tasks a submissive suggested, for a Dominant to approve, change or decline. */
+    val suggestions: List<app.obey.api.Task> = emptyList(),
+    /** The submissive's own suggestions, still waiting. */
+    val mySuggestions: List<app.obey.api.Task> = emptyList(),
 )
 
 @HiltViewModel
@@ -189,8 +193,10 @@ class TodayViewModel @Inject constructor(
         val reqs = async { api.reschedules(relId) }
         val streaks = async { runCatching { api.streaks(relId) }.getOrDefault(emptyList()) }
         val events = async { runCatching { api.events(relId, today.toString(), today.plusDays(1).toString()) }.getOrDefault(emptyList()) }
-        val noTasks = async { sessions.session?.canManage == true && runCatching { api.tasks(relId).isEmpty() }.getOrDefault(false) }
-        TodaySnapshot(Instant.now().toString(), occ.await(), reqs.await(), streaks.await(), events.await(), noTasks.await())
+        val tasks = async { runCatching { api.tasks(relId) }.getOrNull() }
+        val list = tasks.await()
+        val noTasks = sessions.session?.canManage == true && list?.isEmpty() == true
+        TodaySnapshot(Instant.now().toString(), occ.await(), reqs.await(), streaks.await(), events.await(), noTasks, list.orEmpty().filter { it.suggested && it.active })
     }
 
     private fun derive(snap: TodaySnapshot, pending: List<PendingCompletion>): TodayData {
@@ -223,6 +229,9 @@ class TodayViewModel @Inject constructor(
                 .values.toList(),
             streaks = snap.streaks.associateBy { it.taskId },
             noTasks = snap.noTasks,
+            // A Dominant answers suggestions; the submissive who made them sees them waiting.
+            suggestions = if (sessions.session?.canManage == true) snap.suggested.filter { it.createdBy != sessions.session?.userId } else emptyList(),
+            mySuggestions = if (sessions.session?.canManage == true) emptyList() else snap.suggested.filter { it.createdBy == sessions.session?.userId },
             clashingPlans = snap.events.filter {
                 // The server pads the range by a day; keep only today's and tomorrow's, and only ones not over yet.
                 it.conflictIds.isNotEmpty() && parseInstant(it.endsAt).isAfter(now) && (it.covers(today) || it.covers(today.plusDays(1)))
@@ -652,6 +661,16 @@ class TodayViewModel @Inject constructor(
     }
 
     /** "Approve all" on Today: each one in turn, then one snackbar. */
+    /** A Dominant approves or declines a task a submissive suggested. */
+    fun decideSuggestion(t: app.obey.api.Task, approve: Boolean, note: String? = null) = action {
+        try {
+            api.decideSuggestion(t.id, app.obey.api.DecideSuggestionInput(approve, note))
+            say(if (approve) "Approved: ${t.title}" else "Declined: ${t.title}")
+        } finally {
+            refresh()
+        }
+    }
+
     fun approveAll(list: List<Occurrence>) = action {
         try {
             list.forEach { api.review(it.id, ReviewOccurrenceInput(approve = true)) }

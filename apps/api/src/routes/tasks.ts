@@ -17,6 +17,7 @@ import {
   taskInput,
   tickStep as tickStepBody,
   sendDraftsInput,
+  decideSuggestionInput,
 } from "@obey/contracts";
 import { addDays, dueInstant, localDate } from "@obey/recurrence";
 import type { Deps } from "../app.js";
@@ -26,7 +27,7 @@ import { HttpError, forbidden, notFound, parsePatch } from "../errors.js";
 import { occurrenceDto, rescheduleDto, taskDto } from "../serialize.js";
 import { changeLockTime, openLock } from "../services/chastity.js";
 import { addComment } from "./comments.js";
-import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
+import { type Role, canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
 import { pausedTasks } from "../services/roleSwaps.js";
 import { activePause } from "../services/pauses.js";
 import { skippedByPlans, skippingPlans } from "../services/plans.js";
@@ -66,6 +67,29 @@ async function missConsequences(db: Tx, missedIds: string[]) {
     .where(and(inArray(taskSeries.causedByOccurrenceId, missedIds), eq(taskSeries.active, true), eq(occurrences.status, "pending")));
   return new Map(rows.map((r) => [r.causedBy!, r.title]));
 }
+/** What a submissive adds for themselves is just the task: points, penalties, consequences and rewards stay a Dominant's. */
+const OWN_TASK = { points: 0, missPenalty: 0, rewardId: null, consequenceId: null } as const;
+
+/**
+ * Whether a submissive may add tasks for themselves here (relationships.subTasks): "off", "ask" (each is a suggestion a
+ * Dominant approves first) or "on". Routes check it, so AI apps calling them as the submissive follow it too.
+ */
+async function subTaskMode(db: Tx, relationshipId: string) {
+  const [r] = await db.select({ subTasks: relationships.subTasks }).from(relationships).where(eq(relationships.id, relationshipId));
+  return r?.subTasks ?? "off";
+}
+
+/**
+ * A submissive changes or deletes a task only if they added it for themselves and it's still a suggestion, or the
+ * dynamic lets them add tasks straight away. Once a Dominant approves a suggestion it's theirs, so it can't be quietly dropped.
+ */
+async function requireOwnTask(db: Tx, series: typeof taskSeries.$inferSelect, member: { role: Role }, userId: string) {
+  if (canManage(member.role)) return;
+  const own = series.createdBy === userId && series.assigneeId === userId && !series.assignedConsequenceId && !series.curfewUntil;
+  if (own && (series.suggested || (await subTaskMode(db, series.relationshipId)) === "on")) return;
+  throw forbidden("only a Dominant can do this");
+}
+
 const STREAK_RECENT = 7;
 
 function validZone(zone: string) {
@@ -185,6 +209,18 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   }
   const horizon = (zone: string) => addDays(localDate(deps.now(), zone), deps.materializeDays);
 
+  /** Tells the Dominants when a submissive changes or deletes a task they added for themselves. */
+  async function toldOfOwnTask(series: typeof taskSeries.$inferSelect, verb: "changed" | "deleted", by: { id: string; displayName: string }) {
+    const doms = await managers(db, series.relationshipId, by.id);
+    const link: Record<string, string> = verb === "changed" ? { taskId: series.id } : {};
+    await notifier.send(doms, {
+      title: "Fealty",
+      body: `${by.displayName} ${verb} a task`,
+      data: { type: "task_added", relationshipId: series.relationshipId, ...link },
+      update: { relationshipId: series.relationshipId, byId: by.id, body: `${by.displayName} ${verb} “${series.title}”`, ...link },
+    });
+  }
+
   app.get<{ Params: { id: string } }>("/relationships/:id/tasks", async (req) => {
     const member = await requireMember(db, req.params.id, req.user.id);
     const rows = await db
@@ -228,9 +264,18 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     return sent.map(taskDto);
   });
 
+  /**
+   * A Dominant sets a task for anyone. A submissive may add one for themselves when the dynamic allows it: as a
+   * suggestion that waits in the Dominant's Needs you ("ask"), or straight away with the Dominant told ("on").
+   */
   app.post<{ Params: { id: string } }>("/relationships/:id/tasks", async (req, reply) => {
-    await requireManager(db, req.params.id, req.user.id);
-    const body = reminderFields(taskInput.parse(req.body));
+    const member = await requireMember(db, req.params.id, req.user.id);
+    const manager = canManage(member.role);
+    const mode = manager ? null : await subTaskMode(db, req.params.id);
+    if (mode === "off") throw forbidden("only a Dominant can do this");
+    const parsed = reminderFields(taskInput.parse(req.body));
+    const body = manager ? parsed : { ...parsed, ...OWN_TASK };
+    if (!manager && body.assigneeId !== req.user.id) throw forbidden("you can only add tasks for yourself");
     validZone(body.timezone);
     checkCount(body);
     await checkPlace(db, req.params.id, body);
@@ -238,15 +283,68 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     const series = await db.transaction(async (tx) => {
       const [s] = await tx
         .insert(taskSeries)
-        .values({ ...body, relationshipId: req.params.id, createdBy: req.user.id })
+        .values({ ...body, relationshipId: req.params.id, createdBy: req.user.id, suggested: mode === "ask" })
         .returning();
       await materializeSeries(tx, s!, horizon(s!.timezone), deps.now());
       return s!;
     });
-    if (series.assigneeId !== req.user.id)
+    if (mode) {
+      const name = req.user.displayName;
+      const doms = await managers(db, req.params.id, req.user.id);
+      // A suggestion waits in their Needs you, so it needs no update of its own; one that's already on does.
+      await notifier.send(
+        doms,
+        mode === "ask"
+          ? { title: "Fealty", body: `${name} suggested a task`, data: { type: "task_suggested", taskId: series.id, relationshipId: series.relationshipId } }
+          : {
+              title: "Fealty",
+              body: `${name} added a task`,
+              data: { type: "task_added", taskId: series.id, relationshipId: series.relationshipId },
+              update: { relationshipId: series.relationshipId, byId: req.user.id, body: `${name} added “${series.title}”`, taskId: series.id },
+            },
+      );
+    } else if (series.assigneeId !== req.user.id)
       await notifier.send([series.assigneeId], { title: "Fealty", body: "You have a new task", data: { type: "task_assigned", taskId: series.id } });
     reply.status(201);
     return taskDto(series);
+  });
+
+  /** A Dominant answers a task a submissive suggested: approved, it starts as set (from today at the earliest); declined, it goes. */
+  app.post<{ Params: { id: string } }>("/tasks/:id/suggestion", async (req) => {
+    const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
+    if (!series || !series.active) throw notFound();
+    await requireManager(db, series.relationshipId, req.user.id);
+    const { approve, note } = decideSuggestionInput.parse(req.body);
+    const decided = await db.transaction(async (tx) => {
+      const [s] = await tx
+        .update(taskSeries)
+        .set(approve ? { suggested: false, updatedAt: deps.now() } : { active: false, updatedAt: deps.now() })
+        .where(and(eq(taskSeries.id, series.id), eq(taskSeries.suggested, true), eq(taskSeries.active, true)))
+        .returning();
+      if (!s) throw new HttpError(409, "that suggestion has already been answered");
+      if (!approve) return s;
+      // A start that passed while it waited moves up to today, or tomorrow once today's time has gone, as kit tasks do.
+      const now = DateTime.fromJSDate(deps.now()).setZone(s.timezone);
+      const today = now.toISODate()!;
+      const start = s.schedule.start > today ? s.schedule.start : s.dueTime && s.dueTime <= now.toFormat("HH:mm") ? addDays(today, 1) : today;
+      const [moved] =
+        start === s.schedule.start ? [s] : await tx.update(taskSeries).set({ schedule: { ...s.schedule, start } }).where(eq(taskSeries.id, s.id)).returning();
+      await materializeSeries(tx, moved!, horizon(moved!.timezone), deps.now());
+      return moved!;
+    });
+    if (decided.createdBy !== req.user.id) {
+      const said = `${req.user.displayName} ${approve ? "approved" : "declined"} “${decided.title}”`;
+      const link: Record<string, string> = approve ? { taskId: decided.id } : {};
+      const push = {
+        title: "Fealty",
+        body: said,
+        data: { type: "task_suggestion_decided", relationshipId: decided.relationshipId, ...link },
+        update: { relationshipId: decided.relationshipId, byId: req.user.id, body: note ? `${said}: “${note}”` : said, ...link },
+      };
+      // Their words reach the lock screen only for someone who allows that; the update on Today always has them.
+      await sendWithWords(db, notifier, [decided.createdBy], push, note ? { ...push, body: `${said}: “${note}”` } : null);
+    }
+    return taskDto(decided);
   });
 
   /** A consequence handed out on its own becomes a one-off task, so it's done, missed and reviewed like any other. */
@@ -285,9 +383,13 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   app.patch<{ Params: { id: string } }>("/tasks/:id", async (req) => {
     const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
     if (!series) throw notFound();
-    await requireManager(db, series.relationshipId, req.user.id);
+    const member = await requireMember(db, series.relationshipId, req.user.id);
     if (series.curfewUntil) throw new HttpError(409, "change the curfew from Your dynamic");
-    const body = reminderFields(parsePatch(taskInput.partial(), req.body), series);
+    await requireOwnTask(db, series, member, req.user.id);
+    const manager = canManage(member.role);
+    const patch = reminderFields(parsePatch(taskInput.partial(), req.body), series);
+    if (!manager && patch.assigneeId !== undefined && patch.assigneeId !== req.user.id) throw forbidden("you can only add tasks for yourself");
+    const body = manager ? patch : { ...patch, ...OWN_TASK };
     if (body.timezone) validZone(body.timezone);
     checkCount({ ...series, ...body });
     await checkPlace(db, series.relationshipId, { ...series, ...body });
@@ -314,6 +416,8 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     // Handing a task to someone else tells them, as a new task would; a kit draft waits until it's sent.
     if (updated.assigneeId !== series.assigneeId && updated.assigneeId !== req.user.id && updated.active && !updated.draft)
       await notifier.send([updated.assigneeId], { title: "Fealty", body: "You have a new task", data: { type: "task_assigned", taskId: updated.id } });
+    // A submissive changing a task of their own that's already on tells the Dominant; a suggestion is still theirs to change.
+    if (!manager && !updated.suggested) await toldOfOwnTask(series, "changed", req.user);
     return taskDto(updated);
   });
 
@@ -366,8 +470,9 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   app.delete<{ Params: { id: string } }>("/tasks/:id", async (req, reply) => {
     const [series] = await db.select().from(taskSeries).where(eq(taskSeries.id, req.params.id));
     if (!series) throw notFound();
-    await requireManager(db, series.relationshipId, req.user.id);
+    const member = await requireMember(db, series.relationshipId, req.user.id);
     if (series.curfewUntil) throw new HttpError(409, "turn the curfew off from Your dynamic");
+    await requireOwnTask(db, series, member, req.user.id);
     await db.transaction(async (tx) => {
       await tx.update(taskSeries).set({ active: false, updatedAt: deps.now() }).where(eq(taskSeries.id, series.id));
       await tx
@@ -375,6 +480,8 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         .set({ status: "cancelled" })
         .where(and(eq(occurrences.seriesId, series.id), eq(occurrences.status, "pending")));
     });
+    // Withdrawing a suggestion needs no word; deleting a task that was on does.
+    if (!canManage(member.role) && !series.suggested && series.active) await toldOfOwnTask(series, "deleted", req.user);
     reply.status(204);
   });
 

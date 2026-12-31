@@ -31,6 +31,8 @@ data class TodaySnapshot(
     val streaks: List<TaskStreak> = emptyList(),
     val events: List<CalendarEvent> = emptyList(),
     val noTasks: Boolean = false,
+    /** Tasks a submissive suggested that a Dominant hasn't answered yet. */
+    val suggested: List<app.obey.api.Task> = emptyList(),
 )
 
 /** Balances and rewards as the Points widget last saw them. */

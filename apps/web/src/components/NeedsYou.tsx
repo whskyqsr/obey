@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useMarkRedeemed, useMoodSeen, useSceneCheckSeen } from "../api/hooks";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useDecideSuggestion, useMarkRedeemed, useMoodSeen, useSceneCheckSeen } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import type { LedgerEntry, Occurrence } from "../api/types";
-import { ago, fmtDateTime } from "../lib/dates";
+import type { LedgerEntry, Occurrence, Task } from "../api/types";
+import { ago, fmtClock, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import type { SceneCheckFor } from "../lib/today";
 import { SceneComments } from "../pages/Scenes";
@@ -175,5 +176,77 @@ export function RedeemedDialog({ e, onClose }: { e: LedgerEntry; onClose(): void
         <TextField label={`Note to ${who} (optional)`} value={note} onChange={(x) => setNote(x.target.value)} maxLength={500} />
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * A task a submissive suggested for themselves, as a sentence card for the Dominant: what it is and how often, then
+ * Approve, Change (the editor, which approves on save) and Decline with an optional line back.
+ */
+/** `onPage`: on the task's own page, which already names the task and whose it is, so the line just says it's a suggestion. */
+export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolean }) {
+  const { rel, memberName } = useRel();
+  const snack = useSnackbar();
+  const navigate = useNavigate();
+  const decide = useDecideSuggestion(rel.id);
+  const [declining, setDeclining] = useState(false);
+  const [note, setNote] = useState("");
+  const who = memberName(t.createdBy);
+  const answer = (approve: boolean) =>
+    decide.mutate(
+      { id: t.id, approve, note: approve ? null : note.trim() || null },
+      {
+        onSuccess: () => (setDeclining(false), snack(approve ? `Approved: ${t.title}` : `Declined: ${t.title}`)),
+        onError: (e) => snack(errorMessage(e)),
+      },
+    );
+  const when = `${t.summary.charAt(0).toLowerCase()}${t.summary.slice(1)}${t.dueTime ? ` by ${fmtClock(t.dueTime)}` : ""}`;
+  return (
+    <article className="flex flex-col gap-3">
+      {onPage ? (
+        <p className="flex items-center gap-3 text-body-large text-on-surface">
+          <Diamond state="waiting" />
+          Suggested {ago(t.createdAt)}.
+        </p>
+      ) : (
+        <p className="text-body-large text-on-surface">
+          {who} suggested{" "}
+          <Link to="/tasks/$taskId" params={{ taskId: t.id }} className="font-medium hover:underline">
+            {t.title}
+          </Link>
+          , {when}.<span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button busy={decide.isPending && !declining} onClick={() => answer(true)}>
+          Approve
+        </Button>
+        <Button variant="outlined" disabled={decide.isPending} onClick={() => navigate({ to: "/tasks/$taskId/edit", params: { taskId: t.id } })}>
+          Change
+        </Button>
+        <Button variant="text" className="-mr-2 ml-auto px-2!" disabled={decide.isPending} onClick={() => setDeclining(true)}>
+          Decline
+        </Button>
+      </div>
+      {declining && (
+        <Dialog
+          open
+          onClose={() => setDeclining(false)}
+          title={`Decline “${t.title}”`}
+          actions={
+            <>
+              <Button variant="text" onClick={() => setDeclining(false)}>
+                Cancel
+              </Button>
+              <Button busy={decide.isPending} onClick={() => answer(false)}>
+                Decline
+              </Button>
+            </>
+          }
+        >
+          <TextField label={`Note to ${who} (optional)`} value={note} onChange={(x) => setNote(x.target.value)} maxLength={500} />
+        </Dialog>
+      )}
+    </article>
   );
 }

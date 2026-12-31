@@ -153,6 +153,12 @@ class TaskEditorViewModel @Inject constructor(
     /** Weekday buttons follow the person's calendar. */
     val weekStart: java.time.DayOfWeek get() = sessions.session?.weekStart ?: java.time.DayOfWeek.SUNDAY
     val myId: String? get() = sessions.session?.userId
+    /** A submissive adding or changing a task of their own: just the task, as points and what happens if it's missed stay a Dominant's. */
+    val own: Boolean get() = sessions.session?.canManage != true
+    /** A submissive's new task, or one they're changing that's still a suggestion, waits for a Dominant's approval. */
+    fun asking(original: Task?): Boolean = own && (original?.suggested ?: (sessions.session?.suggestsTasks == true))
+    /** A Dominant changing a suggestion approves it as they save. */
+    fun approving(original: Task?): Boolean = !own && original?.suggested == true
 
     private val _data = MutableStateFlow<Load<EditorData>>(Load.Loading)
     val data: StateFlow<Load<EditorData>> = _data.asStateFlow()
@@ -183,13 +189,15 @@ class TaskEditorViewModel @Inject constructor(
         if (task != null) {
             _form.value = formFrom(task)
         } else {
-            // Default to a submissive partner, else myself.
-            val assignee = members.firstOrNull { it.role == Role.Submissive && it.userId != session.userId }
-                ?: members.firstOrNull { it.userId != session.userId && it.role != Role.Dominant }
-                ?: members.firstOrNull { it.userId == session.userId }
+            // Default to a submissive partner, else myself. A submissive only adds tasks for themselves.
+            val assignee = if (own) members.firstOrNull { it.userId == session.userId }
+                else members.firstOrNull { it.role == Role.Submissive && it.userId != session.userId }
+                    ?: members.firstOrNull { it.userId != session.userId && it.role != Role.Dominant }
+                    ?: members.firstOrNull { it.userId == session.userId }
             _form.update {
                 it.copy(
                     assigneeId = assignee?.userId.orEmpty(),
+                    points = if (own) "0" else it.points,
                     start = route.date?.let { d -> LocalDate.parse(d) } ?: LocalDate.now(),
                 )
             }
@@ -278,6 +286,7 @@ class TaskEditorViewModel @Inject constructor(
         action {
             if (original == null) api.createTask(sessions.requireRelationshipId(), input)
             else api.updateTask(original.id, input)
+            if (approving(original)) api.decideSuggestion(original!!.id, app.obey.api.DecideSuggestionInput(approve = true))
             _done.trySend(Unit)
         }
     }

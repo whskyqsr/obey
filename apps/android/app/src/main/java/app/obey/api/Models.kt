@@ -23,6 +23,14 @@ enum class Role {
     @SerialName("switch") Switch,
 }
 
+/** Whether a submissive may add tasks for themselves: no, as suggestions a Dominant approves first, or straight away. */
+@Serializable
+enum class SubTasks {
+    @SerialName("off") Off,
+    @SerialName("ask") Ask,
+    @SerialName("on") On,
+}
+
 @Serializable
 enum class ReschedulePolicy {
     @SerialName("dominant_only") DominantOnly,
@@ -183,6 +191,7 @@ data class Relationship(
     val features: Features = Features(),
     /** Whether a submissive may write notes of their own. */
     val subNotes: Boolean = true,
+    val subTasks: SubTasks = SubTasks.Off,
     /** Proof photos are deleted this many days after their task is settled; null keeps them. */
     val proofDays: Int? = null,
     /** When tasks with no due time are reminded about on their day, local "HH:mm"; a Dominant sets it. */
@@ -322,6 +331,7 @@ data class UpdateRelationshipInput(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val weeklyDelayAllowance: Int? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val features: Features? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val subNotes: Boolean? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val subTasks: SubTasks? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val anytimeReminder: String? = null,
     /** The whole list, replacing what's stored. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dates: List<DynamicDate>? = null,
@@ -343,6 +353,10 @@ data class CountChange(val by: Int? = null, val to: Int? = null)
 
 @Serializable
 data class TickStepInput(val stepId: String, val done: Boolean)
+
+/** A Dominant's answer to a task a submissive suggested, with a line back if they like. */
+@Serializable
+data class DecideSuggestionInput(val approve: Boolean, val note: String? = null)
 
 @Serializable
 data class TaskInput(
@@ -423,6 +437,8 @@ data class Task(
     val pausedAt: String? = null,
     /** Added from a kit, waiting for the Dominant to look it over and send it; only they see it until then. */
     val draft: Boolean = false,
+    /** A submissive suggested it for themselves; nothing comes due until a Dominant approves it. */
+    val suggested: Boolean = false,
     val createdBy: String,
     val createdAt: String,
 ) {

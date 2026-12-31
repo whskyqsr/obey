@@ -27,7 +27,7 @@ const byDue = (a: Occurrence, b: Occurrence) => a.dueAt.localeCompare(b.dueAt);
 const dueDay = (o: Occurrence) => localDateOf(new Date(o.dueAt));
 
 export function TodayPage({ selected, renderTask }: { selected?: string; renderTask?(id: string, close: () => void): ReactNode }) {
-  const { me, isDom, solo, rel, memberName } = useRel();
+  const { me, isDom, solo, rel, memberName, addsTasks } = useRel();
   const navigate = useNavigate();
   const t = today();
   const occ = useTodayOccurrences();
@@ -100,7 +100,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
           ? "All done for today."
           : `${cap(tasks(myLeft))} left ${tonight}.`;
   const newTask = () => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } });
-  useRowShortcuts(isDom ? newTask : undefined);
+  useRowShortcuts(addsTasks ? newTask : undefined);
 
   return (
     <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
@@ -208,7 +208,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
             {wide && occ.data && <ShortcutHints dom={isDom} />}
             <DayRescheduleSheet tasks={myOpenToday} open={daySheet} onClose={() => setDaySheet(false)} />
             {/* On phones the + in the tab bar starts a task. */}
-            {isDom && <Fab icon="add" label="New task" onClick={newTask} className="max-md:hidden" />}
+            {addsTasks && <Fab icon="add" label={isDom || rel.subTasks === "on" ? "New task" : "Suggest a task"} onClick={newTask} className="max-md:hidden" />}
           </div>
           {wide && (
             <aside

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useLibrary, usePlaces, useSaveTask, useTasks } from "../api/hooks";
+import { useDecideSuggestion, useLibrary, usePlaces, useSaveTask, useTasks } from "../api/hooks";
 import { PlaceDialog } from "../components/PlaceMap";
 import { AskLocationButton } from "./Places";
 import { errorMessage } from "../api/client";
@@ -13,7 +13,7 @@ import { type PickerState, defaultPicker, fromSchedule, preview, toSchedule } fr
 import { browserTimeZone, fmtClock, fmtDate, localDateOf, today } from "../lib/dates";
 import { addDays } from "@obey/recurrence";
 import { useMediaQuery } from "../lib/useMediaQuery";
-import { ROLE_LABEL, useRel } from "../lib/relationship";
+import { ROLE_LABEL, canEditTask, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 
 interface Form {
@@ -212,15 +212,18 @@ const dueDaysLabel = (d: number) => (d === 0 ? "Same day" : d === 1 ? "Next day"
 const num = (v: string) => (v === "" ? NaN : Number(v));
 
 export function TaskEditorPage({ taskId, start }: { taskId: string; start?: string }) {
-  const { rel, isDom, me } = useRel();
+  const state = useRel();
+  const { rel, isDom, me, addsTasks } = state;
   const tasks = useTasks(rel.id);
   const isNew = taskId === "new";
   const task = tasks.data?.find((t) => t.id === taskId);
   if (!isNew && tasks.isLoading) return <Loading />;
   if (!isNew && tasks.error) return <ErrorBox error={tasks.error} onRetry={() => tasks.refetch()} />;
   if (!isNew && !task) return <ErrorBox error="That task doesn't exist any more." />;
-  const defaultAssignee = rel.members.find((m) => m.role === "submissive" && m.userId !== me.user.id)?.userId ?? me.user.id;
-  return <Editor key={taskId} task={task} readOnly={!isDom} defaultAssignee={defaultAssignee} start={start} />;
+  // A submissive only ever adds tasks for themselves.
+  const defaultAssignee = isDom ? (rel.members.find((m) => m.role === "submissive" && m.userId !== me.user.id)?.userId ?? me.user.id) : me.user.id;
+  const readOnly = task ? !canEditTask(state, task) : !addsTasks;
+  return <Editor key={taskId} task={task} readOnly={readOnly} defaultAssignee={defaultAssignee} start={start} />;
 }
 
 /** "America/New_York" → "New York". */
@@ -267,17 +270,25 @@ const drafts = new Map<string, Form>();
 
 /** The editor (mockups 04, 52, 53 and desktop 14): the task as one sentence with tappable parts, then what else it asks. */
 function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readOnly: boolean; defaultAssignee: string; start?: string }) {
-  const { rel, features, memberName, solo, me } = useRel();
+  const { rel, features: allFeatures, memberName, solo, me, isDom } = useRel();
+  // What a submissive adds for themselves is just the task: points, what happens if it's missed and rewards stay a Dominant's.
+  const own = !isDom;
+  const features = own ? { ...allFeatures, points: false, consequences: false } : allFeatures;
+  const asking = own && (task ? !!task.suggested : rel.subTasks === "ask");
+  const approving = isDom && !!task?.suggested;
   const navigate = useNavigate();
   const snack = useSnackbar();
   const wide = useMediaQuery("(min-width: 1024px)");
   const save = useSaveTask(rel.id);
+  const decide = useDecideSuggestion(rel.id);
   const rewards = useLibrary(rel.id, "rewards");
   const consequences = useLibrary(rel.id, "consequences");
   const entryKey = useRouterState({ select: (s) => (s.location.state as { __TSR_key?: string }).__TSR_key });
   // The entry this editor opened on: the location changes before the editor goes, and the draft mustn't follow it.
   const [draftKey] = useState(() => (task ? undefined : entryKey));
-  const [form, setForm] = useState(() => (draftKey && drafts.get(draftKey)) || formFrom(task, defaultAssignee, start));
+  const [form, setForm] = useState(
+    () => (draftKey && drafts.get(draftKey)) || { ...formFrom(task, defaultAssignee, start), ...(own && !task ? { points: 0 } : {}) },
+  );
   useEffect(() => {
     if (draftKey) drafts.set(draftKey, form);
   }, [draftKey, form]);
@@ -310,7 +321,10 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
       { id: task?.id, input: toInput(form.quick ? { ...form, ...quickDeadline(form.quick) } : form) },
       {
         onSuccess: (saved) => {
-          snack(task ? "Task saved" : "Task created");
+          // Changing a suggestion and approving it is one step for the Dominant.
+          if (approving)
+            return decide.mutate({ id: saved.id, approve: true }, { onSuccess: () => (snack("Approved"), back()), onError: (err) => snack(errorMessage(err)) });
+          snack(task ? "Task saved" : asking ? "Suggested" : "Task created");
           dropDraft();
           if (task) back();
           else navigate({ to: "/tasks/$taskId", params: { taskId: saved.id }, replace: true });
@@ -339,7 +353,8 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   const missedPhrase =
     [features.points && penalty ? `−${penalty} points` : null, features.consequences ? consequence : null].filter(Boolean).join(" and ") || "nothing happens";
   const timePhrase = form.allDay ? "the end of the day" : fmtClock(form.dueTime || "00:00");
-  const giveLabel = task ? "Save" : mine || solo ? "Add it" : `Give to ${who}`;
+  const giveLabel = approving ? "Approve" : task ? "Save" : asking ? "Suggest it" : mine || solo ? "Add it" : `Give to ${who}`;
+  const heading = readOnly ? "Task" : task ? (approving ? "Suggested task" : "Edit task") : asking ? "Suggest a task" : "New task";
 
   const slot = (p: Panel, text: ReactNode, label: string) =>
     readOnly ? (
@@ -359,7 +374,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   const sentence = (
     <p className="font-serif text-[34px] leading-[1.25] tracking-[-0.01em] text-on-surface md:text-[44px] lg:text-[52px] lg:leading-[1.2]">
       {/* "For Alyssa: Tidying, every day by 9 PM": the title stands as a name, so it reads right whether it's a chore or an order. */}
-      For {!solo && rel.members.length > 1 ? slot("who", mine ? "you" : who, "Who it's for") : mine ? "you" : who}:{" "}
+      For {!solo && !own && rel.members.length > 1 ? slot("who", mine ? "you" : who, "Who it's for") : mine ? "you" : who}:{" "}
       <span className="inline-grid max-w-full align-baseline">
         <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden pr-1 whitespace-pre">
           {form.title || "what"}
@@ -639,7 +654,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   };
 
   const also: { key: string; label: string; on: boolean; toggle(): void; show: boolean }[] = [
-    { key: "approve", label: "I approve it", on: form.approvalRequired, toggle: () => set({ approvalRequired: !form.approvalRequired }), show: !solo },
+    { key: "approve", label: "I approve it", on: form.approvalRequired, toggle: () => set({ approvalRequired: !form.approvalRequired }), show: !solo && !own },
     {
       key: "photo",
       label: "Ask for a photo",
@@ -792,7 +807,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   );
 
   const actions = !readOnly && (
-    <Button type="submit" busy={save.isPending} disabled={!canSave} className={wide ? "h-12 px-7" : "h-12 w-full"}>
+    <Button type="submit" busy={save.isPending || decide.isPending} disabled={!canSave} className={wide ? "h-12 px-7" : "h-12 w-full"}>
       {giveLabel}
     </Button>
   );
@@ -801,7 +816,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
     return (
       <form onSubmit={submit} className="grid min-h-dvh grid-cols-[minmax(0,1fr)_360px]">
         <div className="max-w-[880px] px-12 pt-10 pb-16">
-          <div className="eyebrow mb-4">{readOnly ? "Task" : task ? "Edit task" : "New task"}</div>
+          <div className="eyebrow mb-4">{heading}</div>
           <fieldset disabled={readOnly} className="contents">
             {main}
           </fieldset>
@@ -825,9 +840,9 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
         <button type="button" onClick={back} className="state-layer -ml-2 h-10 justify-self-start rounded-md px-2 text-body-large text-on-surface-variant">
           {readOnly ? "Back" : "Cancel"}
         </button>
-        <h1 className="text-title-medium text-on-surface">{readOnly ? "Task" : task ? "Edit task" : "New task"}</h1>
+        <h1 className="text-title-medium text-on-surface">{heading}</h1>
         <div className="justify-self-end">
-          {!task && !readOnly && <IconButton icon="stacks" label="Start from a kit" onClick={() => navigate({ to: "/kits" })} />}
+          {!task && !readOnly && !own && <IconButton icon="stacks" label="Start from a kit" onClick={() => navigate({ to: "/kits" })} />}
         </div>
       </header>
       <fieldset disabled={readOnly} className="px-4 pt-6 pb-32 md:px-6">

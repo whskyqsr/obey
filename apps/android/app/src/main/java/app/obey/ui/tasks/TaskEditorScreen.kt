@@ -164,9 +164,17 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                 Box(Modifier.weight(1f)) {
                     TextButton(onClick = onDone) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                Text(if (vm.isNew) "New task" else "Edit task", style = MaterialTheme.typography.titleMedium)
+                val original = (data as? Load.Ready)?.value?.original
+                Text(
+                    when {
+                        vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
+                        vm.approving(original) -> "Suggested task"
+                        else -> "Edit task"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (vm.isNew && onKits != null) IconButton(onClick = onKits) { Icon(Icons.Outlined.Layers, "Start from a kit") }
+                    if (vm.isNew && onKits != null && !vm.own) IconButton(onClick = onKits) { Icon(Icons.Outlined.Layers, "Start from a kit") }
                 }
             }
         },
@@ -182,7 +190,15 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).height(52.dp),
                 ) {
-                    Text(if (!vm.isNew) "Save" else if (mine || d.value.members.size == 1) "Add it" else "Give to $who")
+                    Text(
+                        when {
+                            vm.approving(d.value.original) -> "Approve"
+                            !vm.isNew -> "Save"
+                            vm.asking(null) -> "Suggest it"
+                            mine || d.value.members.size == 1 -> "Add it"
+                            else -> "Give to $who"
+                        },
+                    )
                 }
             }
         },
@@ -192,7 +208,8 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
             Load.Loading -> LoadingBox(Modifier.padding(padding))
             is Load.Failed -> ErrorBox(d.message, vm::load, Modifier.padding(padding))
             is Load.Ready -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val features = LocalFeatures.current
+                // Points and what happens if it's missed stay a Dominant's.
+                val features = LocalFeatures.current.let { if (vm.own) it.copy(points = false, consequences = false) else it }
                 val members = d.value.members
                 val solo = members.size == 1
                 val mine = form.assigneeId == vm.myId
@@ -229,7 +246,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                         // whether it's a chore ("Dishes") or an order ("Write lines").
                         val whom = if (who == "You") "you" else who
                         add("For ")
-                        if (!solo && members.size > 1) add(Panel.Who to whom) else add(whom)
+                        if (!solo && !vm.own && members.size > 1) add(Panel.Who to whom) else add(whom)
                         add(": ")
                         add(Panel.Title to form.title.ifBlank { "what" })
                         if (form.counted) { add(", "); add(Panel.Count to bounds) }
@@ -413,7 +430,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
 
                     Eyebrow("Also")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!solo) LettersChip("I approve it", form.approvalRequired, { vm.update { it.copy(approvalRequired = !it.approvalRequired) } }, check = true)
+                        if (!solo && !vm.own) LettersChip("I approve it", form.approvalRequired, { vm.update { it.copy(approvalRequired = !it.approvalRequired) } }, check = true)
                         if (!form.atMost && form.placeId == null) {
                             LettersChip("Ask for a photo", form.proofRequired, { vm.update { it.copy(proofRequired = !it.proofRequired) } }, check = true)
                         }

@@ -644,6 +644,20 @@ private fun HowItWorks(s: app.obey.data.Session, rel: Relationship, busy: Boolea
                 else Text("${rel.weeklyDelayAllowance} free delays a week", style = MaterialTheme.typography.bodyLarge)
             }
         }
+        SectionHeader("Adding tasks")
+        listOf(
+            Triple(app.obey.api.SubTasks.Off, "Dominant only", null),
+            Triple(app.obey.api.SubTasks.Ask, "$subName may suggest their own", if (manage) "You approve, change or decline each one" else "A Dominant approves each one first"),
+            Triple(app.obey.api.SubTasks.On, "$subName may add their own", if (manage) "You're told about each one" else "A Dominant is told about each one"),
+        ).forEach { (mode, label, supporting) ->
+            ListItem(
+                modifier = if (manage && !busy && rel.subTasks != mode) Modifier.clickable { vm.setSubTasks(mode) } else Modifier,
+                leadingContent = { app.obey.ui.common.Diamond(if (rel.subTasks == mode) app.obey.ui.common.DiamondState.Done else app.obey.ui.common.DiamondState.Open) },
+                headlineContent = { Text(label) },
+                supportingContent = supporting?.let { { Text(it) } },
+            )
+            Hair()
+        }
         SectionHeader("Reminders")
         ListItem(
             modifier = if (manage) Modifier.clickable { pickingAnytime = true } else Modifier,

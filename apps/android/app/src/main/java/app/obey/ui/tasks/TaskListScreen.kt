@@ -168,7 +168,7 @@ fun TaskListScreen(
     Scaffold(
         topBar = {
             app.obey.ui.common.PageHeader("All tasks") {
-                if (vm.session?.canManage == true) IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, "New task") }
+                if (vm.session?.addsTasks == true) IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, if (vm.session?.suggestsTasks == true) "Suggest a task" else "New task") }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -223,6 +223,7 @@ fun TaskListScreen(
                                 )
                             }
                             if (t.pausedAt != null) Text("paused", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (t.suggested) Text("suggested", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             NowStatus(current[t.id].orEmpty(), mine = t.assigneeId == me, onComplete = { o -> if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }, onCount = { o -> if (o.readyToSend) noting = o else vm.count(o, by = 1) { noting = it } })
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
