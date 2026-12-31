@@ -1058,6 +1058,8 @@ export const dynamicPauses = pgTable(
     startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
     endedAt: ts("ended_at"),
     endedBy: uuid("ended_by").references(() => users.id, { onDelete: "set null" }),
+    /** Why, if they said ("Family visiting"); shown to everyone in it. */
+    reason: text("reason"),
   },
   (t) => [
     index("dynamic_pauses_relationship_idx").on(t.relationshipId, t.createdAt),

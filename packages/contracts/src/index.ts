@@ -134,8 +134,12 @@ export const dynamicPause = z.object({
   status: z.enum(["asked", "active"]),
   createdAt: z.string(),
   startedAt: z.string().nullable(),
+  /** Why, if they said. */
+  reason: z.string().nullable().default(null),
 });
 export type DynamicPause = z.infer<typeof dynamicPause>;
+
+export const pauseInput = z.object({ reason: z.string().trim().max(120).nullable().default(null) });
 
 export const roleSwapInput = z.object({ endsAt: z.string().datetime({ offset: true }).nullable().default(null), pauseTasks: z.boolean().default(true) });
 

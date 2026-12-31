@@ -11,6 +11,7 @@ export const pauseDto = (p: Pause): DynamicPause => ({
   status: p.status === "active" ? "active" : "asked",
   createdAt: p.createdAt.toISOString(),
   startedAt: p.startedAt?.toISOString() ?? null,
+  reason: p.reason,
 });
 
 /** Each dynamic's open pause (asked for or on), by relationship id. */

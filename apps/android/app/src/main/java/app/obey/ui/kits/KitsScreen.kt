@@ -257,16 +257,16 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
     else -> Icons.Outlined.Report
 }
 
-private fun plural(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
+internal fun plural(n: Int, word: String) = "$n $word${if (n == 1) "" else "s"}"
 private val WEEKDAYS = listOf(Weekday.MO, Weekday.TU, Weekday.WE, Weekday.TH, Weekday.FR)
-private val ORDER = listOf("task", "rule", "protocol", "reward", "consequence")
-private fun sorted(items: List<KitItem>) = items.sortedBy { ORDER.indexOf(it.kind) }
+internal val ORDER = listOf("task", "rule", "protocol", "reward", "consequence")
+internal fun sorted(items: List<KitItem>) = items.sortedBy { ORDER.indexOf(it.kind) }
 
 /** "3 tasks, 2 rules, 1 consequence" */
 private fun counts(items: List<KitItem>) =
     ORDER.mapNotNull { k -> items.count { it.kind == k }.takeIf { it > 0 }?.let { plural(it, k) } }.joinToString(", ")
 
-private fun clock(time: String) = runCatching { LocalTime.parse(time).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }.getOrDefault(time)
+internal fun clock(time: String) = runCatching { LocalTime.parse(time).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }.getOrDefault(time)
 
 /** "Every day by 9:00 PM · 5 points · photo proof · Write lines if missed"; rules, rewards and the rest say what they are. */
 fun KitItem.summary(all: List<KitItem> = emptyList()): String {
@@ -296,7 +296,7 @@ fun KitItem.summary(all: List<KitItem> = emptyList()): String {
 }
 
 /** Only what this dynamic has switched on; a task whose reward or consequence is off still comes, without it. */
-private fun usableItems(items: List<KitItem>, f: Features) = items.filter {
+internal fun usableItems(items: List<KitItem>, f: Features) = items.filter {
     when (it.kind) {
         "task" -> true
         "rule" -> f.rules
@@ -313,8 +313,8 @@ internal fun usable(kits: List<StarterKit>): List<StarterKit> {
     return kits.map { k -> k.copy(items = usableItems(k.items, features)) }.filter { it.items.isNotEmpty() }
 }
 
-private fun kitLink(code: String) = "${BuildConfig.WEB_URL.trimEnd('/')}/kit/$code"
-private fun dashed(code: String) = "${code.take(3)}-${code.drop(3)}"
+internal fun kitLink(code: String) = "${BuildConfig.WEB_URL.trimEnd('/')}/kit/$code"
+internal fun dashed(code: String) = "${code.take(3)}-${code.drop(3)}"
 
 /** A share link or its code: `…/kit/7KQM2P`, `7KQ-M2P` or `7kqm2p`. */
 fun shareCodeFrom(text: String): String? =
@@ -355,6 +355,7 @@ fun KitsScreen(
     onOpenShared: (String) -> Unit,
     vm: KitsViewModel = hiltViewModel(),
 ) {
+    if (app.obey.ui.theme.Design.warm) return WarmKitsScreen(onAdded, onOpenKit, onNewKit, onOpenShared, vm)
     val state by vm.state.collectAsStateWithLifecycle()
     val mine by vm.mine.collectAsStateWithLifecycle()
     val added by vm.added.collectAsStateWithLifecycle()
@@ -547,6 +548,7 @@ private fun ItemList(items: List<KitItem>) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun KitScreen(kitId: String, onBack: () -> Unit, onAdded: (ApplyKitResult) -> Unit, vm: KitsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmKitScreen(kitId, onBack, onAdded, vm)
     val mine by vm.mine.collectAsStateWithLifecycle()
     val added by vm.added.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
@@ -717,6 +719,7 @@ private fun EditKitDialog(kit: Kit, onDismiss: () -> Unit, onSave: (String, Stri
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewKitScreen(onBack: () -> Unit, onSaved: (String) -> Unit, vm: KitsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmNewKitScreen(onBack, onSaved, vm)
     val library by vm.library.collectAsStateWithLifecycle()
     val opened by vm.opened.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -849,6 +852,7 @@ fun NewKitScreen(onBack: () -> Unit, onSaved: (String) -> Unit, vm: KitsViewMode
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SharedKitScreen(code: String, onBack: () -> Unit, onAdded: (ApplyKitResult) -> Unit, onSaved: (String) -> Unit, vm: KitsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmSharedKitScreen(code, onBack, onAdded, onSaved, vm)
     val shared by vm.shared.collectAsStateWithLifecycle()
     val added by vm.added.collectAsStateWithLifecycle()
     val opened by vm.opened.collectAsStateWithLifecycle()

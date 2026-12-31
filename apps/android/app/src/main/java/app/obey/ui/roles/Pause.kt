@@ -50,8 +50,8 @@ import javax.inject.Inject
 /** Pausing the whole dynamic, answering an ask to, and resuming. Tasks come and go, so the session reloads after each. */
 @HiltViewModel
 class PauseViewModel @Inject constructor(private val api: ObeyApi, private val sessions: SessionRepository) : BaseViewModel() {
-    fun start(onDone: () -> Unit) = action {
-        api.startPause(sessions.requireRelationshipId())
+    fun start(reason: String? = null, onDone: () -> Unit) = action {
+        api.startPause(sessions.requireRelationshipId(), reason?.trim()?.takeIf { it.isNotEmpty() }?.let { mapOf("reason" to it) } ?: emptyMap())
         sessions.refresh()
         onDone()
     }
@@ -86,12 +86,12 @@ fun formatPauseStart(iso: String): String =
     runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE, MMM d")) }.getOrDefault(iso)
 
 /** Who answers a submissive's ask: the one Dominant by name, or "a Dominant". */
-private fun answerer(session: Session): String {
+internal fun answerer(session: Session): String {
     val doms = session.partners.filter { it.role == Role.Dominant || it.role == Role.Switch }
     return doms.singleOrNull()?.displayName ?: "a Dominant"
 }
 
-private fun stops(session: Session) =
+internal fun stops(session: Session) =
     "Tasks, rituals, check-ins and curfews stop until ${if (session.solo) "you resume" else "one of you resumes"}. Nothing due meanwhile counts as missed."
 
 /** The Dynamic page's line for pausing: headline and supporting text. */

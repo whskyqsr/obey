@@ -1253,7 +1253,7 @@ export function useEndRoleSwap(rel: string) {
 /** Pauses the dynamic (a Dominant) or asks to (a submissive). */
 export function useStartPause(rel: string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => api<DynamicPause>(`/relationships/${rel}/pause`, { method: "POST" }), onSuccess: () => qc.invalidateQueries() });
+  return useMutation({ mutationFn: (reason?: string | null) => api<DynamicPause>(`/relationships/${rel}/pause`, { method: "POST", body: { reason: reason?.trim() || null } }), onSuccess: () => qc.invalidateQueries() });
 }
 
 /** A Dominant agrees to a submissive's ask. */

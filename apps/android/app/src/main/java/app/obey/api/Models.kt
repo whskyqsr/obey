@@ -223,6 +223,8 @@ data class RoleSwap(
     val pauseTasks: Boolean,
     val createdAt: String,
     val startedAt: String? = null,
+    /** Why, if they said. */
+    val reason: String? = null,
 ) {
     val active: Boolean get() = status == "active"
 }
