@@ -59,6 +59,7 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | The page's main number | `Summary` | Points, streak, time locked. One per page. |
 | A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. |
 | Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
+| A card with no rows (web only) | `Tile` (`active` outlines it in the accent) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
 | The action on a row | `RowButton` (main), `GhostButton` (second), `TextAction` (quiet) | At most one filled button per row. |
 | A value or status at the end of a row | `RowValue`, `Status` (tone done/missed/waiting/muted) | Missed is error red, waiting is gold. |
 | Nothing yet | `EmptyState` | One line, at most one action, no explainer. |
@@ -128,7 +129,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Safe call | 041–043 | thread 3 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form not yet | same |
 | All tasks, task page, history, pause | 051–055, 123 | build | — | — |
-| Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week still the old columns | week and month marks done; month overview still Letters rows |
+| Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done (`screens/WarmWeekDesk.tsx`) | week and month marks done; month overview still Letters rows |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
 | More | 070–071 | build | done | done |
