@@ -27,7 +27,7 @@ import { browserTimeZone, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useConfirm } from "../lib/useConfirm";
 import { isWarm } from "../lib/design";
-import { WarmCard, WarmGroup, warmGhostButton } from "../components/WarmCard";
+import { ConsequencesScreen } from "../screens/ConsequencesScreen";
 
 const FIELDS: FieldDef[] = [
   {
@@ -55,7 +55,7 @@ const SEVERITY = ["Light", "Mild", "Moderate", "Strict", "Severe"];
 function Severity({ level }: { level: number }) {
   return (
     <span
-      className={cx("flex shrink-0 pt-0.5", isWarm ? "text-[var(--md-warn,var(--md-primary))]" : "text-primary")}
+      className={cx("flex shrink-0 pt-0.5", "text-primary")}
       role="img"
       aria-label={`Severity ${level} of 5`}
     >
@@ -66,7 +66,12 @@ function Severity({ level }: { level: number }) {
   );
 }
 
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function ConsequencesPage() {
+  return isWarm ? <ConsequencesScreen /> : <LettersConsequencesPage />;
+}
+
+function LettersConsequencesPage() {
   const { rel, me, isDom, solo, memberName, features } = useRel();
   const snack = useSnackbar();
   const fields: FieldDef[] = features.chastity
@@ -103,77 +108,7 @@ export function ConsequencesPage() {
 
   return (
     <>
-      {isWarm ? (
-        <div className="pb-6">
-          <PageHeader title="Consequences" />
-          {/* Round 3 (board 067): what's owed, the list with bolts, then "Assign one now". */}
-          {hasOwed && (
-            <WarmGroup title="Owed" count={owed.owed.length}>
-              <WarmCard>
-                <OwedList {...owed} />
-              </WarmCard>
-            </WarmGroup>
-          )}
-          <WarmGroup title="List">
-            {list.isLoading && <Loading />}
-            {list.error && <ErrorBox error={list.error} onRetry={() => list.refetch()} />}
-            {list.data && !list.data.length && <Empty icon="bolt" title="No consequences yet" />}
-            {sorted.length > 0 && (
-              <WarmCard>
-                {sorted.map((c) => {
-                  const used = usedBy.get(c.id) ?? 0;
-                  const notes = [
-                    c.bodyMd.trim() || null,
-                    features.chastity && c.lockMinutes ? `adds ${fmtMinutes(c.lockMinutes)} to the lock` : null,
-                    used ? `used by ${used} task${used === 1 ? "" : "s"}` : null,
-                  ].filter(Boolean);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      disabled={!isDom}
-                      onClick={() => setEditing(c)}
-                      className="state-layer -mx-4 flex w-[calc(100%+2rem)] items-center gap-3 px-4 py-3.5 text-left disabled:cursor-default"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[15px] text-on-surface">{c.title}</span>
-                        {notes.length > 0 && <span className="line-clamp-1 block text-[13px] text-outline">{notes.join(" · ")}</span>}
-                      </span>
-                      <Severity level={c.severity} />
-                      {isDom && <Icon name="chevron_right" size={20} className="text-outline" />}
-                    </button>
-                  );
-                })}
-              </WarmCard>
-            )}
-            {isDom && sorted.length > 0 && (
-              <button type="button" className={cx(warmGhostButton, "mt-4 h-11 px-5")} onClick={() => setPicking(true)}>
-                Assign one now
-              </button>
-            )}
-          </WarmGroup>
-          {picking && (
-            <Dialog open onClose={() => setPicking(false)} title="Assign which?">
-              <div className="flex flex-col">
-                {sorted.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="state-layer flex items-center gap-3 rounded-lg px-2 py-3 text-left"
-                    onClick={() => {
-                      setPicking(false);
-                      setAssigning(c);
-                    }}
-                  >
-                    <span className="flex-1 text-[15px] text-on-surface">{c.title}</span>
-                    <Severity level={c.severity} />
-                  </button>
-                ))}
-              </div>
-            </Dialog>
-          )}
-        </div>
-      ) : (
+      {
         <>
           <PageHeader title="Consequences" />
           {hasOwed && (
@@ -220,7 +155,7 @@ export function ConsequencesPage() {
           </Section>
           {isDom && <Fab icon="add" label="New consequence" onClick={() => setEditing("new")} />}
         </>
-      )}
+      }
       <ItemDialog
         open={editing !== null}
         title={current ? "Edit consequence" : "New consequence"}

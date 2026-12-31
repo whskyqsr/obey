@@ -86,7 +86,7 @@ private data class Editing<T>(val item: T?)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm: RewardsViewModel = hiltViewModel()) {
+fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onConsequences: (() -> Unit)? = null, vm: RewardsViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -116,6 +116,10 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
         topBar = {
             app.obey.ui.common.PageHeader(if (consequences) "Consequences" else "Rewards") {
                 // Round 3 adds from the tab bar's +, and History is a link under the menu.
+                // Round 3: with points on, Consequences sit under Rewards; this is the way there.
+                if (warm && !consequences && LocalFeatures.current.consequences && onConsequences != null) {
+                    IconButton(onClick = onConsequences) { Icon(Icons.Outlined.Bolt, "Consequences") }
+                }
                 if (!warm) {
                     if (features.points) IconButton(onClick = { history = true }) { Icon(Icons.Outlined.History, "History") }
                     if (canManage && consequences && features.consequences) IconButton(onClick = { editConsequence = Editing(null) }) { Icon(Icons.Outlined.Add, "New consequence") }
@@ -301,7 +305,13 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
     }
     editReward?.let { editing ->
         val existing = editing.item
-        RewardDialog(
+        if (app.obey.ui.theme.Design.warm) RewardEditorPanel(
+            existing,
+            features.chastity,
+            onDismiss = { editReward = null },
+            onSave = { vm.saveReward(existing, it); editReward = null },
+            onDelete = existing?.let { r -> { vm.deleteReward(r); editReward = null } },
+        ) else RewardDialog(
             existing,
             features.chastity,
             onDismiss = { editReward = null },
@@ -318,7 +328,13 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
     }
     editConsequence?.let { editing ->
         val existing = editing.item
-        ConsequenceDialog(
+        if (app.obey.ui.theme.Design.warm) ConsequenceEditorPanel(
+            existing,
+            features.chastity,
+            onDismiss = { editConsequence = null },
+            onSave = { vm.saveConsequence(existing, it); editConsequence = null },
+            onDelete = existing?.let { c -> { vm.deleteConsequence(c); editConsequence = null } },
+        ) else ConsequenceDialog(
             existing,
             features.chastity,
             onDismiss = { editConsequence = null },

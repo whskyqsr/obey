@@ -1,0 +1,465 @@
+package app.obey.ui.kit
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.obey.ui.common.Switch
+import app.obey.ui.theme.Design
+import app.obey.ui.theme.WarmGold
+import app.obey.ui.today.cardSlice
+
+/*
+ * The round 3 kit: every pattern the new screens repeat, built only from the theme (colorScheme, typography, shapes)
+ * so the same screen works in Warm and in Classic (design/WARM.md, "Components"). It mirrors the web's
+ * components/kit.tsx name for name. New screens use these instead of their own versions; the design check fails on raw
+ * colours, sp sizes and corner sizes in screen files. Changes here go through the build thread.
+ */
+
+// ---------- Tokens
+
+/** Gold for points and severity; the accent where a look has no gold. */
+val ColorScheme.warn: Color
+    @Composable @ReadOnlyComposable get() = if (Design.warm) WarmGold else primary
+
+/** Type roles. Screens use these (or MaterialTheme.typography), never a raw sp size. */
+object KitType {
+    val pageTitle: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.headlineLarge
+    val stat: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.displayMedium.copy(fontSize = 52.sp, lineHeight = 52.sp)
+    val panelTitle: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.titleLarge
+    val group: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    val row: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyLarge
+    val rowSub: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp)
+    val fieldLabel: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
+    val meta: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.labelMedium
+}
+
+/** Page side padding: rows and groups sit this far in from the screen edge. */
+val PageGutter = 20.dp
+
+// ---------- Page
+
+/** The header's switch between a page's two views: one icon button showing the view you'd switch to. */
+@Composable
+fun <T> ViewToggle(value: T, views: Pair<ToggleView<T>, ToggleView<T>>, onChange: (T) -> Unit) {
+    val other = if (views.first.id == value) views.second else views.first
+    IconButton(onClick = { onChange(other.id) }) { Icon(other.icon, "Show ${other.label.lowercase()}") }
+}
+data class ToggleView<T>(val id: T, val icon: ImageVector, val label: String)
+
+/** The page's main figure in a card: a big number, what it counts, and one action or icon on the right. */
+@Composable
+fun Summary(value: String, label: String, action: (@Composable () -> Unit)? = null, content: (@Composable ColumnScope.() -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(
+        Modifier.padding(horizontal = PageGutter).padding(bottom = 24.dp).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape)
+            .padding(20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(value, style = KitType.stat, color = c.onSurface)
+            Text(label, style = KitType.rowSub, color = c.outline, modifier = Modifier.weight(1f).align(Alignment.Bottom).padding(bottom = 4.dp))
+            action?.invoke()
+        }
+        content?.invoke(this)
+    }
+}
+
+// ---------- Lists
+
+/** A group's small grey title, with an optional count or action on the right. Use inside a LazyColumn item. */
+@Composable
+fun GroupTitle(title: String, count: Int? = null, action: (@Composable () -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = PageGutter + 4.dp, end = PageGutter + 4.dp, top = 8.dp, bottom = 8.dp).heightIn(min = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(title, style = KitType.group, color = c.outline, modifier = Modifier.weight(1f).semantics { heading() })
+        action?.invoke()
+        if (count != null) Text("$count", style = KitType.group, color = c.outline)
+    }
+}
+
+/** A titled group with its rows in one card: for short lists outside a LazyColumn. In a LazyColumn use [rowSlice]. */
+@Composable
+fun Group(title: String? = null, count: Int? = null, action: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.padding(bottom = 24.dp)) {
+        if (title != null || count != null || action != null) GroupTitle(title.orEmpty(), count, action)
+        Rows(content = content)
+    }
+}
+
+/** A card of rows. Put [ListRow]s in it; [RowDivider] between them. */
+@Composable
+fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(
+        modifier.padding(horizontal = PageGutter).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
+        content = content,
+    )
+}
+
+@Composable
+fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+/**
+ * One row's slice of a card in a LazyColumn: the card's fill and sides, rounded top on the first row, rounded bottom
+ * on the last, a hairline between rows. Use with [ListRow] inside `items`.
+ */
+@Composable
+fun Modifier.rowSlice(first: Boolean, last: Boolean): Modifier {
+    val c = MaterialTheme.colorScheme
+    return this.cardSlice(first, last, c.surfaceContainerLowest, c.outlineVariant).padding(horizontal = 12.dp)
+}
+
+/**
+ * A row: optional lead (icon, avatar, checkbox), a title with a grey line under it, and a trailing part ([RowButton],
+ * [RowValue] or nothing). With [onClick] the whole row is tappable and gets a chevron unless [trailing] is given.
+ */
+@Composable
+fun ListRow(
+    title: String,
+    sub: String? = null,
+    lead: (@Composable () -> Unit)? = null,
+    trailing: (@Composable RowScope.() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    label: String? = null,
+    dim: Boolean = false,
+    chevron: Boolean = false,
+    subColor: Color? = null,
+) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        lead?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = KitType.row, color = if (dim) c.outline else c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = KitType.rowSub, color = subColor ?: c.outline)
+        }
+        trailing?.invoke(this)
+        if (onClick != null && (chevron || trailing == null)) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = c.outline)
+    }
+}
+
+/** A plain value at the end of a row. */
+@Composable
+fun RowValue(text: String) = Text(text, style = KitType.rowSub, color = MaterialTheme.colorScheme.outline)
+
+enum class Tone { Done, Missed, Waiting, Muted, Accent }
+
+/** The colour for status words in a row or sub line. */
+@Composable
+fun toneColor(tone: Tone): Color {
+    val c = MaterialTheme.colorScheme
+    return when (tone) {
+        Tone.Done, Tone.Accent -> c.primary
+        Tone.Missed -> c.error
+        Tone.Waiting -> c.warn
+        Tone.Muted -> c.outline
+    }
+}
+
+@Composable
+fun Status(text: String, tone: Tone = Tone.Muted) = Text(text, style = KitType.rowSub, color = toneColor(tone))
+
+/** Nothing here yet: a quiet icon, a line, and at most one action. */
+@Composable
+fun EmptyState(icon: ImageVector, title: String, body: String? = null, action: (@Composable () -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(
+        Modifier.padding(horizontal = PageGutter).fillMaxWidth().clip(shape).border(1.dp, c.outlineVariant, shape).padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, null, Modifier.size(28.dp), tint = c.outline)
+        Text(title, style = KitType.row, color = c.onSurface)
+        if (body != null) Text(body, style = KitType.rowSub, color = c.outline)
+        action?.invoke()
+    }
+}
+
+// ---------- Buttons
+
+/** The main action on a row ("Spend", "Give it"): small, filled accent. */
+@Composable
+fun RowButton(text: String, onClick: () -> Unit, enabled: Boolean = true, label: String? = null) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(36.dp).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+/** A quiet second action ("Adjust", "Excuse"): small, hairline. */
+@Composable
+fun GhostButton(text: String, onClick: () -> Unit, enabled: Boolean = true, label: String? = null) {
+    val c = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(36.dp).then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, c.outline),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+/** A panel's or page's one main action ("Save", "Send"): full width, filled accent (or error for a destructive one). */
+@Composable
+fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, busy: Boolean = false, danger: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        enabled = enabled && !busy,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) c.error else c.primary, contentColor = if (danger) c.onError else c.onPrimary),
+    ) {
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = c.onPrimary)
+        else Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** A text-only action under a list or at the bottom of a panel ("History", "Delete reward"). */
+@Composable
+fun TextAction(text: String, onClick: () -> Unit, danger: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    TextButton(onClick = onClick) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (danger) c.error else c.primary) }
+}
+
+// ---------- Chips
+
+/** Pick one: chips on a soft track that scrolls sideways. */
+@Composable
+fun <T> Chips(value: T, options: List<Pair<T, String>>, onChange: (T) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).clip(MaterialTheme.shapes.medium).background(c.surfaceContainerHigh).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (v, text) ->
+            val on = v == value
+            Box(
+                Modifier.height(36.dp).clip(MaterialTheme.shapes.small)
+                    .background(if (on) c.surfaceContainerLowest else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton) { onChange(v) }
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) c.onSurface else c.onSurfaceVariant, maxLines = 1) }
+        }
+    }
+}
+
+/** A setting chip on a form (who, when, points): outlined, filled accent when on; tap opens its panel. */
+@Composable
+fun ToggleChip(text: String, on: Boolean, onClick: () -> Unit, icon: ImageVector? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        Modifier.height(36.dp).clip(shape)
+            .then(if (on) Modifier.background(c.primary) else Modifier.border(1.dp, c.outline, shape))
+            .toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = if (on) c.onPrimary else c.onSurface)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurface)
+    }
+}
+
+// ---------- Form fields
+
+/** A labelled field: the label above, then the control. */
+@Composable
+fun Field(label: String, hint: String? = null, content: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = KitType.fieldLabel, color = c.onSurfaceVariant)
+        content()
+        if (hint != null) Text(hint, style = KitType.meta, color = c.outline)
+    }
+}
+
+/** A text or number box. Put it in a [Field]. */
+@Composable
+fun TextInput(value: String, onValueChange: (String) -> Unit, label: String, number: Boolean = false, lines: Int = 1, placeholder: String? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = lines == 1,
+        minLines = lines,
+        textStyle = KitType.row.copy(color = c.onSurface),
+        cursorBrush = SolidColor(c.primary),
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (value.isEmpty() && placeholder != null) Text(placeholder, style = KitType.row, color = c.outline)
+                inner()
+            }
+        },
+    )
+}
+
+/** Yes/no settings in one card. Put [SwitchRow]s in it with [RowDivider] between. */
+@Composable
+fun SwitchRows(content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp), content = content)
+}
+
+@Composable
+fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, sub: String? = null, enabled: Boolean = true) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = KitType.row, color = if (enabled) c.onSurface else c.outline)
+            if (sub != null) Text(sub, style = KitType.rowSub, color = c.outline)
+        }
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+// ---------- Panels
+
+/**
+ * The slide-up panel for anything you fill in or pick from (forms, pickers, a task's actions): a title with a close
+ * button, the content (scrolls), then [footer] (usually a [PrimaryButton]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)),
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
+            }
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = PageGutter).padding(top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                content = content,
+            )
+            if (footer != null) Column(
+                Modifier.fillMaxWidth().padding(horizontal = PageGutter).padding(top = 4.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = footer,
+            )
+        }
+    }
+}
+
+/** A short yes/no question: a title, one line on what happens, then Cancel and the action. Anything with a field is a [Panel]. */
+@Composable
+fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, body: String? = null, danger: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surfaceContainerLowest,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(title, style = KitType.panelTitle) },
+        text = body?.let { { Text(it, style = KitType.rowSub, color = c.onSurfaceVariant) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = c.primary) } },
+        confirmButton = {
+            androidx.compose.material3.Button(
+                onClick = onConfirm,
+                shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (danger) c.errorContainer else c.primary,
+                    contentColor = if (danger) c.onErrorContainer else c.onPrimary,
+                ),
+            ) { Text(action) }
+        },
+    )
+}

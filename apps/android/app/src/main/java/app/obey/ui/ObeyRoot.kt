@@ -617,7 +617,7 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
         }
         composable<MoreRoute> { MoreScreen(moreItems, onSettings = settings, onInvite = onInvite, sessionKey = sessionKey) }
         composable<UsRoute> { UsScreen(usItems, switcher, onDynamic = { nav.navigate(DynamicRoute()) }, onSettings = settings, onInvite = onInvite) }
-        composable<RewardsRoute> { RewardsScreen(onOpenSettings = settings) }
+        composable<RewardsRoute> { RewardsScreen(onOpenSettings = settings, onConsequences = { nav.navigate(ConsequencesRoute) }) }
         composable<ConsequencesRoute> { RewardsScreen(onOpenSettings = settings, consequences = true) }
         composable<RulesRoute> {
             RulesScreen(
