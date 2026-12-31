@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.FrontHand
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -154,7 +155,7 @@ fun Diamond(state: DiamondState, modifier: Modifier = Modifier, size: Dp = 14.dp
             ),
             contentAlignment = Alignment.Center,
         ) {
-            if (state == DiamondState.Done) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
+            if (state == DiamondState.Done) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
         }
         return
     }
