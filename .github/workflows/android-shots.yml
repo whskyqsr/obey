@@ -1,6 +1,6 @@
 # Temporary (round 3 build): renders Android screens on an emulator with the new design on. Never merged to main.
 # To use it: copy .github/shots and this file onto your branch, put your branch below, edit plan.txt, push. Screenshots
-# come back as the "android-shots" artifact: gh api repos/whskyqsr/obey/actions/runs/<run id>/artifacts, then download its zip.
+# come back in the job log: gh api repos/whskyqsr/obey/actions/jobs/<job id>/logs > log.txt; python3 .github/shots/fetch.py log.txt out/
 name: Android shots
 on:
   push:

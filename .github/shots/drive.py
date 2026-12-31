@@ -1,6 +1,6 @@
 # Temporary (round 3 build): drives the debug app with uiautomator through plan.txt, with the new design switched
 # on, and saves each screenshot to shots/ (uploaded as the "android-shots" artifact).
-import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+import base64, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
 
 PKG = "me.fealty"
 USERS = {"dom": "11111111-1111-4111-8111-111111111111", "sub": "22222222-2222-4222-8222-222222222222"}
@@ -55,9 +55,15 @@ def tap(text, exact=True, tries=8):
 
 def shot(name):
     time.sleep(1.5)
+    png = adb("exec-out", "screencap -p", out=True)
     with open(f"shots/{name}.png", "wb") as f:
-        f.write(adb("exec-out", "screencap -p", out=True))
-    print("shot", name)
+        f.write(png)
+    # Artifacts can't always be downloaded from a thread's container, so the PNG goes in the log too.
+    b = base64.b64encode(png).decode()
+    print(f"===SHOT {name}")
+    for i in range(0, len(b), 8000):
+        print("B64 " + b[i : i + 8000])
+    print(f"===END {name}")
 
 
 def dismiss_anr():
@@ -77,8 +83,10 @@ def sign_in(who):
     sh(f"pm clear {PKG}")
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
     # The preview switch (ui/theme/Design.kt): SharedPreferences "design", boolean "warm".
-    xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\\\"warm\\\" value=\\\"true\\\" /></map>"
-    sh(f"run-as {PKG} sh -c \"mkdir -p shared_prefs && echo \\\"{xml}\\\" > shared_prefs/design.xml\"")
+    with open("/tmp/design.xml", "w") as f:
+        f.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <boolean name=\"warm\" value=\"true\" />\n</map>\n")
+    adb("push", "/tmp/design.xml", "/data/local/tmp/design.xml")
+    print(sh(f"cat /data/local/tmp/design.xml | run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/design.xml && ls -l shared_prefs' 2>&1"))
     launch()
     tap("Dev user id (UUID)", exact=False)
     sh(f"input text {USERS[who]}")

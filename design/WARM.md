@@ -101,9 +101,9 @@ There is no emulator in a thread's container, so Android screens are checked on 
 and `.github/shots/` (seed, `drive.py`, `plan.txt`). They are never merged to main. To use them, add those files on
 your branch in a separate commit, put your branch name in the workflow's `branches`, list your steps in `plan.txt`
 (`user dom|sub`, `tap <exact text or content description>`, `tapc <text contained>`, `shot <name>`, `back`, `scroll`),
-and push. The new design is switched on for you. When the run finishes, download the `android-shots` artifact
-(`gh api repos/whskyqsr/obey/actions/runs/<run id>/artifacts`, then its `archive_download_url`) and compare each PNG
-with its board. Remove the files in a later commit before the PR merges.
+and push. The new design is switched on for you. When the run finishes, save its job log
+(`gh api repos/whskyqsr/obey/actions/jobs/<job id>/logs > log.txt`) and run `python3 .github/shots/fetch.py log.txt out/`
+(a thread's container can't download artifacts), then compare each PNG with its board. Remove the files in a later commit before the PR merges.
 
 ## Who edits what
 
