@@ -22,7 +22,8 @@ import { AppLockSetting } from "../components/AppLock";
 import { DeleteAccount } from "../components/DeleteAccount";
 import { type PushState, pushState, registerPush } from "../push";
 import { type ThemeMode, useTheme } from "../theme/ThemeProvider";
-import { ACCENTS } from "../theme/tokens";
+import { ACCENTS, WARM_ACCENTS } from "../theme/tokens";
+import { isWarm, setDesign } from "../lib/design";
 
 /** Settings' own pages. "Your dynamic" is a page of its own, linked from the list. */
 export const SETTINGS_SECTIONS = [
@@ -419,7 +420,7 @@ function LookSection() {
       </div>
       <Eyebrow>Accent</Eyebrow>
       <div className="flex flex-wrap items-center gap-3 pt-2">
-        {ACCENTS.map((a) => (
+        {(isWarm ? WARM_ACCENTS : ACCENTS).map((a) => (
           <button
             key={a.id}
             type="button"
@@ -437,6 +438,12 @@ function LookSection() {
           </button>
         ))}
       </div>
+      {isWarm && (
+        <>
+          <Eyebrow>Preview</Eyebrow>
+          <Switch checked onChange={() => setDesign("letters")} label="New design" />
+        </>
+      )}
       <Eyebrow>Privacy</Eyebrow>
       <Rows>
         {session && <AppLockSetting uid={session.uid} />}

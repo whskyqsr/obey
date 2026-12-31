@@ -2,6 +2,9 @@ import { Suspense, lazy, useEffect } from "react";
 import { importPage } from "./lib/staleBuild";
 import { createRootRoute, createRoute, createRouter, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell";
+import { WarmShell } from "./components/WarmShell";
+import { isWarm } from "./lib/design";
+import { MorePage } from "./pages/More";
 import type { Features } from "./api/types";
 import { BackLink, Button, Empty, ErrorBox, Loading, PageHeader } from "./components/ui";
 import { linkedRel, useRel } from "./lib/relationship";
@@ -45,7 +48,7 @@ const ProtocolPage = lazy(importPage(() => import("./pages/ProtocolPage").then((
 function Root() {
   const { rel, me, select } = useRel();
   useLinkedRel(rel.id, (id) => me.relationships.some((r) => r.id === id) && select(id));
-  return useWelcome() === rel.id ? <Welcome /> : <AppShell />;
+  return useWelcome() === rel.id ? <Welcome /> : isWarm ? <WarmShell /> : <AppShell />;
 }
 
 /**
@@ -289,6 +292,8 @@ const routeTree = rootRoute.addChildren([
   todayRoute,
   page("/calendar", CalendarPage),
   page("/us", UsPage),
+  // Round 3's More tab; the live design still uses Us.
+  page("/more", () => (isWarm ? <MorePage /> : <UsPage />)),
   page("/tasks", TasksPage),
   taskRoute,
   taskEditRoute,

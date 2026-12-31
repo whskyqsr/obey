@@ -9,6 +9,7 @@ import dagger.hilt.android.HiltAndroidApp
 class ObeyApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        app.obey.ui.theme.Design.load(this)
         // minSdk 26, so channels always exist.
         val channel = NotificationChannel(
             getString(R.string.notification_channel_default),

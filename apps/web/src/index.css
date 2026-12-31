@@ -144,6 +144,26 @@
   }
 }
 
+/*
+ * Round 3 ("Warm"), behind the preview switch (src/lib/design.ts): Bricolage Grotesque for headings, Onest for text,
+ * cream paper, 12px controls and 14px cards. The colour roles come from warmThemeCss in src/theme/tokens.ts.
+ */
+:root[data-design="warm"] {
+  --font-sans: Onest, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Bricolage Grotesque", Onest, system-ui, sans-serif;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 22px;
+  letter-spacing: -0.005em;
+}
+:root[data-design="warm"] .font-serif {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
 /* Fallback before the theme script runs (paper and ink, light). */
 :root {
   --md-surface: #f5f0e8;

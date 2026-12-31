@@ -26,7 +26,7 @@ function Cell({ d, count }: { d: Dest; count?: string }) {
 }
 
 /** A small number or word beside each section, where it's cheap to know. */
-function useCounts(sections: Dest[]) {
+export function useCounts(sections: { to: string }[]) {
   const { rel, me, isDom } = useRel();
   const has = (to: string) => sections.some((d) => d.to === to);
   const rules = useLibrary(rel.id, "rules", has("/rules"));

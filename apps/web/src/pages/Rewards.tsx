@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOpenOnNew } from "../lib/newParam";
 import { useAdjustPoints, useBalances, useDeleteLibraryItem, useLedger, useLibrary, useMarkRedeemed, useRedeemReward, useSaveLibraryItem } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { LedgerEntry, Reward, RewardInput } from "../api/types";
@@ -42,6 +43,7 @@ export function RewardsPage() {
   const del = useDeleteLibraryItem(rel.id, "rewards");
   const redeem = useRedeemReward(rel.id);
   const [editing, setEditing] = useState<Reward | "new" | null>(null);
+  useOpenOnNew(() => setEditing("new"), isDom);
   const [adjusting, setAdjusting] = useState(false);
   const [confirm, confirmEl] = useConfirm();
 
