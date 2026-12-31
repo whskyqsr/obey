@@ -37,8 +37,16 @@ def find(text, exact=True):
     return None
 
 
+def dismiss_anr():
+    p = find("Wait")
+    if p:
+        sh(f"input tap {p[0]} {p[1]}")
+        time.sleep(1)
+
+
 def tap(text, exact=True, tries=8):
     for i in range(tries):
+        dismiss_anr()
         p = find(text, exact)
         if p:
             sh(f"input tap {p[0]} {p[1]}")
@@ -55,6 +63,7 @@ def tap(text, exact=True, tries=8):
 
 def shot(name):
     time.sleep(1.5)
+    dismiss_anr()
     png = adb("exec-out", "screencap -p", out=True)
     with open(f"shots/{name}.png", "wb") as f:
         f.write(png)
@@ -64,12 +73,6 @@ def shot(name):
     for i in range(0, len(b), 8000):
         print("B64 " + b[i : i + 8000])
     print(f"===END {name}")
-
-
-def dismiss_anr():
-    p = find("Wait")
-    if p:
-        sh(f"input tap {p[0]} {p[1]}")
 
 
 def launch():
