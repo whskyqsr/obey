@@ -106,11 +106,11 @@ interface NewType {
 
 /** The + grid (044 for a Dominant, 045 for a submissive). Each opens its own form. */
 function useNewTypes(): { types: NewType[]; kit: boolean } {
-  const { isDom, features, solo, rel } = useRel();
+  const { isDom, features, solo, rel, addsTasks } = useRel();
   if (rel.endedAt) return { types: [], kit: false };
   const t: NewType[] = [];
   const add = (on: unknown, label: string, icon: string, go: NewType["go"]) => on && t.push({ label, icon, go });
-  add(isDom, "Task", "task_alt", { to: "/tasks/$taskId", params: { taskId: "new" } });
+  add(addsTasks, isDom || rel.subTasks === "on" ? "Task" : "Suggest a task", "task_alt", { to: "/tasks/$taskId", params: { taskId: "new" } });
   add(true, "Plan", "event", { to: "/calendar", search: { new: "1" } });
   add(isDom && features.rules, "Rule", "gavel", { to: "/rules", search: { new: "1" } });
   add(true, "Note", "sticky_note_2", { to: "/notes/$noteId", params: { noteId: "new" } });

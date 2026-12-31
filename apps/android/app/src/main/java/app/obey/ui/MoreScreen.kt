@@ -49,14 +49,14 @@ fun MoreScreen(items: List<UsItem>, onSettings: () -> Unit, onInvite: (() -> Uni
     LaunchedEffect(labels, sessionKey) { vm.refresh(labels) }
     Scaffold(topBar = { PageHeader("More") }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 96.dp)) {
-            Card {
+            WarmCard {
                 items.forEachIndexed { i, item ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     MoreRow(item.icon, item.label, counts[item.label], null, item.onClick)
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Card { MoreRow(Icons.Outlined.Settings, "Settings", null, "You, your dynamic, notifications, app", onSettings) }
+            WarmCard { MoreRow(Icons.Outlined.Settings, "Settings", null, "You, your dynamic, notifications, app", onSettings) }
             if (onInvite != null) {
                 Row(
                     Modifier.fillMaxWidth().clickable(onClick = onInvite).padding(vertical = 14.dp),
@@ -73,7 +73,7 @@ fun MoreScreen(items: List<UsItem>, onSettings: () -> Unit, onInvite: (() -> Uni
 
 /** A Warm card: white-ish, one hairline, 14dp corners, 14dp in from each side. */
 @Composable
-internal fun Card(content: @Composable () -> Unit) {
+internal fun WarmCard(content: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, MaterialTheme.shapes.large).padding(horizontal = 14.dp),

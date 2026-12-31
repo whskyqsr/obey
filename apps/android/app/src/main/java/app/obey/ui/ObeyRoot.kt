@@ -412,7 +412,7 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val newItems = if (warm) buildList {
         if (session.readOnly) return@buildList
         // Round 3's type grid (boards 044 and 045).
-        if (manage) add(NewItem("Task", Icons.Outlined.TaskAlt) { nav.navigate(TaskEditorRoute()) })
+        if (session.addsTasks) add(NewItem(if (session.suggestsTasks) "Suggest a task" else "Task", Icons.Outlined.TaskAlt) { nav.navigate(TaskEditorRoute()) })
         add(NewItem("Plan", Icons.Outlined.Event) { app.obey.ui.plans.NewPlanRequest.pending.value = true; go(UpcomingRoute) })
         if (manage && features.rules) add(NewItem("Rule", Icons.Outlined.Gavel) { go(RulesRoute) })
         add(NewItem("Note", Icons.Outlined.StickyNote2) { nav.navigate(NoteEditorRoute()) })
