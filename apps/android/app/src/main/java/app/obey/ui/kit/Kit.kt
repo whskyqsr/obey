@@ -285,6 +285,8 @@ fun ListRow(
     dim: Boolean = false,
     chevron: Boolean = false,
     subColor: Color? = null,
+    /** A row that ends or removes something ("End the dynamic", "Delete for me"): title in the error colour. */
+    danger: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     Row(
@@ -297,7 +299,7 @@ fun ListRow(
     ) {
         lead?.invoke()
         Column(Modifier.weight(1f)) {
-            Text(title, style = KitType.row, color = if (dim) c.outline else c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = KitType.row, color = if (danger) c.error else if (dim) c.outline else c.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = KitType.rowSub, color = subColor ?: c.outline)
         }
         trailing?.invoke(this)

@@ -62,6 +62,7 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | A card with no rows (web only) | `Tile` (`active` outlines it in the accent) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
 | Small figures in a row | `Figures` + `Figure(value, label)` (up to three) | Stats tiles. One big figure is `Summary`. |
 | Tick box | `Check(on, tone)`: tone accent / missed ("!") / off (dash) | Rounded 6px square. As a `ListRow` lead; web `ListRow leadSeparate` when the box is its own button. |
+| A row that ends or removes something | `ListRow danger` (web and Android) | Title in the error colour: "End the dynamic", "Delete for me". |
 | Eyebrow over a title | `PageHeader` `eyebrow` (web and Android) | Small accent caps: "MONTHLY REVIEW". |
 | Rows inside a Panel (Android) | `Rows(inset = false)` | The Panel already pads 20dp. |
 | The action on a row | `RowButton` (main), `GhostButton` (second), `TextAction` (quiet) | At most one filled button per row. |
@@ -135,7 +136,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Safe call | 041–043 | thread 3 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form not yet | same |
 | All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures (`screens/TaskPageParts.tsx`); due row, comments and history still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures (`tasks/WarmTaskDetail.kt`); due row, comments and history still Letters |
-| Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done (`screens/WarmWeekDesk.tsx`) | week and month marks done; month overview still Letters rows |
+| Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done as "Wide today, fitted" (picked Dec 31; `screens/WarmWeekDesk.tsx`) | week and month marks done; month overview still Letters rows |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
 | More | 070–071 | build | done | done |
