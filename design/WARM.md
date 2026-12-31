@@ -61,6 +61,8 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
 | A card with no rows (web only) | `Tile` (`active` outlines it in the accent) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
 | Small figures in a row | `Figures` + `Figure(value, label)` (up to three) | Stats tiles. One big figure is `Summary`. |
+| Tick box | `Check(on, tone)`: tone accent / missed ("!") / off (dash) | Rounded 6px square. As a `ListRow` lead; web `ListRow leadSeparate` when the box is its own button. |
+| Eyebrow over a title | `PageHeader` `eyebrow` (web and Android) | Small accent caps: "MONTHLY REVIEW". |
 | Rows inside a Panel (Android) | `Rows(inset = false)` | The Panel already pads 20dp. |
 | The action on a row | `RowButton` (main), `GhostButton` (second), `TextAction` (quiet) | At most one filled button per row. |
 | A value or status at the end of a row | `RowValue`, `Status` (tone done/missed/waiting/muted) | Missed is error red, waiting is gold. |
@@ -132,15 +134,15 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
 | Safe call | 041–043 | thread 3 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form not yet | same |
-| All tasks, task page, history, pause | 051–055, 123 | build | — | — |
+| All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures (`screens/TaskPageParts.tsx`); due row, comments and history still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures (`tasks/WarmTaskDetail.kt`); due row, comments and history still Letters |
 | Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done (`screens/WarmWeekDesk.tsx`) | week and month marks done; month overview still Letters rows |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
 | More | 070–071 | build | done | done |
-| Rules, protocols, rule log | 072–077 | thread 2 | — | — |
-| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | — | — |
-| Limits | 084–085 | thread 2 | — | — |
-| Agreement | 086–089 | thread 2 | — | — |
+| Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | — |
+| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | done (mood chart is a Panel from the journal's header; tags and pin/private/let-edit in the note's ⋯ menu) | — |
+| Limits | 084–085 | thread 2 | done (results, fill-in and Your limits from Settings share the icon answers; the saved image still draws the old diamonds) | — |
+| Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | — |
 | Scenes | 090–092 | thread 2 | — | — |
 | Chastity | 093–095 | thread 2 | — | — |
 | Location, places, curfew | 096–099 | thread 3 | — | — |

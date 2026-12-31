@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { NoteScreen } from "../screens/NoteScreen";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { keys, useDeleteLibraryItem, useLibrary, useSaveLibraryItem } from "../api/hooks";
@@ -15,7 +17,7 @@ import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
 
-export function NoteEditorPage({ noteId, kind }: { noteId: string; kind: "note" | "journal" }) {
+function LettersNoteEditorPage({ noteId, kind }: { noteId: string; kind: "note" | "journal" }) {
   const { rel } = useRel();
   const notes = useLibrary(rel.id, "notes");
   const isNew = noteId === "new";
@@ -529,4 +531,9 @@ function Editor({ note, kind }: { note?: Note; kind: "note" | "journal" }) {
       {confirmEl}
     </div>
   );
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function NoteEditorPage({ noteId, kind }: { noteId: string; kind: "note" | "journal" }) {
+  return isWarm ? <NoteScreen noteId={noteId} kind={kind} /> : <LettersNoteEditorPage noteId={noteId} kind={kind} />;
 }

@@ -106,7 +106,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-data class TaskDetail(val task: Task, val stats: TaskStats?, val current: List<Occurrence>)
+data class TaskDetail(val task: Task, val stats: TaskStats?, val current: List<Occurrence>, val week: List<Occurrence> = emptyList())
 
 @HiltViewModel
 class TaskDetailViewModel @Inject constructor(
@@ -136,12 +136,15 @@ class TaskDetailViewModel @Inject constructor(
         val relId = sessions.requireRelationshipId()
         val today = LocalDate.now()
         val stats = async { runCatching { api.taskStats(taskId) }.getOrNull() }
+        // This week's days, for the row of tick boxes (round 3, board 052).
+        val firstDay = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(sessions.session?.weekStart ?: java.time.DayOfWeek.SUNDAY))
+        val week = async { runCatching { api.occurrences(relId, firstDay.toString(), firstDay.plusDays(6).toString()).filter { it.seriesId == taskId } }.getOrDefault(emptyList()) }
         val occ = async { api.occurrences(relId, today.minusDays(CURRENT_DAYS_BACK).toString(), today.plusDays(CURRENT_DAYS_AHEAD).toString()) }
         val task = api.tasks(relId).firstOrNull { it.id == taskId } ?: error("That task doesn't exist any more.")
         val mine = occ.await().filter { it.seriesId == taskId }
         val due = currentByTask(mine)[taskId].orEmpty()
         val linked = occurrenceId?.takeIf { id -> due.none { it.id == id } }?.let { id -> mine.firstOrNull { it.id == id } }
-        TaskDetail(task, stats.await(), listOfNotNull(linked) + due)
+        TaskDetail(task, stats.await(), listOfNotNull(linked) + due, week.await())
     }
 
     /** A count task: [by] 1 for a tap, or [to] to set the count outright. */
@@ -301,7 +304,7 @@ fun TaskDetailScreen(
             Load.Loading -> LoadingBox(Modifier.padding(padding))
             is Load.Failed -> ErrorBox(s.message, vm::refresh, Modifier.padding(padding))
             is Load.Ready -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                val (task, stats, current) = s.value
+                val (task, stats, current, week) = s.value
                 Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     val eyebrow = listOfNotNull(
                         task.summary + (task.dueTime?.let { " by ${formatClock(it)}" } ?: ", all day"),
@@ -313,6 +316,9 @@ fun TaskDetailScreen(
                         if (task.pausedAt != null) "paused" else null,
                         if (task.suggested) "suggested" else null,
                     )
+                    if (app.obey.ui.theme.Design.warm) {
+                        WarmTaskTitle(task, session, features.points)
+                    } else {
                     Text(
                         eyebrow.joinToString(" · ").uppercase(),
                         style = MaterialTheme.typography.labelMedium,
@@ -321,6 +327,7 @@ fun TaskDetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Text(task.title, style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    }
                     if (task.suggested) {
                         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                             if (canManage) {
@@ -398,7 +405,11 @@ fun TaskDetailScreen(
                         }
                     }
 
-                    stats?.takeIf { !task.suggested }?.let { st ->
+                    if (app.obey.ui.theme.Design.warm && !task.suggested) {
+                        WarmWeekChecks(week, sessions = session)
+                        stats?.let { WarmTaskFigures(it) }
+                    }
+                    stats?.takeIf { !task.suggested && !app.obey.ui.theme.Design.warm }?.let { st ->
                         Row(Modifier.padding(16.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             StatCard("done", st.rate?.let { "${Math.round(it * 100)}%" } ?: "–", "${st.done} of ${st.done + st.missed}", Modifier.weight(1f))
                             StatCard("streak", st.streak.toString(), "best ${st.bestStreak}", Modifier.weight(1f))

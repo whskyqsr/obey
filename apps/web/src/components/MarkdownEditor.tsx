@@ -42,7 +42,7 @@ export function MarkdownEditor({
     immediatelyRender: true,
     editorProps: {
       attributes: {
-        class: cx("prose-m3 text-on-surface", letters ? (isWarm ? "py-2 [&[contenteditable=true]]:min-h-[40vh]" : "prose-letters py-4") : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
+        class: cx("prose-m3 text-on-surface", letters ? (isWarm ? "py-2 [&[contenteditable=true]]:min-h-[40vh] [&_:is(h1,h2,h3)]:text-row! [&_:is(h1,h2,h3)]:font-semibold! [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:mt-4!" : "prose-letters py-4") : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
         "aria-label": label,
       },
     },
@@ -69,8 +69,10 @@ export function MarkdownEditor({
   if (letters)
     return (
       <div>
-        {editable && editor && <LettersToolbar editor={editor} />}
+        {editable && editor && !isWarm && <LettersToolbar editor={editor} />}
         <EditorContent editor={editor} />
+        {/* Round 3 (board 079): the toolbar is a soft block under the text, and the tab bar stays. */}
+        {editable && editor && isWarm && <LettersToolbar editor={editor} warm />}
       </div>
     );
 
@@ -262,7 +264,7 @@ function useKeyboardInset() {
  * The Letters toolbar: the few things people use, as plain line icons. Wider screens get it in a hairline row above
  * the text; phones get it along the bottom, above the keyboard. Typing Markdown (# , 1. , > ) still works for the rest.
  */
-function LettersToolbar({ editor }: { editor: Editor }) {
+function LettersToolbar({ editor, warm }: { editor: Editor; warm?: boolean }) {
   const [openLink, linkDialog] = useLinkDialog(editor);
   const inset = useKeyboardInset();
   const s = useEditorState({
@@ -296,7 +298,7 @@ function LettersToolbar({ editor }: { editor: Editor }) {
         role="toolbar"
         aria-label="Formatting"
         style={{ "--kb": `${inset}px` } as CSSProperties}
-        className={cx(
+        className={warm ? "sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-10 mt-4 flex items-center justify-between rounded-lg md:bottom-4 md:justify-start md:gap-1 bg-surface-container-high px-2 py-1" : cx(
           // Phones: a bar on the bottom edge (over the keyboard when it's up). Wider: a row between hairlines.
           "fixed inset-x-0 bottom-[var(--kb)] z-30 flex items-center justify-between border-t border-outline-variant bg-surface-container-lowest px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]",
           "md:sticky md:top-0 md:bottom-auto md:justify-start md:gap-1 md:border-y md:bg-surface md:px-0 md:py-1",
@@ -313,7 +315,8 @@ function LettersToolbar({ editor }: { editor: Editor }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={b.run}
             className={cx(
-              "state-layer size-11 items-center justify-center rounded-full disabled:opacity-30 md:size-10",
+              "state-layer items-center justify-center rounded-full disabled:opacity-30 md:size-10",
+              warm ? "size-10" : "size-11",
               b.desk ? "hidden md:flex" : b.phone ? "flex md:hidden" : "flex",
               b.active ? "bg-surface-container-high text-on-surface" : "text-on-surface-variant",
             )}

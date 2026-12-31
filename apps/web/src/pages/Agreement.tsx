@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { AgreementScreen } from "../screens/AgreementScreen";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { AgreementDrift, AgreementSection, AgreementSectionInput, AgreementVersion } from "../api/types";
@@ -40,7 +42,7 @@ const toInput = (s: AgreementSection): AgreementSectionInput => ({ id: s.id, kin
 type View = { kind: "page" } | { kind: "review" } | { kind: "versions" } | { kind: "version"; id: string };
 
 /** Mockup 23: the version in force, and an open proposal with what changed. */
-export function AgreementPage() {
+function LettersAgreementPage() {
   const { rel } = useRel();
   const q = useAgreement(rel.id);
   const readOnly = useReadOnly();
@@ -688,4 +690,8 @@ function Editor({
       </div>
     </div>
   );
+}
+
+export function AgreementPage() {
+  return isWarm ? <AgreementScreen /> : <LettersAgreementPage />;
 }

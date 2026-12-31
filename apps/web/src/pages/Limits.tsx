@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { LimitsFillScreen, LimitsProfileScreen, LimitsScreen } from "../screens/LimitsScreen";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { LIMIT_CATEGORIES, LIMIT_STARTERS, OWN_CATEGORY, limitSentence } from "@obey/contracts";
@@ -113,7 +115,7 @@ const TABS: { value: Verdict | "all"; label: string }[] = [
  * both want, what's worth a talk, what's off the table and every answer; each row is a sentence with your diamond and
  * your partner's.
  */
-export function LimitsPage() {
+function LettersLimitsPage() {
   const { rel, me, partners, solo } = useRel();
   const list = useLimitList(rel.id);
   const navigate = useNavigate();
@@ -254,7 +256,7 @@ function Rows({ rows, names, onOpen }: { rows: LimitRow[]; names: string[]; onOp
 }
 
 /** Mockup 73, both ways round: one item at a time, a sentence for each side with the five answers under it. */
-export function LimitsEditPage() {
+function LettersLimitsEditPage() {
   const { rel, me, partners, solo } = useRel();
   const list = useLimitList(rel.id);
   const answer = useAnswerLimit(rel.id, me.user.id);
@@ -486,7 +488,7 @@ const PROFILE_ITEMS: LimitItem[] = byCategory(LIMIT_STARTERS.map((s) => ({ ...s,
  * with your current role's side first and neither marked optional. They fill in each new dynamic's list as a draft; when
  * you change them, Fealty asks which dynamics to update too and never copies on its own.
  */
-export function LimitsProfilePage() {
+function LettersLimitsProfilePage() {
   const { rel, me, partners, solo } = useRel();
   const profile = useLimitProfile();
   const answer = useAnswerLimitProfile();
@@ -743,4 +745,16 @@ function AddDialog({ category, onClose, onAdded }: { category: string; onClose()
       </div>
     </Dialog>
   );
+}
+
+export function LimitsPage() {
+  return isWarm ? <LimitsScreen /> : <LettersLimitsPage />;
+}
+
+export function LimitsEditPage() {
+  return isWarm ? <LimitsFillScreen /> : <LettersLimitsEditPage />;
+}
+
+export function LimitsProfilePage() {
+  return isWarm ? <LimitsProfileScreen /> : <LettersLimitsProfilePage />;
 }

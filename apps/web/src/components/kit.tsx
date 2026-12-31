@@ -51,6 +51,29 @@ export function Figure({ value, label }: { value: ReactNode; label: ReactNode })
   );
 }
 
+/**
+ * The round 3 tick box (6px corners): hairline when off; filled accent with a white check when on; filled red with "!"
+ * when missed; grey with a dash when let off. Use as a `ListRow` lead, or inside a button that ticks it.
+ */
+export function Check({ on, tone = "accent", size = 22 }: { on: boolean; tone?: "accent" | "missed" | "off"; size?: number }) {
+  const filled = on || tone === "missed" || tone === "off";
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size }}
+      className={cx(
+        "grid shrink-0 place-items-center rounded-[6px]",
+        !filled && "border-[1.5px] border-outline-strong",
+        filled && tone === "accent" && "bg-primary text-on-primary",
+        tone === "missed" && "bg-error text-on-error",
+        tone === "off" && "border-[1.5px] border-outline bg-surface-container-high text-on-surface-variant",
+      )}
+    >
+      {filled && <Icon name={tone === "missed" ? "priority_high" : tone === "off" ? "remove" : "check"} size={Math.round(size * 0.75)} />}
+    </span>
+  );
+}
+
 // ---------- Lists
 
 /** A titled group: a small grey title, an optional count or action on the right, then its content (usually `Rows` of `ListRow`). */
@@ -111,6 +134,7 @@ export function ListRow({
   label,
   dim,
   chevron,
+  leadSeparate,
 }: {
   title: ReactNode;
   sub?: ReactNode;
@@ -122,6 +146,8 @@ export function ListRow({
   dim?: boolean;
   /** Show the chevron even with a trailing part. */
   chevron?: boolean;
+  /** The lead is its own button (a checkbox to tick off); only the rest of the row opens it, with no chevron unless asked. */
+  leadSeparate?: boolean;
 }) {
   const body = (
     <>
@@ -134,6 +160,25 @@ export function ListRow({
       {onClick && (chevron || !trailing) && <Icon name="chevron_right" size={20} className="text-outline" />}
     </>
   );
+  if (onClick && leadSeparate && lead)
+    return (
+      <div className="flex min-h-14 items-center gap-1">
+        <span className="-ml-2 flex shrink-0 items-center">{lead}</span>
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={label}
+          className="state-layer -mr-4 flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className={cx("block text-row", dim ? "text-outline" : "text-on-surface")}>{title}</span>
+            {sub && <span className={cx("block text-row-sub tabular-nums", dim ? "text-outline/70" : "text-outline")}>{sub}</span>}
+          </span>
+          {trailing}
+          {chevron && <Icon name="chevron_right" size={20} className="text-outline" />}
+        </button>
+      </div>
+    );
   return onClick ? (
     <button
       type="button"
