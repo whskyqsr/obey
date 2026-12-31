@@ -314,7 +314,7 @@ export function CalendarPage() {
         open={plan !== undefined}
         onClose={() => setPlan(undefined)}
       />
-      {/* One + New, as on every page: a Dominant picks a task or a plan; anyone else starts a plan. On phones the + in the tab bar does this. */}
+      {/* One + New, as on every page: whoever can add tasks picks a task or a plan; anyone else starts a plan. On phones the + in the tab bar does this. */}
       <Fab
         icon="add"
         label={addsTasks ? "New task or plan" : "New plan"}

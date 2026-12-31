@@ -40,6 +40,23 @@ data class Session(
     /** Dominants and switches, and anyone on their own, may create and approve things unless the dynamic has ended; the server enforces the real rules. */
     val canManage: Boolean get() = (myRole == Role.Dominant || myRole == Role.Switch || solo) && !readOnly
 
+    /** Can start a task: a Dominant always, a submissive when the dynamic lets them add or suggest their own. */
+    val addsTasks: Boolean get() = canManage || (myMember != null && !readOnly && relationship?.subTasks != app.obey.api.SubTasks.Off)
+
+    /** A submissive's new task is a suggestion a Dominant approves first. */
+    val suggestsTasks: Boolean get() = !canManage && relationship?.subTasks == app.obey.api.SubTasks.Ask
+
+    /**
+     * Whether this person may change or delete [task]: a Dominant any; a submissive one they added for themselves, while
+     * it's still a suggestion or if the dynamic lets them add tasks straight away. Matches the API's requireOwnTask.
+     */
+    fun canEditTask(task: app.obey.api.Task): Boolean {
+        if (readOnly) return false
+        if (canManage) return true
+        val own = task.createdBy == userId && task.assigneeId == userId && task.assignedConsequenceId == null
+        return own && (task.suggested || relationship?.subTasks == app.obey.api.SubTasks.On)
+    }
+
     fun nameOf(userId: String): String =
         relationship?.members?.firstOrNull { it.userId == userId }?.displayName
             ?: if (userId == this.userId) me.user.displayName else "Someone"

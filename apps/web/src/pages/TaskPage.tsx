@@ -120,7 +120,7 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
         {task.suggested && (
           <div className="mt-4">
             {isDom ? (
-              <SuggestionCard t={task} linkTitle={false} />
+              <SuggestionCard t={task} onPage />
             ) : (
               <p className="flex items-center gap-3 text-body-large text-on-surface-variant">
                 <Diamond state="waiting" />
@@ -137,9 +137,9 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
           ))}
         </div>
 
-        <ThisWeek taskId={task.id} />
+        {!task.suggested && <ThisWeek taskId={task.id} />}
 
-        {s && (
+        {s && !task.suggested && (
           <dl className="mt-8 grid grid-cols-3 gap-4">
             <Stat label="done" value={s.rate === null ? "–" : `${Math.round(s.rate * 100)}%`} sub={`${s.done} of ${s.done + s.missed}`} />
             <Stat label="streak" value={String(s.streak)} sub={`best ${s.bestStreak}`} />

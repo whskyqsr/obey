@@ -124,6 +124,10 @@ interface ObeyApi {
     @PATCH("tasks/{id}")
     suspend fun updateTask(@Path("id") taskId: String, @Body body: TaskInput): Task
 
+    /** A Dominant approves or declines a task a submissive suggested. */
+    @POST("tasks/{id}/suggestion")
+    suspend fun decideSuggestion(@Path("id") taskId: String, @Body body: DecideSuggestionInput): Task
+
     @POST("tasks/{id}/pause")
     suspend fun pauseTask(@Path("id") taskId: String, @Body body: Map<String, String> = emptyMap()): Task
 

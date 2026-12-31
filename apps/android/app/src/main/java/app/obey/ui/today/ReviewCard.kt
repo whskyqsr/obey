@@ -13,6 +13,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -126,5 +128,68 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
                 }
             }
         }
+    }
+}
+
+/**
+ * A task a submissive suggested for themselves, as a sentence card for the Dominant: what it is and how often, then
+ * Approve, Change (the editor, which approves on save) and Decline with an optional line back. [onPage]: on the task's
+ * own page, which already names the task and whose it is, so the line just says it's a suggestion.
+ */
+@Composable
+fun SuggestionCard(
+    t: app.obey.api.Task,
+    who: String,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onChange: () -> Unit,
+    onDecline: (String?) -> Unit,
+    onOpen: () -> Unit = {},
+    onPage: Boolean = false,
+    padded: Boolean = true,
+) {
+    val c = MaterialTheme.colorScheme
+    var declining by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = if (padded) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (onPage) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                app.obey.ui.common.Diamond(app.obey.ui.common.DiamondState.Waiting)
+                Text("Suggested ${app.obey.ui.common.ago(t.createdAt)}.", style = MaterialTheme.typography.bodyLarge)
+            }
+        } else {
+            val often = t.summary.replaceFirstChar { it.lowercase() } + (t.dueTime?.let { " by ${app.obey.ui.common.formatClock(it)}" } ?: "")
+            Text(
+                buildAnnotatedString {
+                    append("$who suggested ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(t.title) }
+                    append(", $often.")
+                    withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${app.obey.ui.common.ago(t.createdAt)}") }
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.clickable(onClick = onOpen),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onApprove, enabled = !busy) { Text("Approve") }
+            OutlinedButton(onClick = onChange, enabled = !busy) { Text("Change") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = { declining = true }, enabled = !busy) { Text("Decline") }
+        }
+    }
+    if (declining) {
+        var note by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { declining = false },
+            title = { Text("Decline “${t.title}”") },
+            text = {
+                app.obey.ui.common.LettersField(
+                    value = note,
+                    onValueChange = { note = it.take(500) },
+                    label = { Text("Note to $who (optional)") },
+                )
+            },
+            confirmButton = { TextButton(onClick = { declining = false; onDecline(note.trim().ifEmpty { null }) }) { Text("Decline") } },
+            dismissButton = { TextButton(onClick = { declining = false }) { Text("Cancel") } },
+        )
     }
 }

@@ -183,7 +183,8 @@ export function RedeemedDialog({ e, onClose }: { e: LedgerEntry; onClose(): void
  * A task a submissive suggested for themselves, as a sentence card for the Dominant: what it is and how often, then
  * Approve, Change (the editor, which approves on save) and Decline with an optional line back.
  */
-export function SuggestionCard({ t, linkTitle = true }: { t: Task; linkTitle?: boolean }) {
+/** `onPage`: on the task's own page, which already names the task and whose it is, so the line just says it's a suggestion. */
+export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolean }) {
   const { rel, memberName } = useRel();
   const snack = useSnackbar();
   const navigate = useNavigate();
@@ -202,17 +203,20 @@ export function SuggestionCard({ t, linkTitle = true }: { t: Task; linkTitle?: b
   const when = `${t.summary.charAt(0).toLowerCase()}${t.summary.slice(1)}${t.dueTime ? ` by ${fmtClock(t.dueTime)}` : ""}`;
   return (
     <article className="flex flex-col gap-3">
-      <p className="text-body-large text-on-surface">
-        {who} suggested{" "}
-        {linkTitle ? (
+      {onPage ? (
+        <p className="flex items-center gap-3 text-body-large text-on-surface">
+          <Diamond state="waiting" />
+          Suggested {ago(t.createdAt)}.
+        </p>
+      ) : (
+        <p className="text-body-large text-on-surface">
+          {who} suggested{" "}
           <Link to="/tasks/$taskId" params={{ taskId: t.id }} className="font-medium hover:underline">
             {t.title}
           </Link>
-        ) : (
-          <span className="font-medium">{t.title}</span>
-        )}
-        , {when}.<span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>
-      </p>
+          , {when}.<span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button busy={decide.isPending && !declining} onClick={() => answer(true)}>
           Approve

@@ -6,6 +6,7 @@ import app.obey.ui.comments.CommentsSheet
 import app.obey.ui.comments.SendBackDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.MoreTime
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
@@ -279,6 +281,55 @@ fun TodayScreen(
                                             onAddWord = { commenting = o },
                                             onOpen = { onOpenTask(o.seriesId) },
                                         )
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                }
+                            },
+                        ),
+                    )
+                    if (d.suggestions.isNotEmpty()) add(
+                        InboxGroup(
+                            key = "suggestions",
+                            icon = Icons.Outlined.Lightbulb,
+                            tone = InboxTone.Primary,
+                            title = plural(d.suggestions.size, "suggested task"),
+                            subtitle = d.suggestions.joinToString(", ") { it.title },
+                            count = d.suggestions.size,
+                            cards = d.suggestions.map { t ->
+                                t.id to @Composable {
+                                    SuggestionCard(
+                                        t,
+                                        who = session?.nameOf(t.createdBy) ?: "They",
+                                        busy = busy,
+                                        onApprove = { vm.decideSuggestion(t, true) },
+                                        onChange = { onEditTask(t.id) },
+                                        onDecline = { vm.decideSuggestion(t, false, it) },
+                                        onOpen = { onOpenTask(t.id) },
+                                        padded = false,
+                                    )
+                                }
+                            },
+                        ),
+                    )
+                    if (d.mySuggestions.isNotEmpty()) add(
+                        InboxGroup(
+                            key = "mySuggestions",
+                            icon = Icons.Outlined.Lightbulb,
+                            tone = InboxTone.Neutral,
+                            title = if (d.mySuggestions.size == 1) "Your suggestion is waiting for approval" else "${plural(d.mySuggestions.size, "suggestion")} waiting for approval",
+                            subtitle = d.mySuggestions.joinToString(", ") { it.title },
+                            count = d.mySuggestions.size,
+                            body = {
+                                InboxRows {
+                                    d.mySuggestions.forEach { t ->
+                                        Column(Modifier.fillMaxWidth().clickable { onOpenTask(t.id) }.padding(vertical = 10.dp)) {
+                                            Text(t.title, style = MaterialTheme.typography.bodyLarge)
+                                            Text(
+                                                t.summary + (t.dueTime?.let { " by ${app.obey.ui.common.formatClock(it)}" } ?: ""),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     }
                                 }
