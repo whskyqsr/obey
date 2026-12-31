@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { NotesScreen } from "../screens/NotesScreen";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useLibrary, useNoteComments } from "../api/hooks";
@@ -126,7 +128,7 @@ const COPY = {
 } as const;
 
 /** Notes and the journal share storage but are separate lists, told apart by `kind`. */
-export function NotesPage({ kind, selected }: { kind: "note" | "journal"; selected?: string }) {
+function LettersNotesPage({ kind, selected }: { kind: "note" | "journal"; selected?: string }) {
   const copy = COPY[kind];
   const { rel, me, memberName, isDom, features } = useRel();
   // Journal has its own feature switch; notes from a submissive are up to their Dominant.
@@ -360,4 +362,9 @@ export function NotesPage({ kind, selected }: { kind: "note" | "journal"; select
       )}
     </>
   );
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function NotesPage({ kind, selected }: { kind: "note" | "journal"; selected?: string }) {
+  return isWarm ? <NotesScreen kind={kind} selected={selected} /> : <LettersNotesPage kind={kind} selected={selected} />;
 }
