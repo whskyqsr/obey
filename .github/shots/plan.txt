@@ -32,10 +32,16 @@ user sub
 tap More
 tap Notes
 shot sub-notes
-tapc Ideas
+tapc Things I want
 shot sub-note
 back
 tap Show journal
 shot sub-journal
 tap Mood
 shot sub-mood
+user sub
+tap More
+tap Limits
+shot sub-limits
+scroll
+shot sub-limits-2
