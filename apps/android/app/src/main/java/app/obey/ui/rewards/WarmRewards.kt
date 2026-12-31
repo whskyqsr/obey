@@ -45,7 +45,17 @@ import app.obey.ui.common.ago
 import app.obey.ui.common.parseInstant
 import app.obey.ui.common.local
 import app.obey.ui.today.cardSlice
-import app.obey.ui.theme.WarmGold
+import app.obey.ui.kit.EmptyState
+import app.obey.ui.kit.GhostButton
+import app.obey.ui.kit.GroupTitle
+import app.obey.ui.kit.ListRow
+import app.obey.ui.kit.PageGutter
+import app.obey.ui.kit.RowButton
+import app.obey.ui.kit.Summary
+import app.obey.ui.kit.TextAction
+import app.obey.ui.kit.rowSlice
+import app.obey.ui.kit.warn
+import androidx.compose.foundation.layout.Box
 
 /**
  * Round 3 Rewards and Consequences (boards 061, 064, 067): the points in a card, what's owed or waiting, then the menu
@@ -76,33 +86,26 @@ internal fun LazyListScope.warmRewards(
     val owedAll = d.owed + d.excused
 
     if (!consequences && features.points) item(key = "w-points") {
-        val c = MaterialTheme.colorScheme
         val balance = d.balances.firstOrNull { it.userId == earner }?.balance ?: 0
-        Row(
-            Modifier.padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 8.dp).fillMaxWidth()
-                .clip(MaterialTheme.shapes.large).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, MaterialTheme.shapes.large)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("$balance", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 52.sp, lineHeight = 52.sp), color = c.onSurface)
-            Text(
-                if (spender || earner == null) "points" else "${session?.nameOf(earner)}'s points",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.outline,
-                modifier = Modifier.weight(1f).padding(top = 18.dp),
-            )
-            if (canManage) OutlinedButton(onClick = onAdjust, shape = MaterialTheme.shapes.medium) { Text("Adjust") }
-            else Icon(Icons.Outlined.Stars, null, tint = WarmGold, modifier = Modifier.size(32.dp))
-        }
+        Summary(
+            "$balance",
+            if (spender || earner == null) "points" else "${session?.nameOf(earner)}'s points",
+            action = {
+                if (canManage) GhostButton("Adjust", onAdjust)
+                else Icon(Icons.Outlined.Stars, null, tint = MaterialTheme.colorScheme.warn, modifier = Modifier.size(32.dp))
+            },
+        )
     }
 
     // What's owed: on Rewards for the one who owes it, on Consequences for everyone.
     if ((consequences || spender) && owedAll.isNotEmpty()) {
-        item(key = "w-h-owed") { SectionHeader("Owed", trailing = "${d.owed.size}") }
+        item(key = "w-h-owed") { GroupTitle("Owed", count = d.owed.size) }
         itemsIndexed(owedAll, key = { _, o -> "w-o-" + o.id }) { i, o ->
-            WarmOwedRow(o, i == 0, i == owedAll.lastIndex, mine = o.assigneeId == me, canManage, if (canManage) "You" else domName, busy, { vm.completeOwed(o) }, { vm.excuse(o) })
+            Box(Modifier.rowSlice(i == 0, i == owedAll.lastIndex)) {
+                WarmOwedRow(o, mine = o.assigneeId == me, canManage, if (canManage) "You" else domName, busy, { vm.completeOwed(o) }, { vm.excuse(o) })
+            }
         }
+        item(key = "w-g-owed") { Spacer(Modifier.height(24.dp)) }
     }
 
     // Rewards spent but not yet given.
@@ -110,115 +113,76 @@ internal fun LazyListScope.warmRewards(
         it.kind == LedgerKind.Redemption && it.redeemedAt == null && (solo || if (canManage) it.userId != me else it.userId == me)
     } else emptyList()
     if (waiting.isNotEmpty()) {
-        item(key = "w-h-waiting") { SectionHeader(if (canManage) "To give" else "Waiting on $domName", trailing = "${waiting.size}") }
+        item(key = "w-h-waiting") { GroupTitle(if (canManage) "To give" else "Waiting on $domName", count = waiting.size) }
         itemsIndexed(waiting, key = { _, e -> "w-w-" + e.id }) { i, e ->
-            val c = MaterialTheme.colorScheme
-            Row(
-                Modifier.fillMaxWidth().cardSlice(i == 0, i == waiting.lastIndex, c.surfaceContainerLowest, c.outlineVariant).padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(e.note, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        (if (canManage) "Asked ${ago(e.createdAt)}" else "${-e.delta} spent ${ago(e.createdAt)}") + (e.consequenceTitle?.let { " · out of $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.outline,
-                    )
-                }
-                if (canManage) {
-                    TextButton(onClick = { onAddWord(e) }) { Text("Add a word") }
-                    RowButton("Give it", !busy) { vm.markRedeemed(e, null) {} }
-                }
+            Box(Modifier.rowSlice(i == 0, i == waiting.lastIndex)) {
+                ListRow(
+                    e.note,
+                    sub = (if (canManage) "Asked ${ago(e.createdAt)}" else "${-e.delta} spent ${ago(e.createdAt)}") + (e.consequenceTitle?.let { " · out of $it" } ?: ""),
+                    trailing = if (canManage) ({
+                        TextAction("Add a word", { onAddWord(e) })
+                        RowButton("Give it", { vm.markRedeemed(e, null) {} }, enabled = !busy)
+                    }) else null,
+                )
             }
         }
+        item(key = "w-g-waiting") { Spacer(Modifier.height(24.dp)) }
     }
 
     if (!consequences && features.points) {
-        item(key = "w-h-rewards") { SectionHeader(if (spender) "Spend" else "Menu") }
-        if (d.rewards.isEmpty()) item(key = "w-e-rewards") { EmptyBox("No rewards yet", icon = Icons.Outlined.Redeem) }
+        item(key = "w-h-rewards") { GroupTitle(if (spender) "Spend" else "Menu") }
+        if (d.rewards.isEmpty()) item(key = "w-e-rewards") { EmptyState(Icons.Outlined.Redeem, "No rewards yet") }
         val myBalance = d.balances.firstOrNull { it.userId == me }?.balance ?: 0
         itemsIndexed(d.rewards, key = { _, r -> "w-r-" + r.id }) { i, r ->
-            val c = MaterialTheme.colorScheme
-            val dim = spender && myBalance < r.cost
+            val short = spender && myBalance < r.cost
             val notes = listOfNotNull(
                 "${r.cost}",
                 if (r.letsOff) "Gets ${if (spender) "you" else "them"} out of a consequence" else null,
                 r.lockMinutes?.takeIf { features.chastity }?.let { "Takes ${app.obey.ui.chastity.fmtMinutes(it)} off the lock" },
-            )
-            Row(
-                Modifier.fillMaxWidth().cardSlice(i == 0, i == d.rewards.lastIndex, c.surfaceContainerLowest, c.outlineVariant)
-                    .then(if (canManage && !solo) Modifier.clickable(onClickLabel = "Edit") { onEditReward(r) } else Modifier)
-                    .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(r.title, style = MaterialTheme.typography.bodyLarge, color = if (dim) c.outline else c.onSurface)
-                    Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.outline)
-                }
-                when {
-                    canManage && !solo -> Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.outline)
-                    !dim -> RowButton("Spend", !busy) { onSpend(r) }
-                }
+                if (short) "${r.cost - myBalance} more" else null,
+            ).joinToString(" · ")
+            Box(Modifier.rowSlice(i == 0, i == d.rewards.lastIndex)) {
+                if (canManage && !solo) ListRow(r.title, sub = notes, onClick = { onEditReward(r) }, label = "Edit ${r.title}")
+                else ListRow(r.title, sub = notes, dim = short, trailing = if (short) null else ({ RowButton("Spend", { onSpend(r) }, enabled = !busy, label = "Spend ${r.cost} points on ${r.title}") }))
             }
         }
         item(key = "w-history") {
-            TextButton(onClick = onHistory, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) { Text("History") }
+            Box(Modifier.padding(start = PageGutter - 8.dp, top = 4.dp)) { TextAction("History", onHistory) }
         }
     }
 
     if (consequences && features.consequences) {
-        item(key = "w-h-list") { SectionHeader("List") }
-        if (d.consequences.isEmpty()) item(key = "w-e-cons") { EmptyBox("No consequences yet", icon = Icons.Outlined.Bolt) }
+        item(key = "w-h-list") { GroupTitle("List") }
+        if (d.consequences.isEmpty()) item(key = "w-e-cons") { EmptyState(Icons.Outlined.Bolt, "No consequences yet") }
         itemsIndexed(d.consequences, key = { _, c -> "w-c-" + c.id }) { i, k ->
-            val c = MaterialTheme.colorScheme
             val used = d.usedBy[k.id] ?: 0
             val notes = listOfNotNull(
                 k.bodyMd.takeIf { it.isNotBlank() },
                 k.lockMinutes?.takeIf { features.chastity }?.let { "adds ${app.obey.ui.chastity.fmtMinutes(it)} to the lock" },
                 if (used > 0) "used by $used task${if (used == 1) "" else "s"}" else null,
-            )
-            Row(
-                Modifier.fillMaxWidth().cardSlice(i == 0, i == d.consequences.lastIndex, c.surfaceContainerLowest, c.outlineVariant)
-                    .then(if (canManage) Modifier.clickable(onClickLabel = "Edit") { onEditConsequence(k) } else Modifier)
-                    .heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(k.title, style = MaterialTheme.typography.bodyLarge)
-                    if (notes.isNotEmpty()) Text(notes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.outline, maxLines = 1)
-                }
-                SeverityBolts(k.severity)
-                if (canManage) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.outline)
+            ).joinToString(" · ").ifEmpty { null }
+            Box(Modifier.rowSlice(i == 0, i == d.consequences.lastIndex)) {
+                ListRow(
+                    k.title,
+                    sub = notes,
+                    trailing = { SeverityBolts(k.severity) },
+                    onClick = if (canManage) ({ onEditConsequence(k) }) else null,
+                    label = if (canManage) "Edit ${k.title}" else null,
+                    chevron = canManage,
+                )
             }
         }
         if (canManage && d.consequences.isNotEmpty()) item(key = "w-assign") {
-            OutlinedButton(onClick = onAssign, shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).height(44.dp)) { Text("Assign one now") }
+            Box(Modifier.padding(horizontal = PageGutter, vertical = 16.dp)) { GhostButton("Assign one now", onAssign) }
         }
     }
     item(key = "w-pad") { Spacer(Modifier.height(40.dp)) }
-}
-
-/** The small filled accent button at the end of a row. */
-@Composable
-private fun RowButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        contentPadding = ButtonDefaults.ContentPadding.let { androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp) },
-        modifier = Modifier.height(36.dp),
-    ) { Text(label) }
 }
 
 /** An owed consequence as a card row: the checkbox, what it is, when; Done it or Excuse at the end. */
 @Composable
 private fun WarmOwedRow(
     o: Occurrence,
-    first: Boolean,
-    last: Boolean,
     mine: Boolean,
     canManage: Boolean,
     excuser: String,
@@ -243,24 +207,23 @@ private fun WarmOwedRow(
     }
     val canDo = mine && o.status == OccurrenceStatus.Pending && !o.proofRequired && !o.askMood && !o.asksJournal
     val canExcuse = canManage && !mine && (o.status == OccurrenceStatus.Pending || o.status == OccurrenceStatus.Missed)
-    Row(
-        Modifier.fillMaxWidth().cardSlice(first, last, c.surfaceContainerLowest, c.outlineVariant).padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        app.obey.ui.common.Diamond(
-            when (o.status) {
-                OccurrenceStatus.Excused -> app.obey.ui.common.DiamondState.Off
-                OccurrenceStatus.Submitted -> app.obey.ui.common.DiamondState.Waiting
-                else -> app.obey.ui.common.DiamondState.Owed
-            },
-            size = 16.dp,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(o.title, style = MaterialTheme.typography.bodyLarge, color = if (excused) c.outline else c.onSurface)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = c.outline)
-        }
-        if (canDo) RowButton("Done it", !busy, onDone)
-        if (canExcuse) RowButton("Excuse", !busy, onExcuse)
-    }
+    ListRow(
+        o.title,
+        sub = sub,
+        dim = excused,
+        lead = {
+            app.obey.ui.common.Diamond(
+                when (o.status) {
+                    OccurrenceStatus.Excused -> app.obey.ui.common.DiamondState.Off
+                    OccurrenceStatus.Submitted -> app.obey.ui.common.DiamondState.Waiting
+                    else -> app.obey.ui.common.DiamondState.Owed
+                },
+                size = 16.dp,
+            )
+        },
+        trailing = if (canDo || canExcuse) ({
+            if (canDo) RowButton("Done it", onDone, enabled = !busy)
+            if (canExcuse) RowButton("Excuse", onExcuse, enabled = !busy)
+        }) else null,
+    )
 }

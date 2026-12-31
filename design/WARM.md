@@ -47,31 +47,101 @@ pages must not assume one navigation (back links, where + and Calendar live, Us 
   tap a row for a panel with every action.
 - Back returns to where you were, with what was typed still there.
 
+## Components (use these; don't make your own)
+
+Every round 3 screen is built from one kit, so it looks the same everywhere and works in both Warm and Classic. Web:
+`apps/web/src/components/kit.tsx`. Android: `apps/android/.../ui/kit/Kit.kt`. Same names on both.
+
+| Need | Use | Notes |
+| --- | --- | --- |
+| Page title, back arrow, header icons | `PageHeader` (web `components/ui.tsx`), Android `TopAppBar` + `KitType.pageTitle` as Today/Rewards do | Back goes where the page was opened from; never hard-code "More" or "Us" (Classic has Us). |
+| Switch between a page's two views | `ViewToggle` in the header's tools | Week/Month, Rules/Protocols, Notes/Journal. Never tabs or a segmented control. |
+| The page's main number | `Summary` | Points, streak, time locked. One per page. |
+| A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. |
+| Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
+| The action on a row | `RowButton` (main), `GhostButton` (second), `TextAction` (quiet) | At most one filled button per row. |
+| A value or status at the end of a row | `RowValue`, `Status` (tone done/missed/waiting/muted) | Missed is error red, waiting is gold. |
+| Nothing yet | `EmptyState` | One line, at most one action, no explainer. |
+| A form, a picker, a list of actions | `Panel` | Slides up on phones, a right drawer on desktop (web 1024px+). Title + close; `footer` holds one `PrimaryButton`, Delete as a danger `TextAction` under it. |
+| Fields | `Field` + `TextInput` / `TextBox` / `SelectBox` / `Chips`; yes/no in `SwitchRows` + `SwitchRow` | Label above, plain noun ("Name", "Points"), no help text unless it changes what someone does. |
+| Pick one of a few | `Chips` | Up to about five short options. More than that: a `ListRow` that opens a `Panel`. |
+| A setting on a form (who, when, points) | `ToggleChip` | Outlined, filled accent once set, tap opens its panel (task form, board 045). |
+| Are you sure? | `Confirm` (web `useAsk()` for one per page) | Only for a yes/no that is hard to undo. Danger actions get `danger`. Anything with a field is a `Panel`. |
+
+Reference screens to copy from: web `apps/web/src/screens/RewardsScreen.tsx` (page, rows, row actions, the reward
+form as a Panel) and `screens/ConsequencesScreen.tsx` (a picker Panel, an assign form); Android
+`ui/rewards/WarmRewards.kt` (lazy list rows) and `ui/rewards/WarmEditors.kt` (form Panels).
+
+### Rules the design check enforces
+
+`node scripts/design-check.mjs` (in CI) checks round 3 screen files: web files under `apps/web/src/screens/`, Android
+files named `Warm*.kt`. So put new screens there, and in the live page just switch: `isWarm ? <XScreen /> : <old page>`
+(see `pages/Rewards.tsx`), or on Android call your `Warm*.kt` code from the screen when `Design.warm`.
+In those files it fails on: raw colours (hex, `Color(0x…)`, `WarmGold`: use theme colours and the kit's `warn`), raw
+font sizes (`text-[13px]`, `13.sp`: use the kit type roles `text-page-title`, `text-stat`, `text-panel-title`,
+`text-group`, `text-row`, `text-row-sub`, `text-field-label`, `text-meta`, or `KitType` on Android), raw corner sizes
+(use `rounded-md/lg/xl/2xl` or `MaterialTheme.shapes`), and home-made overlays, dialogs, cards, buttons and fields.
+If the kit is missing something, ask the build thread to add it rather than drawing your own.
+
+### Spacing, words and icons (Warm and Classic)
+
+- Page side padding 16px on phone web / 20dp on Android (the kit's `Group`, `Rows`, `PageGutter`), 24px desktop. 24 between groups, 8 between a group title and its card.
+- Rows at least 56 tall. Panels 20 in from the sides, 20 between fields.
+- Words: sentence case, no full stops on labels and buttons, "submissive" always lowercase, "Dominant" capitalised.
+  Name people alone ("Kitten", "You"), never "Kitten's plan". No explainer text under titles or settings.
+  Buttons say the action ("Spend", "Give it", "Save"), not "OK" or "Submit".
+- Icons: Material Symbols Rounded on web, Material Icons Outlined on Android (Filled only for a state that is "on").
+  Don't hard-code colours on icons; tint with theme colours. Classic may swap icons later, so use the
+  icon that names the thing (bolt, redeem, stars), not a decorative one.
+- Never assume the navigation: a page must work whether it's reached from More (Warm) or Us (Classic), and from a deep link.
+
+## Checking Android screens
+
+There is no emulator in a thread's container, so Android screens are checked on GitHub's: `.github/workflows/android-shots.yml`
+and `.github/shots/` (seed, `drive.py`, `plan.txt`). They are never merged to main. To use them, add those files on
+your branch in a separate commit, put your branch name in the workflow's `branches`, list your steps in `plan.txt`
+(`user dom|sub`, `tap <exact text or content description>`, `tapc <text contained>`, `shot <name>`, `back`, `scroll`),
+and push. The new design is switched on for you. When the run finishes, download the `android-shots` artifact
+(`gh api repos/whskyqsr/obey/actions/runs/<run id>/artifacts`, then its `archive_download_url`) and compare each PNG
+with its board. Remove the files in a later commit before the PR merges.
+
+## Who edits what
+
+The work is split across threads (Jake, 2026-12-31). Shared files belong to the build thread ("Build the full Fealty
+redesign"); other threads ask it for changes there instead of editing them, so the kit stays one kit:
+`components/kit.tsx`, `components/ui.tsx`, `components/WarmShell.tsx`, `components/TaskRow.tsx`, `components/TaskPanel.tsx`,
+`index.css`, `theme/`, `lib/design.ts`, `ui/kit/`, `ui/theme/`, `ui/WarmChrome.kt`, `ui/MoreScreen.kt`, `ui/today/`,
+`scripts/design-check.mjs`, and this file's sections above the status table. Each thread updates its own rows in the
+status table.
+
 ## Status
 
-| Area | Boards | Web | Android |
-| --- | --- | --- | --- |
-| Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | done | done (tablet keeps the rail for now) |
-| Sign in, setup list, invite, app lock, solo | 001–011 | — | — |
-| Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | done (Needs you heading still to do) | done, not run on a device |
-| Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
-| Safe call | 041–043 | — | — |
-| New: type grid and forms, recurrence, plans | 044–050 | — | — |
-| All tasks, task page, history, pause | 051–055, 123 | — | — |
-| Calendar week and month (Combined) | 056–060, 122 | — | — |
-| Rewards, spending, adjust | 061–066, 125 | done (editors are still dialogs) | done, not run on a device |
-| Consequences | 067–069 | done (editor and assign are still dialogs) | done, not run on a device |
-| More | 070–071 | done | done |
-| Rules, protocols, rule log | 072–077 | — | — |
-| Notes, journal, history, mood chart | 078–083, 124 | — | — |
-| Limits | 084–085 | — | — |
-| Agreement | 086–089 | — | — |
-| Scenes | 090–092 | — | — |
-| Chastity | 093–095 | — | — |
-| Location, places, curfew | 096–099 | — | — |
-| Stats, monthly review | 100–102 | — | — |
-| Kits | 103–104 | — | — |
-| Your dynamic, pause, switcher, ended | 105–111 | — | — |
-| Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | — | — |
-| Android notifications and widgets | 119–120 | n/a | — |
-| Mood (and energy) check-ins, built last | `mood/mood-checkin.png` | — | — |
+Owners: build = the thread "Build the full Fealty redesign"; thread 2 = Rules, Notes and Journal, Limits, Agreement,
+Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Settings and sign-in, then the check-ins.
+
+| Area | Boards | Owner | Web | Android |
+| --- | --- | --- | --- | --- |
+| Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | build | done | done (tablet keeps the rail for now) |
+| Sign in, setup list, invite, app lock, solo | 001–011 | thread 3 | — | — |
+| Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | build | done (Needs you heading still to do) | done, not run on a device |
+| Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
+| Safe call | 041–043 | thread 3 | — | — |
+| New: type grid and forms, recurrence, plans | 044–050 | build | — | — |
+| All tasks, task page, history, pause | 051–055, 123 | build | — | — |
+| Calendar week and month (Combined) | 056–060, 122 | build | — | — |
+| Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
+| Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
+| More | 070–071 | build | done | done |
+| Rules, protocols, rule log | 072–077 | thread 2 | — | — |
+| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | — | — |
+| Limits | 084–085 | thread 2 | — | — |
+| Agreement | 086–089 | thread 2 | — | — |
+| Scenes | 090–092 | thread 2 | — | — |
+| Chastity | 093–095 | thread 2 | — | — |
+| Location, places, curfew | 096–099 | thread 3 | — | — |
+| Stats, monthly review | 100–102 | thread 3 | — | — |
+| Kits | 103–104 | thread 3 | — | — |
+| Your dynamic, pause, switcher, ended | 105–111 | thread 3 | — | — |
+| Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | thread 3 | — | — |
+| Android notifications and widgets | 119–120 | build | n/a | — |
+| Mood (and energy) check-ins, built last | `mood/mood-checkin.png` | thread 3 | — | — |

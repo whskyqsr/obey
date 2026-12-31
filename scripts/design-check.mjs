@@ -13,7 +13,61 @@ const walk = (dir, ext) =>
 const web = walk(join(root, "apps/web/src"), [".tsx", ".ts"]);
 const android = walk(join(root, "apps/android/app/src/main"), [".kt"]);
 
+// Round 3 screens (design/WARM.md): web files under src/screens, Android files named Warm*.kt. They build on the kit
+// (components/kit.tsx, ui/kit/Kit.kt), so raw values and home-made versions of kit parts fail here. The kit itself
+// and the theme are where those values live.
+const webScreens = web.filter((f) => f.includes("/src/screens/"));
+const androidScreens = android.filter((f) => /\/Warm[^/]*\.kt$/.test(f));
+
 const rules = [
+  {
+    name: "Raw colour in a round 3 screen (use theme colours: text-primary, text-warn, …)",
+    files: webScreens,
+    test: /#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl)\(|(bg|text|border|fill|stroke|from|to)-\[(?!length)/,
+    allow: [],
+  },
+  {
+    name: "Raw font size in a round 3 screen (use a kit type role: text-row, text-row-sub, text-group, …)",
+    files: webScreens,
+    test: /\btext-\[\d|\btext-(xs|sm|base|lg|\d?xl)\b|fontSize/,
+    allow: [],
+  },
+  {
+    name: "Raw corner size in a round 3 screen (use rounded-md/lg/xl/2xl, which each look sets)",
+    files: webScreens,
+    test: /\brounded(-[a-z]{1,2})?-\[/,
+    allow: [],
+  },
+  {
+    name: "Home-made overlay, dialog or card in a round 3 screen (use Panel, Confirm, Rows from components/kit)",
+    files: webScreens,
+    test: /fixed inset-0|createPortal|<Dialog\b|<FormSheet\b|divide-y|rounded-xl border|<Section\b|<Empty\b|<Switch\b|<TextField\b|<Select\b|<Button\b|useConfirm\(/,
+    allow: [],
+  },
+  {
+    name: "Raw colour in a round 3 screen on Android (use MaterialTheme.colorScheme or the kit's warn)",
+    files: androidScreens,
+    test: /\bColor\(0x|\bColor\.(Red|Black|White|Gray|Green|Blue|Yellow)\b|WarmGold/,
+    allow: [],
+  },
+  {
+    name: "Raw sp size in a round 3 screen on Android (use KitType or MaterialTheme.typography)",
+    files: androidScreens,
+    test: /\b\d+(\.\d+)?\.sp\b/,
+    allow: ["ui/today/WarmToday.kt", "ui/WarmChrome.kt"],
+  },
+  {
+    name: "Raw corner size in a round 3 screen on Android (use MaterialTheme.shapes)",
+    files: androidScreens,
+    test: /RoundedCornerShape\(\d/,
+    allow: ["ui/today/WarmToday.kt", "ui/WarmChrome.kt"],
+  },
+  {
+    name: "Home-made panel, dialog, button or field in a round 3 screen on Android (use the kit: Panel, Confirm, RowButton, TextInput, …)",
+    files: androidScreens,
+    test: /\b(ModalBottomSheet|AlertDialog|Sheet|OutlinedButton|BasicTextField|LettersField|ChoiceChip|SectionHeader|EmptyBox)\(|\bmaterial3\.Button\(|\.cardSlice\(/,
+    allow: ["ui/today/WarmToday.kt", "ui/WarmChrome.kt"],
+  },
   {
     name: "Boxed text field on Android (use LettersField)",
     files: android,
