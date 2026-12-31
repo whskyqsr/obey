@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SignInScreen(vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmSignInScreen(vm)
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -172,7 +173,7 @@ fun SignInScreen(vm: SettingsViewModel = hiltViewModel()) {
 }
 
 /** Google sign-in through Credential Manager, then exchanged for a Firebase session. */
-private suspend fun googleSignIn(context: Context, vm: SettingsViewModel) {
+internal suspend fun googleSignIn(context: Context, vm: SettingsViewModel) {
     val clientId = vm.googleClientId()
     if (clientId == null) {
         vm.reportError("Google sign-in needs the web client id from google-services.json")
@@ -222,3 +223,16 @@ private fun signingSha1(context: Context): String = runCatching {
         java.security.MessageDigest.getInstance("SHA-1").digest(sig.toByteArray()).joinToString(":") { "%02X".format(it) }
     }.ifEmpty { "unknown" }
 }.getOrElse { "unknown" }
+
+/** The password field for the warm sign-in until the kit's TextInput can hide what's typed. */
+@Composable
+internal fun PasswordField(value: String, onChange: (String) -> Unit) {
+    LettersField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}

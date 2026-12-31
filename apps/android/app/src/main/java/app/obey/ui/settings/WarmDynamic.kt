@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,7 @@ import app.obey.ui.kit.Chips
 import app.obey.ui.kit.Confirm
 import app.obey.ui.kit.Field
 import app.obey.ui.kit.Group
+import app.obey.ui.kit.GhostButton
 import app.obey.ui.kit.KitType
 import app.obey.ui.kit.ListRow
 import app.obey.ui.kit.PageGutter
@@ -454,43 +456,66 @@ private fun WarmSwapPanel(s: Session, vm: RoleSwapViewModel, onDismiss: () -> Un
     }
 }
 
-/** Who they'll join as, then the link to copy or send. */
+/** Board 004: who they'll join as, then a fresh link for that choice to share or copy. */
 @Composable
-private fun WarmInvitePanel(vm: SettingsViewModel, myRole: Role?, onDismiss: () -> Unit) {
+internal fun WarmInvitePanel(vm: SettingsViewModel, myRole: Role?, onDismiss: () -> Unit, title: String = "Invite someone", onMade: () -> Unit = {}) {
     val invite by vm.invite.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val suggested = if (myRole == Role.Submissive) Role.Dominant else Role.Submissive
     var role by rememberSaveable { mutableStateOf(inviteDefault(myRole)?.name ?: "any") }
+    // A fresh link for each choice, so what's shown always matches it.
+    LaunchedEffect(role) {
+        vm.clearInvite()
+        vm.createInvite(if (role == "any") null else Role.valueOf(role))
+    }
     val inv = invite
+    LaunchedEffect(inv) { if (inv != null) onMade() }
+    val copy = {
+        inv?.let {
+            clipboard.setText(AnnotatedString(it.link))
+            android.widget.Toast.makeText(context, "Link copied", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val c = MaterialTheme.colorScheme
     Panel(
-        "Invite someone",
+        title,
         onDismiss = onDismiss,
         footer = {
-            if (inv == null) PrimaryButton("Create link", { vm.createInvite(if (role == "any") null else Role.valueOf(role)) }, busy = busy)
-            else PrimaryButton("Send link", {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, inv.link)
-                context.startActivity(Intent.createChooser(send, "Share invite link"))
-            })
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    PrimaryButton("Share link", {
+                        inv?.let {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it.link)
+                            context.startActivity(Intent.createChooser(send, "Join me on Fealty"))
+                        }
+                    }, enabled = inv != null)
+                }
+                GhostButton("Copy", { copy() }, enabled = inv != null)
+            }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field("They'll join as") {
-                Chips(role, listOf(Role.Submissive.name to Role.Submissive.label, Role.Dominant.name to Role.Dominant.label, Role.Switch.name to Role.Switch.label, "any" to "They choose")) {
-                    role = it; vm.clearInvite()
-                }
+                Chips(
+                    role,
+                    listOfNotNull(suggested.name to suggested.label, (Role.Switch.name to Role.Switch.label).takeIf { myRole != Role.Switch }, "any" to "Let them choose"),
+                ) { role = it }
             }
-            if (inv != null) {
-                Rows(inset = false) {
-                    ListRow(
-                        inv.link.removePrefix("https://"),
-                        "Works once · code ${inv.code} · expires ${formatDateTime(inv.expiresAt)}",
-                        trailing = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
-                        onClick = { clipboard.setText(AnnotatedString(inv.link)) },
-                        label = "Copy the link",
-                    )
-                }
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, MaterialTheme.shapes.large).padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(inv?.link?.removePrefix("https://")?.removePrefix("http://") ?: "Making a link…", Modifier.weight(1f), style = KitType.row, maxLines = 1)
+                IconButton(onClick = { copy() }, enabled = inv != null) { Icon(Icons.Outlined.ContentCopy, "Copy the link") }
             }
+            if (inv != null) Text(
+                "Code ${inv.code} · expires ${formatDateTime(inv.expiresAt)}",
+                Modifier.fillMaxWidth(),
+                style = KitType.rowSub,
+                color = c.outline,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
