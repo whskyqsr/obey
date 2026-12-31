@@ -455,7 +455,18 @@ fun Field(label: String, hint: String? = null, content: @Composable () -> Unit) 
 
 /** A text or number box. Put it in a [Field]. */
 @Composable
-fun TextInput(value: String, onValueChange: (String) -> Unit, label: String, number: Boolean = false, lines: Int = 1, placeholder: String? = null) {
+fun TextInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    number: Boolean = false,
+    lines: Int = 1,
+    placeholder: String? = null,
+    /** Hides what's typed (sign-in). */
+    password: Boolean = false,
+    /** An email keyboard. */
+    email: Boolean = false,
+) {
     val c = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     BasicTextField(
@@ -465,7 +476,13 @@ fun TextInput(value: String, onValueChange: (String) -> Unit, label: String, num
         minLines = lines,
         textStyle = KitType.row.copy(color = c.onSurface),
         cursorBrush = SolidColor(c.primary),
-        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
+        keyboardOptions = when {
+            number -> KeyboardOptions(keyboardType = KeyboardType.Number)
+            password -> KeyboardOptions(keyboardType = KeyboardType.Password)
+            email -> KeyboardOptions(keyboardType = KeyboardType.Email)
+            else -> KeyboardOptions.Default
+        },
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
         decorationBox = { inner ->
             Box(

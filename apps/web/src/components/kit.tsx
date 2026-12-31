@@ -105,9 +105,18 @@ export function Group({
 }
 
 /** A plain card with no rows of its own: a desktop day column, a block of text. `active` outlines it in the accent. */
-export function Tile({ children, className, active }: { children?: ReactNode; className?: string; active?: boolean }) {
+export function Tile({ children, className, active, tint }: { children?: ReactNode; className?: string; active?: boolean; tint?: boolean }) {
   return (
-    <div className={cx("rounded-xl border bg-surface-container-lowest", active ? "border-2 border-primary/40" : "border-outline-variant", className)}>{children}</div>
+    <div
+      className={cx(
+        "rounded-xl border",
+        tint ? "border-transparent bg-primary-container" : "bg-surface-container-lowest",
+        !tint && (active ? "border-2 border-primary/40" : "border-outline-variant"),
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

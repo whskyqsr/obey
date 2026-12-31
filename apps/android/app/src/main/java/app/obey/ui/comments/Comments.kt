@@ -90,7 +90,7 @@ class CommentsViewModel @Inject constructor(private val api: ObeyApi, private va
 
 private fun parse(iso: String): Instant? = runCatching { Instant.parse(iso) }.getOrNull() ?: runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull()
 
-private fun whenLabel(iso: String): String {
+internal fun whenLabel(iso: String): String {
     val at = parse(iso) ?: return ""
     val d = Duration.between(at, Instant.now())
     return when {
