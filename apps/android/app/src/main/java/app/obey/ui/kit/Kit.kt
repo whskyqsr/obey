@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,6 +115,23 @@ fun <T> ViewToggle(value: T, views: Pair<ToggleView<T>, ToggleView<T>>, onChange
 data class ToggleView<T>(val id: T, val icon: ImageVector, val label: String)
 
 /** The page's main figure in a card: a big number, what it counts, and one action or icon on the right. */
+/** Up to three small figures side by side, each in its own card (board 100). Put [Figure]s in it. Same as the web `Figures`. */
+@Composable
+fun Figures(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.padding(horizontal = PageGutter).padding(bottom = 24.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+/** "91%" over "on time". Use only inside [Figures]. */
+@Composable
+fun RowScope.Figure(value: String, label: String) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(value, style = KitType.panelTitle, color = c.onSurface)
+        Text(label, style = KitType.rowSub, color = c.outline)
+    }
+}
+
 @Composable
 fun Summary(value: String, label: String, action: (@Composable () -> Unit)? = null, content: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
@@ -158,11 +177,11 @@ fun Group(title: String? = null, count: Int? = null, action: (@Composable () -> 
 
 /** A card of rows. Put [ListRow]s in it; [RowDivider] between them. */
 @Composable
-fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Rows(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     Column(
-        modifier.padding(horizontal = PageGutter).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
+        modifier.padding(horizontal = if (inset) PageGutter else 0.dp).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
         content = content,
     )
 }

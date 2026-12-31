@@ -60,6 +60,8 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. |
 | Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
 | A card with no rows (web only) | `Tile` (`active` outlines it in the accent) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
+| Small figures in a row | `Figures` + `Figure(value, label)` (up to three) | Stats tiles. One big figure is `Summary`. |
+| Rows inside a Panel (Android) | `Rows(inset = false)` | The Panel already pads 20dp. |
 | The action on a row | `RowButton` (main), `GhostButton` (second), `TextAction` (quiet) | At most one filled button per row. |
 | A value or status at the end of a row | `RowValue`, `Status` (tone done/missed/waiting/muted) | Missed is error red, waiting is gold. |
 | Nothing yet | `EmptyState` | One line, at most one action, no explainer. |
