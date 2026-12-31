@@ -45,3 +45,12 @@ tap Limits
 shot sub-limits
 scroll
 shot sub-limits-2
+user sub
+tap More
+tap Scenes
+shot sub-scenes
+tap Log a scene
+shot sub-scene-log
+back
+tapc Rope, light
+shot sub-scene
