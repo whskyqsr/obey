@@ -67,6 +67,13 @@ export function Group({
   );
 }
 
+/** A plain card with no rows of its own: a desktop day column, a block of text. `active` outlines it in the accent. */
+export function Tile({ children, className, active }: { children?: ReactNode; className?: string; active?: boolean }) {
+  return (
+    <div className={cx("rounded-xl border bg-surface-container-lowest", active ? "border-2 border-primary/40" : "border-outline-variant", className)}>{children}</div>
+  );
+}
+
 /** A card of rows split by hairlines. */
 export function Rows({ children, className }: { children: ReactNode; className?: string }) {
   return (
