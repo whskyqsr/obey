@@ -463,6 +463,13 @@
       "when": 1798759453595,
       "tag": "0065_pause_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798761300499,
+      "tag": "0066_mood_checkins",
+      "breakpoints": true
     }
   ]
 }

@@ -651,6 +651,8 @@ export const moodEntry = z.object({
   at: z.string(),
   userId: id,
   mood,
+  /** From a mood check-in that also asked about energy: 1 (drained) to 5 (energized). */
+  energy: mood.nullable().default(null),
   source: z.enum(["checkin", "journal"]),
   /** The check-in task's title, or the journal entry's. */
   title: z.string(),
@@ -659,6 +661,67 @@ export const moodEntry = z.object({
   noteId: id.nullable(),
 });
 export type MoodEntry = z.infer<typeof moodEntry>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** One member's mood check-in setting in a dynamic. Off is no row. */
+export const moodCheckinSetting = z.object({
+  userId: id,
+  on: z.boolean(),
+  times: z.array(hhmm).default([]),
+  /** 0 (Sunday) to 6; null for every day. */
+  days: z.array(z.number().int().min(0).max(6)).nullable().default(null),
+  energy: z.boolean().default(true),
+  /** A Dominant who turned it on for them; then only that Dominant can change it. */
+  setBy: id.nullable().default(null),
+});
+export type MoodCheckinSetting = z.infer<typeof moodCheckinSetting>;
+
+export const moodCheckinSettingInput = z.object({
+  on: z.boolean(),
+  times: z.array(hhmm).min(1).max(6).default(["09:00", "21:00"]),
+  days: z.array(z.number().int().min(0).max(6)).min(1).nullable().default(null),
+  energy: z.boolean().default(true),
+  timezone: z.string().min(1).max(64),
+});
+export type MoodCheckinSettingInput = z.input<typeof moodCheckinSettingInput>;
+
+/** An answer: mood 1 (low) to 5 (great), energy 1 (drained) to 5 (energized). */
+export const moodCheckin = z.object({
+  id,
+  userId: id,
+  slot: hhmm.nullable(),
+  date: z.string(),
+  mood,
+  energy: mood.nullable(),
+  note: z.string().nullable(),
+  createdAt: z.string(),
+  seen: z.boolean(),
+  /** A partner's reply to it, and who. */
+  reply: z.string().nullable().default(null),
+  replyBy: id.nullable().default(null),
+});
+export const moodReplyInput = z.object({ text: z.string().trim().min(1).max(300) });
+export type MoodCheckin = z.infer<typeof moodCheckin>;
+
+export const moodCheckinInput = z.object({
+  mood,
+  energy: mood.nullable().default(null),
+  note: z.string().trim().max(300).nullable().default(null),
+  /** The time being answered, from the reminder; the latest one due is used when left out. */
+  slot: hhmm.nullable().default(null),
+  timezone: z.string().min(1).max(64),
+});
+export type MoodCheckinInput = z.input<typeof moodCheckinInput>;
+
+/** Everything Today and the chart need: everyone's settings, what's waiting for me, and recent answers. */
+export const moodCheckins = z.object({
+  settings: z.array(moodCheckinSetting),
+  /** My check-in that's due and not answered yet: "09:00", or null. */
+  due: hhmm.nullable(),
+  recent: z.array(moodCheckin),
+});
+export type MoodCheckins = z.infer<typeof moodCheckins>;
 export const tickStep = z.object({ stepId: z.string().min(1).max(40), done: z.boolean() });
 export const reviewOccurrence = z.object({
   approve: z.boolean(),
