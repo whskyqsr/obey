@@ -15,3 +15,16 @@ user sub
 tap More
 tap Rules
 shot sub-rules
+user dom
+tap More
+tap Rules
+tap Broken rules
+shot dom-rulelog
+tap Log a broken rule
+shot dom-log-panel
+back
+back
+tapc Greeting at the door
+shot dom-protocol
+tap Edit
+shot dom-protocol-edit
