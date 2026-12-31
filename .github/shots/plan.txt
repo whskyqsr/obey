@@ -40,3 +40,40 @@ back
 back
 tap Monthly review
 shot sub-review
+back
+back
+tap Settings
+shot sub-settings
+scroll
+shot sub-settings-2
+scrollup
+tap Your dynamic
+shot sub-dynamic
+scroll
+shot sub-dynamic-2
+back
+tap Notifications
+shot sub-notifications
+back
+tap Features
+shot sub-features
+back
+tap AI access
+shot sub-ai
+back
+tap Quiet hours
+shot sub-quiet
+back
+tapl Today
+tapc Safe call
+shot sub-safecall
+user dom
+tapl More
+tap Settings
+tap Your dynamic
+shot dom-dynamic
+tap How it works
+shot dom-how
+back
+tapc Pause
+shot dom-pause

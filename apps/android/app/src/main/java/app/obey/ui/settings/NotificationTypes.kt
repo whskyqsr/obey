@@ -29,6 +29,9 @@ private val TYPES = listOf(
     NotifyType("rewards", "Rewards", "When a reward is redeemed", needsPoints = true),
 )
 
+/** The kinds that apply, as key and label. */
+fun notifyTypes(points: Boolean): List<Pair<String, String>> = TYPES.filter { !it.needsPoints || points }.map { it.key to it.label }
+
 /** How many kinds of notification are on, of those that apply: "7 of 8". */
 fun notifyCount(muted: List<String>, points: Boolean): Pair<Int, Int> {
     val types = TYPES.filter { !it.needsPoints || points }

@@ -225,7 +225,7 @@ fun DynamicSwitcherChip(a: SwitcherActions) {
 
 /** Round 3 (board 109): every live dynamic, the current one ticked (tap it for Your dynamic), then joining or starting another. */
 @Composable
-private fun WarmDynamicsPanel(a: SwitcherActions, onDismiss: () -> Unit) {
+internal fun WarmDynamicsPanel(a: SwitcherActions, onDismiss: () -> Unit) {
     val me = a.session.userId
     val current = a.session.relationship?.id
     val all = a.session.me.relationships.filter { !it.ended || it.id == current }.sortedBy { it.id != current }

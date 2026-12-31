@@ -157,7 +157,7 @@ fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: B
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             when (page) {
                 "how" -> WarmHowItWorks(s, rel, vm)
-                "ai" -> AiAccessPage(s, rel)
+                "ai" -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) { WarmAiAccess(s, rel) }
                 else -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                     if (rel.ended) EndedBody(s, rel, onAi = { page = "ai" }, onPanel = { panel = it })
                     else LiveBody(s, rel, onHow = { page = "how" }, onAi = { page = "ai" }, onDate = { editingDate = it }, onPanel = { panel = it }, vm = vm)
@@ -224,7 +224,7 @@ fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: B
 }
 
 /** "Ended Aug 3" */
-private fun endedOn(rel: Relationship): String =
+internal fun endedOn(rel: Relationship): String =
     rel.endedAt?.let { runCatching { "Ended " + OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d")) }.getOrNull() } ?: "Ended"
 
 @Composable

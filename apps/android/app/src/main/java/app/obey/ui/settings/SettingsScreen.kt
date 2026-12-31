@@ -87,6 +87,7 @@ import app.obey.ui.tasks.Stepper
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: () -> Unit = {}, onOpenFeatures: () -> Unit = onOpenDynamic, vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmSettingsScreen(onBack, onOpenDynamic, onOpenLimits, onOpenFeatures, vm)
     val sessionState by vm.session.collectAsStateWithLifecycle()
     val devUserId by vm.devUserId.collectAsStateWithLifecycle()
     val appIcon by vm.appIcon.collectAsStateWithLifecycle()
