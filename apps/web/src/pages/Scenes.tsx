@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cx } from "../components/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AFTERCARE } from "@obey/contracts";
 import {
@@ -63,7 +64,7 @@ function LettersScenesPage() {
   return (
     <>
       <PageHeader title="Scenes" />
-      <div className="flex max-w-3xl flex-col gap-6 px-4 pb-28 md:px-6">
+      <div className={cx("flex flex-col gap-6 px-4 pb-28 md:px-6", !isWarm && "max-w-3xl")}>
         {mine && (
           <section className="rounded-lg border border-outline-variant bg-surface-container-lowest p-6">
             <h2 className="eyebrow">Your aftercare</h2>
@@ -264,7 +265,7 @@ function LettersScenePage({ sceneId }: { sceneId: string }) {
   const day = fmtDate(localDateOf(new Date(s.occurredAt)), { weekday: "long", month: "short", day: "numeric" });
   const toForm = () => document.getElementById("your-side")?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <div className="flex max-w-3xl flex-col px-4 pt-3 pb-12 md:px-6 md:pt-6">
+    <div className={cx("flex flex-col px-4 pt-3 pb-12 md:px-6 md:pt-6", !isWarm && "max-w-3xl")}>
       <div className="-mx-2 flex items-center">
         <div className="min-w-0 flex-1">
           <BackLink label="Scenes" onClick={back} />
@@ -510,7 +511,7 @@ function LettersAftercarePage() {
   return (
     <div className="flex flex-col">
       <SubHeader title="Aftercare" back="Scenes" onBack={back} />
-      <div className="flex max-w-3xl flex-col gap-8 px-4 pb-10 md:px-6">
+      <div className={cx("flex flex-col gap-8 px-4 pb-10 md:px-6", !isWarm && "max-w-3xl")}>
         {plans.isLoading && <Loading />}
         {plans.error && <ErrorBox error={plans.error} onRetry={() => plans.refetch()} />}
         {list.map((p) => {

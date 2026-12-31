@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import { useCreateInvite, useDeleteRelationship, useLeaveRelationship, useMoods, useUpdateRelationship } from "../api/hooks";
 import { errorMessage } from "../api/client";
@@ -194,10 +195,10 @@ export function DynamicPage() {
 
   return (
     <div className="flex flex-col pb-10">
-      <div className="mx-auto w-full max-w-2xl">
+      <div className={cx("w-full", !isWarm && "mx-auto max-w-2xl")}>
         <TopBar back={back} onInvite={ended ? undefined : () => setSheet("invite")} />
       </div>
-      <div className="mx-auto w-full max-w-2xl px-4 md:px-6">
+      <div className={cx("w-full px-4 md:px-6", !isWarm && "mx-auto max-w-2xl")}>
         <DynamicHero
           className="pt-2 pb-2"
           size={72}
@@ -433,8 +434,8 @@ export function PeoplePage() {
   const others = rel.members.filter((m) => m.userId !== me.user.id);
   return (
     <div className="flex flex-col pb-10">
-      <div className="mx-auto w-full max-w-2xl"><SubHeader title="People" back="Your dynamic" onBack={back} /></div>
-      <div className="mx-auto w-full max-w-2xl px-4 md:px-6">
+      <div className={cx("w-full", !isWarm && "mx-auto max-w-2xl")}><SubHeader title="People" back="Your dynamic" onBack={back} /></div>
+      <div className={cx("w-full px-4 md:px-6", !isWarm && "mx-auto max-w-2xl")}>
         <Group>
           {rel.members.map((m) => (
             <Row
@@ -781,8 +782,8 @@ export function HowItWorksPage() {
   };
   return (
     <div className="flex flex-col pb-10">
-      <div className="mx-auto w-full max-w-2xl"><SubHeader title="How it works" back="Your dynamic" onBack={back} /></div>
-      <div className="mx-auto w-full max-w-2xl px-4 md:px-6">
+      <div className={cx("w-full", !isWarm && "mx-auto max-w-2xl")}><SubHeader title="How it works" back="Your dynamic" onBack={back} /></div>
+      <div className={cx("w-full px-4 md:px-6", !isWarm && "mx-auto max-w-2xl")}>
         {!isDom && <p className="-mt-2 text-body-medium text-on-surface-variant">{rel.endedAt ? "This dynamic has ended, so nothing here can change." : "Only a Dominant changes these."}</p>}
         <Group>
           <Row

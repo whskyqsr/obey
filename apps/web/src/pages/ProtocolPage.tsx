@@ -1,4 +1,5 @@
 import { isWarm } from "../lib/design";
+import { cx } from "../components/ui";
 import { ProtocolScreen } from "../screens/ProtocolScreen";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -84,14 +85,14 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
   if (protocol && !editing) {
     return (
       <div className="flex flex-col">
-        <header className="sticky top-0 z-20 flex h-14 max-w-3xl items-center gap-1 bg-surface px-4 md:px-6 lg:px-16">
+        <header className={cx("sticky top-0 z-20 flex h-14 items-center gap-1 bg-surface px-4 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
           <div className="flex-1">
             <BackLink label="Protocols" onClick={() => void navigate({ to: "/protocols" })} />
           </div>
           {isDom && <IconButton icon="edit" label="Edit" onClick={() => setEditing(true)} />}
           {isDom && <OverflowMenu items={[{ label: "Delete", icon: "delete", danger: true, onClick: remove }]} />}
         </header>
-        <article className="flex max-w-3xl flex-col px-4 pb-10 md:px-6 lg:px-16">
+        <article className={cx("flex flex-col px-4 pb-10 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
           <h1 className="mt-2 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">{form.title}</h1>
           {ruleIndex >= 0 && (
             <p className="mt-2 text-body-medium text-on-surface-variant">
@@ -115,7 +116,7 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
   return (
     <div className="flex flex-col">
       {/* h-14 matches the formatting toolbar's sticky offset (top-14) in MarkdownEditor. */}
-      <header className="sticky top-0 z-20 flex h-14 max-w-3xl items-center gap-1 bg-surface px-4 md:px-6 lg:px-16">
+      <header className={cx("sticky top-0 z-20 flex h-14 items-center gap-1 bg-surface px-4 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
         <button
           type="button"
           className="state-layer -ml-2 h-10 rounded-md px-2 text-body-large text-on-surface-variant"
@@ -132,7 +133,7 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
           Save
         </Button>
       </header>
-      <div className="flex max-w-3xl flex-col gap-4 px-4 pb-10 md:px-6 lg:px-16">
+      <div className={cx("flex flex-col gap-4 px-4 pb-10 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
         <input
           value={form.title}
           onChange={(e) => set({ title: e.target.value })}

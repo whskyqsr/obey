@@ -84,7 +84,7 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
 
   if (protocol && !editing) {
     return (
-      <div className="pb-6 lg:max-w-3xl">
+      <div className="pb-6">
         <PageHeader
           eyebrow={ruleIndex >= 0 ? `Spells out rule ${ruleIndex + 1}` : undefined}
           title={form.title}
@@ -113,7 +113,7 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
   }
 
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <div className="flex items-center gap-2 px-2 pt-3 pb-2 md:px-4 md:pt-6">
         <IconButton icon="close" label={protocol ? "Stop editing" : "Close"} onClick={leave} />
         <div className="flex-1" />

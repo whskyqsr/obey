@@ -32,3 +32,16 @@ export function setDesign(next: Design): void {
 }
 
 if (typeof document !== "undefined") document.documentElement.dataset.design = design;
+
+/**
+ * How wide a page's content runs on desktop, decided by the shell, never by the page (round 3). "standard" (one column:
+ * lists, details, forms) stops at 3xl; "wide" (Today's two columns, Calendar, list-and-detail pages, Rewards, Settings)
+ * fills the space. Both start at the same left edge, so nothing shifts sideways between pages.
+ */
+export type PageWidth = "standard" | "wide";
+
+const WIDE = [/^\/$/, /^\/calendar/, /^\/notes/, /^\/journal/, /^\/rewards/, /^\/settings/];
+
+export function pageWidth(pathname: string): PageWidth {
+  return WIDE.some((r) => r.test(pathname)) ? "wide" : "standard";
+}
