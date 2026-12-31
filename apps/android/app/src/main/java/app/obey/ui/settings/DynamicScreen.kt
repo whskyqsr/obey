@@ -254,6 +254,7 @@ internal fun inviteDefault(role: Role?): Role? = when (role) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeatures: Boolean = false, onPlaces: () -> Unit = {}, onLocation: () -> Unit = {}, onCurfew: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmDynamicScreen(onBack, startInvite, startFeatures, vm)
     val sessionState by vm.session.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -806,7 +807,7 @@ private fun LeaveDialog(
 }
 
 /** Hourly from noon to 11 PM, plus whatever is stored if it's off the hour. Same list as on web. */
-private fun anytimeTimes(current: String): List<String> {
+internal fun anytimeTimes(current: String): List<String> {
     val hours = (12..23).map { "%02d:00".format(it) }
     return if (current in hours) hours else (hours + current).sorted()
 }

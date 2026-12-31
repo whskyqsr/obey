@@ -2,6 +2,8 @@ package app.obey.ui.roles
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,6 +142,7 @@ fun EndPauseDialog(session: Session, pause: DynamicPause, onDismiss: () -> Unit,
 /** On Today: the dynamic is paused, with the way to resume; an ask to answer; or your ask, waiting. */
 @Composable
 fun PauseCard(session: Session, onChanged: () -> Unit, vm: PauseViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmPauseCard(session, onChanged, vm)
     val pause = session.relationship?.pause ?: return
     if (session.readOnly) return
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -187,3 +190,58 @@ fun PauseCard(session: Session, onChanged: () -> Unit, vm: PauseViewModel = hilt
     }
     if (ending) EndPauseDialog(session, pause, onDismiss = { ending = false }, onChanged = onChanged, vm = vm, messages = false)
 }
+
+/** Round 3 (board 108): a dark card on Today while paused, with the reason and Resume; a Dominant's ask to answer. */
+@Composable
+private fun WarmPauseCard(session: Session, onChanged: () -> Unit, vm: PauseViewModel) {
+    val pause = session.relationship?.pause ?: return
+    if (session.readOnly) return
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    PauseMessages(vm)
+    var ending by remember { mutableStateOf(false) }
+    val mine = pause.requestedBy == session.userId
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    if (!pause.active && !mine) {
+        if (!session.canManage) return
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).clip(shape).background(c.surfaceContainerLowest)
+                .border(1.dp, c.outlineVariant, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column {
+                Text("${pause.requestedBy?.let(session::nameOf) ?: "Someone"} asked to pause the dynamic", style = app.obey.ui.kit.KitType.row)
+                pause.reason?.let { Text("“$it”", style = app.obey.ui.kit.KitType.rowSub, color = c.outline) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                app.obey.ui.kit.RowButton("Pause", { vm.accept(onChanged) }, enabled = !busy)
+                app.obey.ui.kit.GhostButton("Decline", { vm.end(onChanged) }, enabled = !busy)
+            }
+        }
+        return
+    }
+    val by = if (mine) "you" else pause.requestedBy?.let(session::nameOf) ?: "someone"
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).clip(shape).background(c.inverseSurface).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Outlined.Pause, null, tint = c.inverseOnSurface)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                if (pause.active) "Paused by $by since ${formatPauseDay(pause.startedAt ?: pause.createdAt)}." else "Waiting for ${answerer(session)} to agree to a pause.",
+                style = app.obey.ui.kit.KitType.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = c.inverseOnSurface,
+            )
+            pause.reason?.let { Text("“$it”", style = app.obey.ui.kit.KitType.rowSub, color = c.inverseOnSurface.copy(alpha = 0.8f)) }
+            Spacer(Modifier.height(6.dp))
+            app.obey.ui.kit.RowButton(if (pause.active) "Resume" else "Take back", { if (pause.active) ending = true else vm.end(onChanged) }, enabled = !busy)
+        }
+    }
+    if (ending) {
+        app.obey.ui.kit.Confirm("Resume the dynamic?", "Resume", onConfirm = { ending = false; vm.end(onChanged) }, onDismiss = { ending = false })
+    }
+}
+
+/** "Dec 30" */
+private fun formatPauseDay(iso: String): String =
+    runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d")) }.getOrDefault(iso)

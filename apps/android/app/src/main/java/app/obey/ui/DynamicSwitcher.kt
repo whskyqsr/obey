@@ -1,5 +1,7 @@
 package app.obey.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -194,8 +196,11 @@ fun DynamicSwitcherCompact(a: SwitcherActions) {
 @Composable
 fun DynamicSwitcherChip(a: SwitcherActions) {
     val rel = a.session.relationship ?: return
-    val many = a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
+    val warm = app.obey.ui.theme.Design.warm
+    // Round 3's chip always opens the list (board 109): it also holds joining or starting another.
+    val many = warm || a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
+    if (warm && open) WarmDynamicsPanel(a) { open = false }
     Box(Modifier.padding(start = 8.dp)) {
         Row(
             Modifier.clip(RoundedCornerShape(50)).clickable { if (many) open = true else a.openDynamic() }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
@@ -212,8 +217,43 @@ fun DynamicSwitcherChip(a: SwitcherActions) {
             )
             if (many) Icon(Icons.Outlined.ExpandMore, "Switch dynamic", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(12.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        if (!warm) DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(12.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
             Box(Modifier.width(288.dp)) { DynamicList(a) { open = false } }
+        }
+    }
+}
+
+/** Round 3 (board 109): every live dynamic, the current one ticked (tap it for Your dynamic), then joining or starting another. */
+@Composable
+private fun WarmDynamicsPanel(a: SwitcherActions, onDismiss: () -> Unit) {
+    val me = a.session.userId
+    val current = a.session.relationship?.id
+    val all = a.session.me.relationships.filter { !it.ended || it.id == current }.sortedBy { it.id != current }
+    val vm: app.obey.ui.settings.SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(key = "warm-switcher")
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    var step by remember { mutableStateOf("list") }
+    when (step) {
+        "join" -> app.obey.ui.kit.Panel("Join with a link or code", onDismiss = onDismiss) {
+            app.obey.ui.onboarding.JoinRelationshipForm(busy, vm::previewInvite) { code, role -> vm.join(code, role); onDismiss() }
+        }
+        "create" -> app.obey.ui.kit.Panel("Start a new one", onDismiss = onDismiss) {
+            app.obey.ui.onboarding.CreateRelationshipForm(busy) { name, role -> vm.createRelationship(name, role); onDismiss() }
+        }
+        else -> app.obey.ui.kit.Panel("Your dynamics", onDismiss = onDismiss) {
+            app.obey.ui.kit.Rows(inset = false) {
+                all.forEach { r ->
+                    val on = r.id == current
+                    app.obey.ui.kit.ListRow(
+                        r.title(me),
+                        r.members.firstOrNull { it.userId == me }?.let { m -> if (r.ended) "Ended" else if (r.members.size == 1) "On your own" else m.role.label },
+                        lead = { DynamicMark(r, a, 32.dp) },
+                        trailing = { if (on) Icon(Icons.Outlined.Check, "Current", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
+                        onClick = { onDismiss(); if (on) a.openDynamic() else a.select(r.id) },
+                    )
+                }
+                app.obey.ui.kit.ListRow("Join with a link or code", lead = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) }, trailing = {}, onClick = { step = "join" })
+                app.obey.ui.kit.ListRow("Start a new one", lead = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) }, trailing = {}, onClick = { step = "create" })
+            }
         }
     }
 }

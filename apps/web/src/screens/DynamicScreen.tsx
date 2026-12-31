@@ -44,7 +44,7 @@ import { REASONS } from "../components/Proof";
 import { fmtSwapEnd, swapPartner } from "../components/RoleSwap";
 import { fmtPauseStart } from "../components/Pause";
 import { fmtClock, fmtDate, fmtDateTime, localDateOf, today } from "../lib/dates";
-import { anniversary, describeDate } from "../lib/dynamicDates";
+import { anniversary } from "../lib/dynamicDates";
 import { inviteLink } from "../lib/invite";
 import { planPeople } from "../lib/planColors";
 import { ROLE_LABEL, useRel } from "../lib/relationship";
@@ -61,6 +61,13 @@ const PROOF_DAYS = [
 /** Each person's line on the mood chart, in their calendar colour. */
 const STROKE = ["stroke-plan-1", "stroke-plan-2", "stroke-plan-3", "stroke-plan-4"];
 const DOT = ["bg-plan-1", "bg-plan-2", "bg-plan-3", "bg-plan-4"];
+
+/** "In 5 days", "Tomorrow", "Today": only when the date (or its anniversary) is within two weeks. */
+function soon(date: string, on: string) {
+  const days = date > on ? Math.round((new Date(date).getTime() - new Date(on).getTime()) / 86_400_000) : anniversary(date, on).daysUntil;
+  if (days > 14) return undefined;
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
+}
 
 /** "Ended Aug 3" */
 const endedOn = (iso: string) => `Ended ${fmtDate(localDateOf(new Date(iso)), { month: "short", day: "numeric" })}`;
@@ -176,7 +183,13 @@ export function DynamicScreen() {
         <Group>
           <Rows>
             {dates.map((d) => (
-              <ListRow key={d.id} title={d.label} trailing={<RowValue>{describeDate(d.date, now)}</RowValue>} onClick={isDom ? () => setEditingDate(d) : undefined} />
+              <ListRow
+                key={d.id}
+                title={d.label}
+                sub={soon(d.date, now)}
+                trailing={<RowValue>{fmtDate(d.date, { month: "short", day: "numeric", year: "numeric" })}</RowValue>}
+                onClick={isDom ? () => setEditingDate(d) : undefined}
+              />
             ))}
             {isDom && <ListRow title={<span className="text-primary">Add a date</span>} trailing={<span />} onClick={() => setEditingDate({ id: "", label: "", date: "" })} />}
           </Rows>

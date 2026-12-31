@@ -42,6 +42,10 @@ private fun warmTone(dot: Color): PlanTone {
     return PlanTone(dot.copy(alpha = 0.16f).compositeOver(c.surfaceContainerLowest), c.onSurface, dot)
 }
 
+/** A person's solid colour (their plans' dot), by their place in [planPeople]: the mood chart's line for them. */
+@Composable
+fun personDot(index: Int): Color = personTone(index).dot
+
 @Composable
 private fun personTone(index: Int): PlanTone {
     val colors = MaterialTheme.colorScheme
