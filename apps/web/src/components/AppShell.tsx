@@ -86,10 +86,25 @@ function Marker({ className }: { className?: string }) {
   return <span aria-hidden className={cx("size-1.5 rotate-45 bg-primary", className)} />;
 }
 
-/** What a back link calls a page: its tab or section name, or undefined when it has none (a task, a note). */
-function labelFor(pathname: string, sections: Dest[]): string | undefined {
+/** Pages that aren't tabs or sections, by what a back link to them says. */
+const DEEPER: [RegExp, string][] = [
+  [/^\/tasks\/new$/, "New task"],
+  [/^\/tasks\/[^/]+\/edit$/, "Edit task"],
+  [/^\/tasks\/[^/]+/, "Task"],
+  [/^\/notes\/[^/]+/, "Note"],
+  [/^\/journal\/[^/]+/, "Journal"],
+  [/^\/settings\/[^/]+/, "Settings"],
+  [/^\/dynamic\/[^/]+/, "Your dynamic"],
+  [/^\/kits\/new$/, "New kit"],
+  [/^\/kits?\/[^/]+/, "Kit"],
+  [/^\/scenes\/[^/]+/, "Scene"],
+  [/^\/protocols\/[^/]+/, "Protocol"],
+];
+
+/** What a back link calls a page: its tab or section name, else what the page is ("New task"), else plain "Back". */
+function labelFor(pathname: string, sections: Dest[]): string {
   const all = [TODAY, WEEK, US, ...sections, PROTOCOLS, DYNAMIC, SETTINGS, { to: "/rule-log", label: "Rule log", icon: "" }];
-  return all.find((d) => d.to === pathname)?.label;
+  return all.find((d) => d.to === pathname)?.label ?? DEEPER.find(([re]) => re.test(pathname))?.[1] ?? "Back";
 }
 
 /** The tab a page under Us was reached from: the nearest Today, Week or Us page behind it, else Us. */
@@ -244,7 +259,8 @@ export function AppShell() {
   const invite = solo ? () => setInviteOpen(true) : undefined;
   useEffect(() => setNewOpen(false), [pathname]);
   const lead: Menu["lead"] = tab === null ? null : tab === US && pathname !== US.to ? "back" : "switcher";
-  // A page under Us opened from Week (All tasks) or Today goes back there, named for it, with that tab still marked.
+  // A page under Us goes back to whatever it was opened from, named for it: Week for All tasks opened from Week, the
+  // new task for Kits opened from the task editor. Us only when it was opened straight from a link.
   const navigate = useNavigate();
   const trail = useHistoryTrail();
   const from = lead === "back" ? trail.at(trail.index - 1) : undefined;

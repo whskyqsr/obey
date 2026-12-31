@@ -215,13 +215,15 @@ fun TaskDetailScreen(
     onEdit: (String) -> Unit,
     onHistory: (String) -> Unit,
     onOpenJournal: (String) -> Unit = {},
+    /** After a delete: the list of tasks, not back through history (DESIGN.md). */
+    onDeleted: () -> Unit = onBack,
     vm: TaskDetailViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(message, snackbar, vm::messageShown)
-    LaunchedEffect(Unit) { vm.deleted.collect { onBack() } }
+    LaunchedEffect(Unit) { vm.deleted.collect { onDeleted() } }
     // Reload on return from the editor or history.
     LifecycleResumeEffect(Unit) {
         vm.refresh()

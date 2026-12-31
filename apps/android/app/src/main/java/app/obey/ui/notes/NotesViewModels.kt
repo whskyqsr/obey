@@ -158,6 +158,9 @@ class NoteEditorViewModel @Inject constructor(
 
     private val _closed = Channel<Unit>(Channel.CONFLATED)
     val closed = _closed.receiveAsFlow()
+    /** A delete went through: true for a journal entry. The editor leaves for its list rather than going back. */
+    private val _deleted = Channel<Boolean>(Channel.CONFLATED)
+    val deleted = _deleted.receiveAsFlow()
 
     val dirty: Boolean get() = _draft.value != savedDraft
 
@@ -265,7 +268,7 @@ class NoteEditorViewModel @Inject constructor(
         val n = original ?: run { _closed.trySend(Unit); return }
         action {
             api.deleteNote(n.id)
-            _closed.trySend(Unit)
+            _deleted.trySend(n.kind == NoteKind.Journal)
         }
     }
 }
