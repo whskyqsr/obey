@@ -10,7 +10,7 @@ const DAY = 86_400_000;
 
 /**
  * A partner's answers and changes, kept on Today after the push (notify.ts withUpdates), so a push swiped away isn't
- * lost (Alyssa, 2026-12-21). Each one is hidden on its own or all at once, and goes after UPDATE_DAYS either way.
+ * lost (2026-12-21). Each one is hidden on its own or all at once, and goes after UPDATE_DAYS either way.
  */
 export const updateRoutes = (deps: Deps) => async (app: FastifyInstance) => {
   const { db } = deps;

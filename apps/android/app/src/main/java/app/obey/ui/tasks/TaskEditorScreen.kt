@@ -251,7 +251,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     val parts = buildList<Any> {
-                        // "For Alyssa: Tidying, every day by 9 PM": the title stands as a name, so it reads right
+                        // "For Kitten: Tidying, every day by 9 PM": the title stands as a name, so it reads right
                         // whether it's a chore ("Dishes") or an order ("Write lines").
                         val whom = if (who == "You") "you" else who
                         add("For ")
