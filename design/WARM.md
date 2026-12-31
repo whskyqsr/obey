@@ -112,8 +112,10 @@ The work is split across threads (Jake, 2026-12-31). Shared files belong to the 
 redesign"); other threads ask it for changes there instead of editing them, so the kit stays one kit:
 `components/kit.tsx`, `components/ui.tsx`, `components/WarmShell.tsx`, `components/TaskRow.tsx`, `components/TaskPanel.tsx`,
 `index.css`, `theme/`, `lib/design.ts`, `ui/kit/`, `ui/theme/`, `ui/WarmChrome.kt`, `ui/MoreScreen.kt`, `ui/today/`,
-`scripts/design-check.mjs`, and this file's sections above the status table. Each thread updates its own rows in the
-status table.
+`scripts/design-check.mjs`, `ui/common/Components.kt`, and this file's sections above the status table. Each thread
+updates its own rows in the status table. `components/MarkdownEditor.tsx` belongs to thread 2 (Notes and Journal).
+The Classic look (Jake, 2026-12-31) is one choice on Settings > App > Appearance, built by thread 3 as a "Look" choice;
+the build thread wires what it switches.
 
 ## Status
 
