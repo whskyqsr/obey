@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -89,6 +88,7 @@ import app.obey.ui.kit.PrimaryButton
 import app.obey.ui.kit.RowButton
 import app.obey.ui.kit.RowDivider
 import app.obey.ui.kit.RowValue
+import app.obey.ui.kit.SelectBox
 import app.obey.ui.kit.Rows
 import app.obey.ui.kit.SwitchRow
 import app.obey.ui.kit.SwitchRows
@@ -304,7 +304,7 @@ fun WarmLocationScreen(onCurfew: () -> Unit, vm: LocationViewModel) {
     }
 
     if (pausing) Panel("Pause location", onDismiss = { pausing = false }) {
-        Rows(Modifier.inPanel()) {
+        Rows(inset = false) {
             ListRow("For an hour", onClick = { pausing = false; vm.pause(Instant.now().plusSeconds(3600), "Paused for an hour") })
             RowDivider()
             ListRow("For the rest of today", onClick = {
@@ -408,7 +408,7 @@ fun WarmPlaceEditor(
                     }
                 }
                 if (found.isNotEmpty()) {
-                    Rows(Modifier.inPanel()) {
+                    Rows(inset = false) {
                         found.forEachIndexed { i, f ->
                             if (i > 0) RowDivider()
                             ListRow(f.name, sub = f.address.ifBlank { null }, onClick = { pick(f) })
@@ -544,29 +544,12 @@ fun WarmCurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewMod
                     return@Column
                 }
                 val who = session?.nameOf(f.assigneeId) ?: "They"
-                Group {
-                    if (subs.size > 1) {
-                        ListRow("Who", trailing = { RowValue(who) }, onClick = { picking = "who" }, chevron = true)
-                        RowDivider()
-                    }
-                    ListRow("Weeknights", trailing = { RowValue(clockLabel(f.time)) }, onClick = { picking = "time" }, chevron = true)
-                    RowDivider()
-                    ListRow("Weekends", trailing = { RowValue(clockLabel(f.weekendTime ?: f.time)) }, onClick = { picking = "weekend" }, chevron = true)
-                    RowDivider()
-                    ListRow("Stay in until", trailing = { RowValue(clockLabel(f.until)) }, onClick = { picking = "until" }, chevron = true)
-                    RowDivider()
-                    ListRow("At", trailing = { RowValue(placeName(f.placeId)) }, onClick = { picking = "place" }, chevron = true)
-                    if (features?.consequences == true) {
-                        RowDivider()
-                        ListRow(
-                            "If it's broken",
-                            trailing = { RowValue(consequences.firstOrNull { it.id == f.consequenceId }?.title ?: "No consequence") },
-                            onClick = { picking = "consequence" },
-                            chevron = true,
-                        )
-                    }
-                }
                 Column(Modifier.padding(horizontal = PageGutter).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    if (subs.size > 1) Field("Who") { SelectBox(who, { picking = "who" }, "Who") }
+                    Field("Weeknights") { SelectBox(clockLabel(f.time), { picking = "time" }, "Weeknights") }
+                    Field("Weekends") { SelectBox(clockLabel(f.weekendTime ?: f.time), { picking = "weekend" }, "Weekends") }
+                    Field("Stay in until") { SelectBox(clockLabel(f.until), { picking = "until" }, "Stay in until") }
+                    Field("At") { SelectBox(placeName(f.placeId), { picking = "place" }, "At") }
                     if (features?.points == true) {
                         Field("Points for a kept night") {
                             TextInput(f.points.toString(), { v -> form = f.copy(points = v.filter(Char::isDigit).take(5).toIntOrNull() ?: 0) }, "Points for a kept night", number = true)
@@ -574,6 +557,9 @@ fun WarmCurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewMod
                         Field("Points lost if it's broken") {
                             TextInput(f.missPenalty.toString(), { v -> form = f.copy(missPenalty = v.filter(Char::isDigit).take(5).toIntOrNull() ?: 0) }, "Points lost if it's broken", number = true)
                         }
+                    }
+                    if (features?.consequences == true) Field("If it's broken") {
+                        SelectBox(consequences.firstOrNull { it.id == f.consequenceId }?.title ?: "No consequence", { picking = "consequence" }, "If it's broken")
                     }
                     if (subs.isNotEmpty() && f.assigneeId != session?.userId) SwitchRows {
                         SwitchRow("$who tells you they're home", f.reportHome, { form = f.copy(reportHome = it) })
@@ -625,7 +611,7 @@ fun WarmCurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewMod
             }
             val current = when (which) { "who" -> f.assigneeId; "place" -> f.placeId; else -> f.consequenceId }
             Panel(when (which) { "who" -> "Who"; "place" -> "At"; else -> "If it's broken" }, onDismiss = { picking = null }) {
-                Rows(Modifier.inPanel()) {
+                Rows(inset = false) {
                     options.forEachIndexed { i, (id, label) ->
                         if (i > 0) RowDivider()
                         ListRow(
@@ -645,13 +631,6 @@ fun WarmCurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewMod
             }
         }
     }
-}
-
-/** Rows pad themselves in from the page edge; a Panel already has, so this cancels it there. */
-internal fun Modifier.inPanel(): Modifier = layout { m, c ->
-    val g = PageGutter.roundToPx()
-    val p = m.measure(c.copy(minWidth = c.minWidth + 2 * g, maxWidth = if (c.hasBoundedWidth) c.maxWidth + 2 * g else c.maxWidth))
-    layout(p.width - 2 * g, p.height) { p.place(-g, 0) }
 }
 
 private val DAY_LETTER = listOf("M", "T", "W", "T", "F", "S", "S")

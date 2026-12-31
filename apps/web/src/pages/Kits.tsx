@@ -8,6 +8,8 @@ import { SubHeader, Button, Checkbox, IconButton, Dialog, Empty, ErrorBox, Fab, 
 import { browserTimeZone, fmtClock, fmtDate, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { useConfirm } from "../lib/useConfirm";
+import { isWarm } from "../lib/design";
+import { KitScreen, KitsScreen, NewKitScreen, SharedKitScreen } from "../screens/KitsScreen";
 
 /** What a kit shows as and adds from: a starter kit, one of your own, or one someone shared. */
 type KitLike = { title: string; description: string; items: KitItem[] };
@@ -53,7 +55,7 @@ export function kitItemSummary(i: KitItem, all: KitItem[] = []) {
 }
 
 /** Only what this dynamic has switched on: rules, protocols, rewards and consequences each have a feature. */
-function usable(items: KitItem[], features: Features) {
+export function usable(items: KitItem[], features: Features) {
   const on = (i: KitItem) =>
     i.kind === "task" || (i.kind === "rule" ? features.rules : i.kind === "protocol" ? features.protocols : i.kind === "reward" ? features.points : features.consequences);
   // A task whose reward or consequence is switched off still comes; it just won't point at one.
@@ -95,6 +97,10 @@ const noKits = <Empty icon="widgets" title="Kits" body="Your Dominant can add re
 
 /** Your own kits, then the starter kits; a Dominant adds what they pick to the dynamic, and everything stays editable afterwards. */
 export function KitsPage() {
+  return isWarm ? <KitsScreen /> : <LettersKitsPage />;
+}
+
+function LettersKitsPage() {
   const { isDom } = useRel();
   const readOnly = useReadOnly();
   const kits = useKits();
@@ -328,6 +334,10 @@ const counts = (items: KitItem[]) =>
 
 /** One of your own kits: add it, share it, rename or trim it. */
 export function KitPage({ kitId }: { kitId: string }) {
+  return isWarm ? <KitScreen kitId={kitId} /> : <LettersKitPage kitId={kitId} />;
+}
+
+function LettersKitPage({ kitId }: { kitId: string }) {
   const { isDom } = useRel();
   const readOnly = useReadOnly();
   const mine = useMyKits();
@@ -507,6 +517,10 @@ function EditKitDialog({ kit, onClose }: { kit: Kit; onClose(): void }) {
 
 /** Pick from what this dynamic already has; the kit is a copy. */
 export function NewKitPage() {
+  return isWarm ? <NewKitScreen /> : <LettersNewKitPage />;
+}
+
+function LettersNewKitPage() {
   const { rel, isDom, features } = useRel();
   const readOnly = useReadOnly();
   const navigate = useNavigate();
@@ -653,6 +667,10 @@ export function NewKitPage() {
 
 /** A kit someone shared: save a copy, or add it straight to this dynamic. */
 export function SharedKitPage({ code }: { code: string }) {
+  return isWarm ? <SharedKitScreen code={code} /> : <LettersSharedKitPage code={code} />;
+}
+
+function LettersSharedKitPage({ code }: { code: string }) {
   const { isDom } = useRel();
   const readOnly = useReadOnly();
   const kit = useSharedKit(code);

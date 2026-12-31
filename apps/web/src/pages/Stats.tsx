@@ -6,6 +6,8 @@ import { MoodCard } from "../components/Mood";
 import { Chip, ErrorBox, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
 import { addDays, addMonths, fmtDate, fmtMonth, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { StatsScreen } from "../screens/StatsScreen";
 
 // "Month" is a calendar month, the same stretch the monthly review counts, so the two always agree.
 const RANGES = [
@@ -24,7 +26,12 @@ const shiftMonth = (month: string, by: number) => monthOf(addMonths(`${month}-01
  * Mockup 26: three serif numbers, then each task as a line with an ink bar, and points earned, spent and lost. Over
  * time, weekdays and mood follow on hairlines.
  */
-export function StatsPage({ month: startMonth, who: startWho }: { month?: string; who?: string } = {}) {
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function StatsPage(props: { month?: string; who?: string } = {}) {
+  return isWarm ? <StatsScreen {...props} /> : <LettersStatsPage {...props} />;
+}
+
+function LettersStatsPage({ month: startMonth, who: startWho }: { month?: string; who?: string } = {}) {
   const { rel, me, memberName, features } = useRel();
   const current = monthOf(today());
   const [range, setRange] = useState<string>("month");
