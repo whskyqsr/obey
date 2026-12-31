@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { ProtocolsScreen } from "../screens/RulesScreen";
 import { importPage } from "../lib/staleBuild";
 import { Suspense, lazy, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,7 +14,7 @@ import { RulesTabs, roman, sortRules } from "./Rules";
 // TipTap is heavy; load it the first time a protocol is expanded.
 const MarkdownEditor = lazy(importPage(() => import("../components/MarkdownEditor").then((m) => ({ default: m.MarkdownEditor }))));
 
-export function ProtocolsPage() {
+function LettersProtocolsPage() {
   const { rel, isDom, features } = useRel();
   const snack = useSnackbar();
   const navigate = useNavigate();
@@ -117,4 +119,9 @@ function Clamp({ open, onOverflow, children }: { open: boolean; onOverflow(cut: 
       {children}
     </div>
   );
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function ProtocolsPage() {
+  return isWarm ? <ProtocolsScreen /> : <LettersProtocolsPage />;
 }

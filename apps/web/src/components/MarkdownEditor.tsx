@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { noteExtensions } from "./editorExtensions";
 import { Button, Dialog, Icon, TextField, cx } from "./ui";
+import { isWarm } from "../lib/design";
 
 /**
  * Rich text editor for notes. Shows a formatting toolbar (no Markdown syntax to remember) and reads
@@ -41,7 +42,7 @@ export function MarkdownEditor({
     immediatelyRender: true,
     editorProps: {
       attributes: {
-        class: cx("prose-m3 text-on-surface", letters ? "prose-letters py-4" : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
+        class: cx("prose-m3 text-on-surface", letters ? (isWarm ? "py-2 [&[contenteditable=true]]:min-h-[40vh]" : "prose-letters py-4") : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
         "aria-label": label,
       },
     },

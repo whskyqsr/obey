@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { RulesScreen } from "../screens/RulesScreen";
 import { useMemo, useState } from "react";
 import { useOpenOnNew } from "../lib/newParam";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -20,7 +22,7 @@ const FIELDS: FieldDef[] = [
 export const sortRules = <T extends { position: number; createdAt: string }>(rules: T[]) =>
   [...rules].sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt));
 
-export function RulesPage() {
+function LettersRulesPage() {
   const { rel, isDom, features } = useRel();
   const navigate = useNavigate();
   const snack = useSnackbar();
@@ -161,4 +163,9 @@ export function roman(n: number): string {
   let out = "";
   for (const [v, sym] of table) while (n >= v) (out += sym), (n -= v);
   return out;
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function RulesPage() {
+  return isWarm ? <RulesScreen /> : <LettersRulesPage />;
 }
