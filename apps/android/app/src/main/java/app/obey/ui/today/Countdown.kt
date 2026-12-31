@@ -1,5 +1,8 @@
 package app.obey.ui.today
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -180,6 +183,40 @@ fun NextUp(o: Occurrence, by: String?, onDone: () -> Unit, onMoreTime: () -> Uni
         if (o.proofRequired) (by?.let { "$it wants a photo" } ?: "Photo") else null,
         if (o.approvalRequired && !o.proofRequired) (by?.let { "$it approves it" } ?: "Needs approval") else null,
     ).joinToString(" · ")
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3 (board 012): a card with the points, the title, when it's due, then Done and More time.
+        val shape = MaterialTheme.shapes.large
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 12.dp)
+                .clip(shape).background(c.surfaceContainerLowest).border(1.dp, if (urgent) c.error else c.outlineVariant, shape).padding(16.dp),
+        ) {
+            Text(
+                "NEXT" + (if (o.points > 0) " · +${o.points} POINTS" else ""),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.7.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = if (urgent) c.error else c.primary,
+            )
+            Text(o.title, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), color = c.onSurface, modifier = Modifier.padding(top = 6.dp).clickable(onClick = onOpen))
+            Text(
+                listOfNotNull(if (allDay) "Any time today" else "Due ${formatTime(o.dueAt)}", if (allDay) null else whenText, meta.substringAfter(" · ", "").ifEmpty { null }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                color = c.outline,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                app.obey.ui.common.Button(onClick = onDone, modifier = Modifier.weight(1f).height(46.dp)) {
+                    Text(if (o.isRitual) (if (o.stepsDone.isNotEmpty()) "Carry on" else "Start") else "Done")
+                }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onMoreTime,
+                    shape = MaterialTheme.shapes.medium,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
+                    modifier = Modifier.weight(1f).height(46.dp),
+                ) { Text("More time") }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp)) {
         Text(
             "NEXT · ${whenText.uppercase()}",

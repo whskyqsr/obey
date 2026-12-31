@@ -78,7 +78,22 @@ fun EmptyBox(title: String, body: String? = null, modifier: Modifier = Modifier,
 
 /** A section's eyebrow: small capitals in the muted ink, the same as the web's `.eyebrow`. */
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier, horizontalPadding: Dp = 16.dp, action: Pair<String, () -> Unit>? = null) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, horizontalPadding: Dp = 16.dp, action: Pair<String, () -> Unit>? = null, trailing: String? = null) {
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3: a small muted label in sentence case, a link or count on the right.
+        androidx.compose.foundation.layout.Row(
+            modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
+            action?.let { (label, go) ->
+                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = go).padding(vertical = 2.dp))
+            }
+            trailing?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline) }
+        }
+        return
+    }
     androidx.compose.foundation.layout.Row(
         modifier.fillMaxWidth().padding(start = horizontalPadding, end = horizontalPadding, top = 24.dp, bottom = 8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -110,6 +125,39 @@ enum class DiamondState { Open, Done, Owed, Waiting, Off }
 @Composable
 fun Diamond(state: DiamondState, modifier: Modifier = Modifier, size: Dp = 14.dp) {
     val c = MaterialTheme.colorScheme
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3: a rounded-square checkbox, filled with the accent and ticked when done.
+        val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+        val box = maxOf(size + 8.dp, 20.dp)
+        Box(
+            modifier.size(box).background(
+                when (state) {
+                    DiamondState.Done -> c.primary
+                    DiamondState.Owed -> c.errorContainer
+                    else -> androidx.compose.ui.graphics.Color.Transparent
+                },
+                shape,
+            ).then(
+                if (state == DiamondState.Waiting) Modifier.background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(0f to c.primary, 0.5f to c.primary, 0.5f to androidx.compose.ui.graphics.Color.Transparent),
+                    shape,
+                ) else Modifier,
+            ).border(
+                1.5.dp,
+                when (state) {
+                    DiamondState.Done, DiamondState.Waiting -> c.primary
+                    DiamondState.Owed -> c.error
+                    DiamondState.Off -> c.outlineVariant
+                    DiamondState.Open -> c.outline
+                },
+                shape,
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (state == DiamondState.Done) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
+        }
+        return
+    }
     val line = when (state) {
         DiamondState.Owed -> c.primary
         DiamondState.Off -> c.outline

@@ -81,6 +81,9 @@ data class TodayData(
     val suggestions: List<app.obey.api.Task> = emptyList(),
     /** The submissive's own suggestions, still waiting. */
     val mySuggestions: List<app.obey.api.Task> = emptyList(),
+    /** Round 3's Coming up: tasks that repeat every day stay off it, and the next week's plans go on it. */
+    val dailySeries: Set<String> = emptySet(),
+    val upcomingPlans: List<CalendarEvent> = emptyList(),
 )
 
 @HiltViewModel
@@ -192,11 +195,14 @@ class TodayViewModel @Inject constructor(
         val occ = async { api.occurrences(relId, today.minusDays(14).toString(), today.plusDays(7).toString()) }
         val reqs = async { api.reschedules(relId) }
         val streaks = async { runCatching { api.streaks(relId) }.getOrDefault(emptyList()) }
-        val events = async { runCatching { api.events(relId, today.toString(), today.plusDays(1).toString()) }.getOrDefault(emptyList()) }
+        val events = async { runCatching { api.events(relId, today.toString(), today.plusDays(7).toString()) }.getOrDefault(emptyList()) }
         val tasks = async { runCatching { api.tasks(relId) }.getOrNull() }
         val list = tasks.await()
         val noTasks = sessions.session?.canManage == true && list?.isEmpty() == true
-        TodaySnapshot(Instant.now().toString(), occ.await(), reqs.await(), streaks.await(), events.await(), noTasks, list.orEmpty().filter { it.suggested && it.active })
+        TodaySnapshot(
+            Instant.now().toString(), occ.await(), reqs.await(), streaks.await(), events.await(), noTasks, list.orEmpty().filter { it.suggested && it.active },
+            dailySeries = list.orEmpty().filter { it.schedule.rule?.freq == app.obey.api.Frequency.Daily }.map { it.id },
+        )
     }
 
     private fun derive(snap: TodaySnapshot, pending: List<PendingCompletion>): TodayData {
@@ -232,6 +238,12 @@ class TodayViewModel @Inject constructor(
             // A Dominant answers suggestions; the submissive who made them sees them waiting.
             suggestions = if (sessions.session?.canManage == true) snap.suggested.filter { it.createdBy != sessions.session?.userId } else emptyList(),
             mySuggestions = if (sessions.session?.canManage == true) emptyList() else snap.suggested.filter { it.createdBy == sessions.session?.userId },
+            dailySeries = snap.dailySeries.toSet(),
+            upcomingPlans = snap.events.filter { e ->
+                val start = parseInstant(e.startsAt).local().toLocalDate()
+                val end = parseInstant(e.endsAt).local().toLocalDate()
+                end.isAfter(today) && !start.isAfter(today.plusDays(7)) && (start.isAfter(today) || e.allDay && end.isAfter(today.plusDays(1)))
+            }.sortedBy { parseInstant(it.startsAt) },
             clashingPlans = snap.events.filter {
                 // The server pads the range by a day; keep only today's and tomorrow's, and only ones not over yet.
                 it.conflictIds.isNotEmpty() && parseInstant(it.endsAt).isAfter(now) && (it.covers(today) || it.covers(today.plusDays(1)))

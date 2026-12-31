@@ -1,4 +1,5 @@
 import { MOOD_LABELS } from "./Mood";
+import { isWarm } from "../lib/design";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Occurrence } from "../api/types";
@@ -128,7 +129,7 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
   const swipe = useSwipe(start, end);
 
   return (
-    <div className="relative touch-pan-y overflow-hidden" {...swipe.handlers}>
+    <div className={cx("relative touch-pan-y overflow-hidden", isWarm && "-mx-3.5")} {...swipe.handlers}>
       {swipe.shown && (
         <div
           aria-hidden
@@ -136,7 +137,11 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
             "absolute inset-0 flex items-center px-6 text-label-large",
             swipe.dx > 0 ? "justify-start" : "justify-end",
             // Faint until letting go would act, then solid (ink for Done), so a short swipe looks as harmless as it is.
-            swipe.shown.ink && swipe.armed
+            isWarm
+              ? swipe.dx > 0
+                ? cx("bg-primary text-on-primary", !swipe.armed && "opacity-60")
+                : cx("bg-[var(--md-warn)] text-on-primary", !swipe.armed && "opacity-60")
+              : swipe.shown.ink && swipe.armed
               ? "bg-on-surface text-surface"
               : swipe.armed
                 ? "bg-surface-container-high text-on-surface"
@@ -150,8 +155,9 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
         data-row
         style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
         className={cx(
-          "group/row state-layer state-row flex min-h-16 items-center gap-2 bg-surface py-1 pr-1 pl-0 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
+          "group/row state-layer state-row flex min-h-16 items-center gap-2 py-1 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
           !swipe.dx && "transition-transform",
+          isWarm ? "bg-surface-container-lowest px-1.5" : "bg-surface pr-1 pl-0",
           current && "bg-surface-container-lowest",
         )}
       >
@@ -279,6 +285,9 @@ export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; sh
 
 /** Rows stacked as one list, divided by hairlines. */
 export function RowGroup({ children }: { children: ReactNode }) {
+  // Round 3: rows sit in one card, hairlines between them.
+  if (isWarm)
+    return <div className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">{children}</div>;
   return <div className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant">{children}</div>;
 }
 

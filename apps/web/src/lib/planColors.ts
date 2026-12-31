@@ -1,3 +1,4 @@
+import { isWarm } from "./design";
 import type { CalendarEvent, Relationship } from "../api/types";
 
 /** Tailwind classes for a plan's colour, written out in full so Tailwind finds them. */
@@ -19,8 +20,11 @@ export function planPeople(rel: Relationship) {
 }
 
 /** Plans for both are ink; a "Just me" plan takes its author's colour. */
+/** Round 3: plans for both are gold. */
+const WARM_BOTH: PlanTone = { bg: "bg-plan-3-container", text: "text-on-plan-3-container", dot: "bg-plan-3", rule: "border-plan-3" };
+
 export function planTone(e: Pick<CalendarEvent, "authorId" | "withPartner">, rel: Relationship): PlanTone {
-  if (e.withPartner) return BOTH;
+  if (e.withPartner) return isWarm ? WARM_BOTH : BOTH;
   const i = planPeople(rel).findIndex((m) => m.userId === e.authorId);
   return i < 0 ? BOTH : PEOPLE[i % PEOPLE.length]!;
 }
@@ -29,5 +33,5 @@ export function planTone(e: Pick<CalendarEvent, "authorId" | "withPartner">, rel
 export function planLegend(rel: Relationship, myId: string): { label: string; tone: PlanTone }[] {
   const people = planPeople(rel);
   if (people.length < 2) return [];
-  return [...people.map((m, i) => ({ label: m.userId === myId ? "You" : m.displayName, tone: PEOPLE[i % PEOPLE.length]! })), { label: "Both", tone: BOTH }];
+  return [...people.map((m, i) => ({ label: m.userId === myId ? "You" : m.displayName, tone: PEOPLE[i % PEOPLE.length]! })), { label: "Both", tone: isWarm ? WARM_BOTH : BOTH }];
 }

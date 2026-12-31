@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AiAccessAsk } from "../components/AiAccessAsk";
 import { useNavigate } from "@tanstack/react-router";
-import { usePendingReschedules } from "../api/hooks";
+import { useEvents, usePendingReschedules, useTasks } from "../api/hooks";
 import type { Occurrence } from "../api/types";
 import { DayRescheduleSheet, WholeDayContext } from "../components/DayRescheduleSheet";
 import { isOverdue } from "../components/OccurrenceCard";
@@ -17,8 +17,10 @@ import { CountdownCard } from "../components/Countdown";
 import { NextUp, pickNext } from "../components/NextUp";
 import { PartnerColumn } from "../components/PartnerColumn";
 import { KitPrompt } from "./Kits";
-import { Button, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section } from "../components/ui";
-import { addDays, fmtDate, localDateOf, today } from "../lib/dates";
+import { Button, Diamond, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, cx } from "../components/ui";
+import { isWarm } from "../lib/design";
+import { planTone } from "../lib/planColors";
+import { addDays, fmtDate, fmtTime, isAllDayDue, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { WIDE, useMediaQuery } from "../lib/useMediaQuery";
 import { useNeedsYou, useTodayOccurrences } from "../lib/today";
@@ -101,6 +103,63 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
           : `${cap(tasks(myLeft))} left ${tonight}.`;
   const newTask = () => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } });
   useRowShortcuts(addsTasks ? newTask : undefined);
+
+  if (isWarm)
+    return (
+      <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
+        <RowLink.Provider value={wide ? (id) => ({ to: "/", search: { task: id }, current: id === selected }) : null}>
+          <div className="xl:flex xl:items-start">
+            <div className="min-w-0 flex-1 xl:mx-auto xl:max-w-4xl">
+              <PageHeader eyebrow={fmtDate(t, { weekday: "short", month: "short", day: "numeric" })} title="Today" />
+              {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
+                <div className="px-5 pb-4 md:px-6">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((doneToday / todays.length) * 100)}%` }} />
+                  </div>
+                  {summary && <p className="mt-2 text-[14px] text-on-surface-variant">{summary}</p>}
+                </div>
+              )}
+              <CountdownCard skip={next?.id} />
+              <PauseCard />
+              <RoleSwapCard />
+              <AiAccessAsk />
+              <SoloCards />
+              <ChastityToday />
+              <CurfewStrip />
+              <SceneCards />
+              {isDom && !rel.endedAt && <TodayInbox />}
+              {next && <NextUp o={next} />}
+              {!isDom && !rel.endedAt && <TodayInbox />}
+              <KitPrompt />
+              {occ.isLoading && <Loading />}
+              {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
+              {occ.data && (
+                <WarmLists
+                  yours={yours}
+                  overdue={overdue}
+                  today={theirToday}
+                  todays={todays}
+                  doneToday={doneToday}
+                  title={isDom && !solo && partner ? `${memberName(partner.userId)}, later ${tonight}` : `Later ${tonight}`}
+                  moreTime={myOpenToday.length > 1 ? () => setDaySheet(true) : undefined}
+                  splitMine={splitMine}
+                  ended={!!rel.endedAt}
+                />
+              )}
+              <DayRescheduleSheet tasks={myOpenToday} open={daySheet} onClose={() => setDaySheet(false)} />
+            </div>
+            {wide && (
+              <aside
+                className="sticky top-0 h-dvh w-[400px] shrink-0 overflow-y-auto border-l border-outline-variant bg-surface-container-lowest"
+                aria-label={selected ? "Task details" : "At a glance"}
+              >
+                {selected && renderTask ? renderTask(selected, () => navigate({ to: "/", search: {} })) : <PartnerColumn />}
+              </aside>
+            )}
+          </div>
+        </RowLink.Provider>
+      </WholeDayContext.Provider>
+    );
 
   return (
     <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
@@ -321,5 +380,161 @@ function LaterDay({ day, items }: { day: string; items: Occurrence[] }) {
         </RowGroup>
       )}
     </div>
+  );
+}
+
+/**
+ * Round 3's lists under the Next card (boards 012, 029): Yours, Overdue, what's left today, the day's finished tasks
+ * folded into one row, then Coming up (the next days' plans and tasks, daily repeats left out).
+ */
+function WarmLists(props: {
+  yours: Occurrence[];
+  overdue: Occurrence[];
+  today: Occurrence[];
+  todays: Occurrence[];
+  doneToday: number;
+  title: string;
+  moreTime?: () => void;
+  splitMine: boolean;
+  ended: boolean;
+}) {
+  const { yours, overdue, today: list, todays, doneToday, title, moreTime, splitMine, ended } = props;
+  const t = today();
+  const finished = (o: Occurrence) => o.status === "completed" || o.status === "submitted" || o.status === "excused";
+  const open = list.filter((o) => !finished(o));
+  const done = list.filter(finished);
+  const action = (
+    <span className="flex items-center gap-3">
+      {moreTime && (
+        <button type="button" onClick={moreTime} className="text-[13px] font-semibold text-primary">
+          More time for today
+        </button>
+      )}
+      {todays.length > 0 && (
+        <span className="text-[13px] text-outline tabular-nums">
+          {doneToday} of {todays.length} done
+        </span>
+      )}
+    </span>
+  );
+  return (
+    <>
+      {yours.length > 0 && (
+        <Section title="Yours">
+          <RowGroup>
+            {yours.map((o) => (
+              <TaskRow key={o.id} o={o} showDate={dueDay(o) < t} />
+            ))}
+          </RowGroup>
+        </Section>
+      )}
+      {overdue.length > 0 && (
+        <Section title="Overdue">
+          <RowGroup>
+            {overdue.map((o) => (
+              <TaskRow key={o.id} o={o} showDate />
+            ))}
+          </RowGroup>
+        </Section>
+      )}
+      {open.length > 0 ? (
+        <Section title={title} action={splitMine ? undefined : action}>
+          <RowGroup>
+            {open.map((o) => (
+              <TaskRow key={o.id} o={o} />
+            ))}
+          </RowGroup>
+        </Section>
+      ) : (
+        done.length === 0 &&
+        yours.length === 0 && (
+          <Section>
+            <Empty icon="check_circle" title="Nothing due today." body={ended ? "This dynamic has ended." : undefined} />
+          </Section>
+        )
+      )}
+      {done.length > 0 && <DoneFold done={done} />}
+      <ComingUp />
+    </>
+  );
+}
+
+/** The day's finished tasks as one row ("Done · 3  Morning kneel, Stretch…"), opened in place. */
+function DoneFold({ done }: { done: Occurrence[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="px-5 pb-5 md:px-6">
+      <div className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="state-layer flex w-full items-center gap-2.5 px-3.5 py-3 text-left">
+          <span className="flex size-[22px] shrink-0 items-center justify-center rounded-[6px] bg-primary text-on-primary">
+            <Icon name="check" size={16} />
+          </span>
+          <span className="shrink-0 text-[14px] font-semibold text-on-surface">Done · {done.length}</span>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-outline">{done.map((o) => o.title).join(", ")}</span>
+          <Icon name={open ? "expand_less" : "expand_more"} size={20} className="text-outline" />
+        </button>
+        {open && (
+          <div className="flex flex-col divide-y divide-outline-variant border-t border-outline-variant px-3.5">
+            {done.map((o) => (
+              <TaskRow key={o.id} o={o} />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** The next few days: plans, and tasks that don't repeat every day (those only show on their own day). */
+function ComingUp() {
+  const { rel } = useRel();
+  const t = today();
+  const from = addDays(t, 1);
+  const to = addDays(t, 7);
+  const occ = useTodayOccurrences();
+  const tasks = useTasks(rel.id);
+  const events = useEvents(rel.id, from, to);
+  const daily = new Set((tasks.data ?? []).filter((x) => x.schedule.rule?.freq === "daily").map((x) => x.id));
+  type Item = { key: string; day: string; endDay?: string; at: string; title: string; when: string; plan?: string; task?: Occurrence };
+  const items: Item[] = [];
+  for (const o of occ.data ?? []) {
+    const d = dueDay(o);
+    if (d < from || d > to || o.status !== "pending" || o.curfew || daily.has(o.seriesId)) continue;
+    items.push({ key: o.id, day: d, at: o.dueAt, title: o.title, when: isAllDayDue(o.dueAt) ? "Any time" : fmtTime(o.dueAt), task: o });
+  }
+  for (const e of events.data ?? []) {
+    const start = e.allDay ? (e.startDate ?? localDateOf(new Date(e.startsAt))) : localDateOf(new Date(e.startsAt));
+    const end = e.allDay ? (e.endDate ?? start) : localDateOf(new Date(e.endsAt));
+    if (end < from || start > to) continue;
+    const day = start < from ? from : start;
+    items.push({
+      key: e.id,
+      day,
+      endDay: end > day ? end : undefined,
+      at: e.allDay ? `${day}T00:00` : e.startsAt,
+      title: e.title,
+      when: e.allDay ? (end > day ? "All days" : "All day") : `${fmtTime(e.startsAt)}–${fmtTime(e.endsAt)}`,
+      plan: planTone(e, rel).dot,
+    });
+  }
+  items.sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at));
+  if (!items.length) return null;
+  const dayLabel = (i: Item) => {
+    const one = `${fmtDate(i.day, { weekday: "short" })} ${Number(i.day.slice(8))}`;
+    return i.endDay ? `${one}–${fmtDate(i.endDay, { day: "numeric" })}` : one;
+  };
+  return (
+    <Section title="Coming up">
+      <div className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">
+        {items.slice(0, 8).map((i, n) => (
+          <div key={i.key} className="flex min-h-[52px] items-center gap-3 py-2.5">
+            <span className="w-[72px] shrink-0 text-[13px] font-semibold text-on-surface">{n > 0 && items[n - 1]!.day === i.day ? "" : dayLabel(i)}</span>
+            {i.plan ? <span className={cx("h-5 w-1 shrink-0 rounded-full", i.plan)} /> : <Diamond state="open" />}
+            <span className="min-w-0 flex-1 truncate text-[15px] text-on-surface">{i.title}</span>
+            <span className="shrink-0 text-[12px] text-outline">{i.when}</span>
+          </div>
+        ))}
+      </div>
+    </Section>
   );
 }

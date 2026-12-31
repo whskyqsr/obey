@@ -281,6 +281,10 @@ body {
     inset: 0 -12px;
     border-radius: 0;
   }
+  /* Round 3 rows sit inside cards, so their highlight stays inside the card. */
+  :root[data-design="warm"] .state-row::after {
+    inset: 0;
+  }
 }
 
 :focus-visible {
