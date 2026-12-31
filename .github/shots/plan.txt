@@ -68,3 +68,14 @@ tap Chastity
 shot sub-chastity
 tap Ask to be released
 shot sub-chastity-ask
+user dom
+tap More
+tap Agreement
+shot dom-agreement
+tap Read all of version 2
+shot dom-agreement-all
+tap Versions
+shot dom-versions
+back
+tap Ask for changes
+shot dom-agree-ask

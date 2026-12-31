@@ -149,7 +149,7 @@ import kotlinx.coroutines.launch
 private val longDate = DateTimeFormatter.ofPattern("MMM d, yyyy")
 private val shortDate = DateTimeFormatter.ofPattern("MMM d")
 
-private fun dayOf(iso: String): LocalDate = parseInstant(iso).local().toLocalDate()
+internal fun dayOf(iso: String): LocalDate = parseInstant(iso).local().toLocalDate()
 
 /** "today", "yesterday", "Oct 12", or "Oct 12, 2025" in another year. */
 private fun relDay(iso: String): String {
@@ -170,23 +170,23 @@ private fun plainDate(date: String): String = runCatching { LocalDate.parse(date
 
 private fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
-private val OPEN = setOf("proposed", "changes_requested")
+internal val OPEN = setOf("proposed", "changes_requested")
 
 /** The agreed version a version is compared against: the latest one numbered before it. */
-private fun previousAgreed(a: Agreement, number: Int): Int? =
+internal fun previousAgreed(a: Agreement, number: Int): Int? =
     a.versions.filter { it.number < number && (it.status == "agreed" || it.status == "superseded") }.maxOfOrNull { it.number }
 
 /** The number the next proposal gets: the open one's, or one past the newest. */
-private fun nextNumber(a: Agreement): Int = a.proposal?.number ?: ((a.versions.maxOfOrNull { it.number } ?: 0) + 1)
+internal fun nextNumber(a: Agreement): Int = a.proposal?.number ?: ((a.versions.maxOfOrNull { it.number } ?: 0) + 1)
 
 /** Everyone in the dynamic but you, for "Send to Kitten". */
-private fun othersOf(session: Session): String = session.partners.joinToString(" and ") { it.displayName }.ifEmpty { "your partner" }
+internal fun othersOf(session: Session): String = session.partners.joinToString(" and ") { it.displayName }.ifEmpty { "your partner" }
 
 /** Who in the dynamic hasn't agreed to [v] yet. */
-private fun waitingFor(v: AgreementVersion, session: Session): String =
+internal fun waitingFor(v: AgreementVersion, session: Session): String =
     session.relationship?.members.orEmpty().filter { m -> v.agreements.none { it.userId == m.userId } }.joinToString(" and ") { it.displayName }.ifEmpty { "everyone" }
 
-private fun proposer(v: AgreementVersion, session: Session): String = v.proposedBy?.let { session.nameOf(it) } ?: "A former member"
+internal fun proposer(v: AgreementVersion, session: Session): String = v.proposedBy?.let { session.nameOf(it) } ?: "A former member"
 
 @HiltViewModel
 class AgreementViewModel @Inject constructor(private val api: ObeyApi, private val sessions: SessionRepository, savedState: SavedStateHandle) : BaseViewModel() {
@@ -279,13 +279,13 @@ class AgreementViewModel @Inject constructor(private val api: ObeyApi, private v
 }
 
 /** A section while it's being written. */
-private data class DraftSection(val id: String, val kind: String, val title: String, val body: String, val noteId: String?, val noteTitle: String? = null)
+internal data class DraftSection(val id: String, val kind: String, val title: String, val body: String, val noteId: String?, val noteTitle: String? = null)
 
 /** What the editor opens with. */
-private data class Draft(val number: Int, val sections: List<DraftSection>, val reviewBy: String?, val note: String)
+internal data class Draft(val number: Int, val sections: List<DraftSection>, val reviewBy: String?, val note: String)
 
-private fun AgreementSection.draft() = DraftSection(id, kind, title, body, noteId, noteTitle)
-private fun AgreementSectionInput.draft() = DraftSection(id, kind, title, body, noteId)
+internal fun AgreementSection.draft() = DraftSection(id, kind, title, body, noteId, noteTitle)
+internal fun AgreementSectionInput.draft() = DraftSection(id, kind, title, body, noteId)
 
 /** The agreement: one versioned page everyone in the dynamic signs, proposals to change it, and every version before. */
 /** Opens the limits list from the agreement's limits section. */
@@ -308,6 +308,10 @@ private fun AgreementContent(onOpenSettings: () -> Unit, onOpenNote: (String) ->
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(message, snackbar, vm::messageShown)
     val session = vm.session ?: return
+    if (app.obey.ui.theme.Design.warm) {
+        WarmAgreement(vm, session, snackbar, onOpenNote, LocalOpenLimits.current)
+        return
+    }
     val me = session.userId
     val other = othersOf(session)
     val a = (state as? Load.Ready)?.value
