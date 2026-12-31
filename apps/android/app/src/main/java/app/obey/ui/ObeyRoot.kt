@@ -1,6 +1,9 @@
 package app.obey.ui
 
 import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Bedtime
@@ -215,6 +218,33 @@ private val TodayTab = TopLevel(TodayRoute, "Today", Icons.Outlined.Today) { it.
 private val WeekTab = TopLevel(UpcomingRoute, "Week", Icons.Outlined.CalendarMonth) { it.hasRoute<UpcomingRoute>() }
 private val UsTab = TopLevel(UsRoute, "Us", Icons.Outlined.FavoriteBorder) { it.hasRoute<UsRoute>() }
 
+// Round 3 ("Warm", behind the preview switch): Today, Calendar, +, Rewards, More.
+private val CalendarTab = TopLevel(UpcomingRoute, "Calendar", Icons.Outlined.CalendarMonth) { it.hasRoute<UpcomingRoute>() }
+private val RewardsTab = TopLevel(RewardsRoute, "Rewards", Icons.Outlined.Redeem) { it.hasRoute<RewardsRoute>() }
+private val MoreTab = TopLevel(MoreRoute, "More", Icons.Outlined.Menu) { it.hasRoute<MoreRoute>() }
+private val WarmConsequences = TopLevel(ConsequencesRoute, "Consequences", Icons.Outlined.Bolt) { it.hasRoute<ConsequencesRoute>() }
+
+/**
+ * Round 3's sections, in More's order (board 070), with All tasks first as on the desktop sidebar. Consequences are
+ * listed too: they sit under Rewards while points are on, and in More when they're off.
+ */
+private fun warmSections(f: Features) = listOfNotNull(
+    TopLevel(TaskListRoute, "All tasks", Icons.Outlined.Checklist) { it.hasRoute<TaskListRoute>() },
+    if (f.rules) TopLevel(RulesRoute, "Rules", Icons.Outlined.Gavel) { it.hasRoute<RulesRoute>() } else null,
+    if (f.protocols) TopLevel(ProtocolsRoute, "Protocols", Icons.Outlined.FactCheck) { it.hasRoute<ProtocolsRoute>() } else null,
+    if (f.consequences) WarmConsequences else null,
+    TopLevel(NotesRoute, "Notes", Icons.Outlined.StickyNote2) { it.hasRoute<NotesRoute>() },
+    if (f.journal) TopLevel(JournalRoute, "Journal", Icons.AutoMirrored.Outlined.MenuBook) { it.hasRoute<JournalRoute>() } else null,
+    if (f.limits) TopLevel(LimitsRoute, "Limits", Icons.Outlined.Tune) { it.hasRoute<LimitsRoute>() } else null,
+    if (f.agreement) TopLevel(AgreementRoute(), "Agreement", Icons.Outlined.Handshake) { it.hasRoute<AgreementRoute>() } else null,
+    if (f.scenes) TopLevel(ScenesRoute, "Scenes", Icons.Outlined.FavoriteBorder) { it.hasRoute<ScenesRoute>() } else null,
+    if (f.location) TopLevel(LocationRoute, "Location", Icons.Outlined.LocationOn) { it.hasRoute<LocationRoute>() } else null,
+    if (f.chastity) TopLevel(ChastityRoute, "Chastity", Icons.Outlined.Lock) { it.hasRoute<ChastityRoute>() } else null,
+    if (f.stats) TopLevel(StatsRoute(), "Stats", Icons.Outlined.Insights) { it.hasRoute<StatsRoute>() } else null,
+    if (f.review) TopLevel(MonthReviewRoute, "Monthly review", Icons.Outlined.Flag) { it.hasRoute<MonthReviewRoute>() } else null,
+    TopLevel(KitsRoute, "Kits", Icons.Outlined.Inventory2) { it.hasRoute<KitsRoute>() },
+)
+
 /** Everything the tabs don't cover, in the order Us lists it (the same as the web). Protocols are a tab inside Rules. */
 private fun sections(f: Features) = listOfNotNull(
     when {
@@ -239,7 +269,7 @@ private fun sections(f: Features) = listOfNotNull(
 )
 
 /** What + can start (mockup 17). Each opens where it's made. */
-private data class NewItem(val label: String, val icon: ImageVector, val go: () -> Unit)
+private data class NewItem(override val label: String, override val icon: ImageVector, override val go: () -> Unit) : NewItemLike
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -290,8 +320,12 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val features = LocalFeatures.current
-    val sections = remember(features) { sections(features) }
-    val tabs = listOf(TodayTab, WeekTab, UsTab)
+    val warm = app.obey.ui.theme.Design.warm
+    val sections = remember(features) { if (warm) warmSections(features) else sections(features) }
+    val tabs = if (warm) listOfNotNull(TodayTab, CalendarTab, RewardsTab.takeIf { features.points }, MoreTab) else listOf(TodayTab, WeekTab, UsTab)
+    // The tab a section page belongs to when nothing behind it says otherwise: Us, or in round 3 More (Rewards for Consequences).
+    val onConsequences = destination?.hierarchy?.any { it.hasRoute<ConsequencesRoute>() } == true
+    val listTab = if (!warm) UsTab else if (onConsequences && features.points) RewardsTab else MoreTab
     val onTab = destination != null && tabs.any { t -> destination.hierarchy.any(t.matches) }
     val onSection = destination != null && sections.any { t -> destination.hierarchy.any(t.matches) }
     // The tab bar stays on the tabs and the pages Us lists; anything opened from them has its own back arrow.
@@ -344,17 +378,18 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     }
     // Back to the Us list itself, not to whichever page under it was open last (as tapping a tab would restore).
     fun backToUs() {
-        if (!nav.popBackStack<UsRoute>(inclusive = false)) nav.navigate(UsRoute) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }
+        val route: Any = listTab.route
+        if (!nav.popBackStack(route, inclusive = false)) nav.navigate(route) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }
     }
     fun selected(t: TopLevel) = destination?.hierarchy?.any(t.matches) == true
     // On a page under Us, the tab it was reached from stays marked: Week for All tasks opened from Week.
     val prev = remember(entry) { nav.previousBackStackEntry?.destination }
-    val homeTab = if (!onSection) null else prev?.let { p -> tabs.firstOrNull { t -> p.hierarchy.any(t.matches) } } ?: UsTab
+    val homeTab = if (!onSection) null else prev?.let { p -> tabs.firstOrNull { t -> p.hierarchy.any(t.matches) } } ?: listTab
     fun marked(t: TopLevel) = selected(t) || (onSection && t === homeTab)
     // Tapping the marked tab from a page under it goes back to that tab (Week from All tasks), not to the saved page.
     fun tab(t: TopLevel) {
         when {
-            t === UsTab && onSection -> backToUs()
+            t === listTab && onSection -> backToUs()
             onSection && t === homeTab -> if (!nav.popBackStack(t.route, inclusive = false)) go(t.route)
             else -> go(t.route)
         }
@@ -374,7 +409,22 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
 
     // What + can start, for this person in this dynamic.
     val manage = session.canManage
-    val newItems = buildList {
+    val newItems = if (warm) buildList {
+        if (session.readOnly) return@buildList
+        // Round 3's type grid (boards 044 and 045).
+        if (manage) add(NewItem("Task", Icons.Outlined.TaskAlt) { nav.navigate(TaskEditorRoute()) })
+        add(NewItem("Plan", Icons.Outlined.Event) { app.obey.ui.plans.NewPlanRequest.pending.value = true; go(UpcomingRoute) })
+        if (manage && features.rules) add(NewItem("Rule", Icons.Outlined.Gavel) { go(RulesRoute) })
+        add(NewItem("Note", Icons.Outlined.StickyNote2) { nav.navigate(NoteEditorRoute()) })
+        if (manage && features.points) add(NewItem("Reward", Icons.Outlined.Redeem) { go(RewardsRoute) })
+        if (manage && features.consequences) add(NewItem("Consequence", Icons.Outlined.Bolt) { go(ConsequencesRoute) })
+        if (features.journal) add(NewItem("Journal entry", Icons.AutoMirrored.Outlined.MenuBook) { nav.navigate(NoteEditorRoute(journal = true)) })
+        if (features.scenes && !session.solo) add(NewItem("Scene", Icons.Outlined.FavoriteBorder) { go(ScenesRoute) })
+        if (features.rules || features.protocols) add(
+            NewItem(if (manage) "Broken rule" else "Own up to a rule", Icons.AutoMirrored.Outlined.ReceiptLong) { nav.navigate(RuleLogRoute) },
+        )
+        if (!manage && features.points) add(NewItem("Spend points", Icons.Outlined.Redeem) { go(RewardsRoute) })
+    } else buildList {
         if (session.readOnly) return@buildList
         if (manage) add(NewItem("Task", Icons.Outlined.CheckBox) { nav.navigate(TaskEditorRoute()) })
         add(NewItem("Plan", Icons.Outlined.Event) { app.obey.ui.plans.NewPlanRequest.pending.value = true; go(UpcomingRoute) })
@@ -390,7 +440,12 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     var newOpen by remember { mutableStateOf(false) }
     var swapping by remember { mutableStateOf(false) }
     val canSwap = !session.readOnly && session.relationship?.roleSwap == null && session.myRole != app.obey.api.Role.Switch && app.obey.ui.roles.swapPartner(session) != null
-    if (newOpen) NewSheet(
+    if (newOpen && warm) app.obey.ui.WarmNewSheet(
+        newItems,
+        onKit = if (manage && !session.readOnly) ({ go(KitsRoute) }) else null,
+        onSwap = if (canSwap) ({ swapping = true }) else null,
+        onInvite = if (!session.readOnly) ({ nav.navigate(DynamicRoute(invite = true)) }) else null,
+    ) { newOpen = false } else if (newOpen) NewSheet(
         newItems,
         onSwap = if (canSwap) ({ swapping = true }) else null,
         onInvite = if (!session.readOnly) ({ nav.navigate(DynamicRoute(invite = true)) }) else null,
@@ -398,17 +453,21 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     if (swapping) app.obey.ui.roles.SwapSheet(session, onDismiss = { swapping = false })
 
     val usItems = sections.map { t -> UsItem(t.label, t.icon) { nav.navigate(t.route) { launchSingleTop = true } } }
+    // More lists everything but All tasks (reached from Calendar on phones) and, while Rewards is a tab, Consequences.
+    val moreItems = if (!warm) emptyList() else sections.filter { it.route != TaskListRoute && !(features.points && it === WarmConsequences) }
+        .map { t -> UsItem(t.label, t.icon) { nav.navigate(t.route) { launchSingleTop = true } } }
 
     // Phones: the switcher leads Today, Week and Us; the pages Us lists lead back to it. Tablets have the rail.
     val chipLead: @Composable () -> Unit = { DynamicSwitcherChip(switcher) }
     // Pages under Us go back to whatever they were opened from, as the system back does: "‹ Week" for All tasks opened
     // from Week, "‹ New task" for Kits opened from the task editor. Us only when there's nothing behind them.
     val prevLabel = remember(entry) { nav.previousBackStackEntry?.let { backLabel(it, tabs + sections) } }
-    val backLead: @Composable () -> Unit = { app.obey.ui.common.BackLink(prevLabel ?: "Us") { if (prevLabel != null) nav.popBackStack() else backToUs() } }
-    val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) chipLead else if (onSection) backLead else null
+    val backLead: @Composable () -> Unit = { app.obey.ui.common.BackLink(prevLabel ?: listTab.label) { if (prevLabel != null) nav.popBackStack() else backToUs() } }
+    val onToday = destination?.hierarchy?.any { it.hasRoute<TodayRoute>() } == true
+    val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) (if (!warm || onToday) chipLead else null) else if (onSection) backLead else null
     val host: @Composable () -> Unit = {
         SafeCallFrame(safeVm, activeCall) {
-            ObeyNavHost(nav, usItems, switcher, onInvite = if (session.solo) ({ nav.navigate(DynamicRoute(invite = true)) }) else null)
+            ObeyNavHost(nav, usItems, switcher, onInvite = if (session.solo) ({ nav.navigate(DynamicRoute(invite = true)) }) else null, moreItems = moreItems, sessionKey = session.relationship?.id)
         }
     }
 
@@ -436,12 +495,13 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
         } else {
             Scaffold(
                 bottomBar = {
-                    if (showBar) TabBar(tabs, { t -> marked(t) }, { tab(it) }, if (newItems.isNotEmpty()) ({ newOpen = true }) else null)
+                    if (showBar && warm) app.obey.ui.WarmTabBar(tabs.map { app.obey.ui.WarmTab(it.label, it.icon) }, { i -> marked(tabs[i]) }, { i -> tab(tabs[i]) }, if (newItems.isNotEmpty()) ({ newOpen = true }) else null)
+                    else if (showBar) TabBar(tabs, { t -> marked(t) }, { tab(it) }, if (newItems.isNotEmpty()) ({ newOpen = true }) else null)
                 },
             ) { padding ->
                 // Only the bar's space is reserved here; each screen's own Scaffold handles the top insets.
                 // The strip the + rises into is left to the page, so content runs under it rather than ending at a line.
-                val rise = if (showBar && newItems.isNotEmpty()) TAB_BAR_RISE else 0.dp
+                val rise = if (showBar && newItems.isNotEmpty() && !warm) TAB_BAR_RISE else 0.dp
                 val bottomOnly = androidx.compose.foundation.layout.PaddingValues(bottom = (padding.calculateBottomPadding() - rise).coerceAtLeast(0.dp))
                 Box(Modifier.padding(bottomOnly).consumeWindowInsets(bottomOnly)) { host() }
             }
@@ -525,7 +585,7 @@ private fun TabBar(tabs: List<TopLevel>, selected: (TopLevel) -> Boolean, onClic
 }
 
 @Composable
-private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher: SwitcherActions, onInvite: (() -> Unit)?) {
+private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher: SwitcherActions, onInvite: (() -> Unit)?, moreItems: List<UsItem> = emptyList(), sessionKey: String? = null) {
     val settings = { nav.navigate(SettingsRoute) }
     val openTask = { id: String -> nav.navigate(TaskDetailRoute(id)) }
     NavHost(navController = nav, startDestination = TodayRoute) {
@@ -555,6 +615,7 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 onOpenSettings = settings,
             )
         }
+        composable<MoreRoute> { MoreScreen(moreItems, onSettings = settings, onInvite = onInvite, sessionKey = sessionKey) }
         composable<UsRoute> { UsScreen(usItems, switcher, onDynamic = { nav.navigate(DynamicRoute()) }, onSettings = settings, onInvite = onInvite) }
         composable<RewardsRoute> { RewardsScreen(onOpenSettings = settings) }
         composable<ConsequencesRoute> { RewardsScreen(onOpenSettings = settings, consequences = true) }

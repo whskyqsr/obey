@@ -17,7 +17,7 @@ governs the live (Letters) design.
 ## Turning it on
 
 - Web: open any page with `?design=new` (`?design=old` turns it off). Settings > Look has a switch while it's on.
-- Android: comes with the Android foundations PR.
+- Android: Settings > You, tap the version line at the bottom seven times, then turn on "New design". It stays shown while on.
 
 ## Look
 
@@ -43,7 +43,7 @@ governs the live (Letters) design.
 
 | Area | Boards | Web | Android |
 | --- | --- | --- | --- |
-| Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | done | — |
+| Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | done | done (tablet keeps the rail for now) |
 | Sign in, setup list, invite, app lock, solo | 001–011 | — | — |
 | Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | — | — |
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | — | — |
@@ -53,7 +53,7 @@ governs the live (Letters) design.
 | Calendar week and month (Combined) | 056–060, 122 | — | — |
 | Rewards, spending, adjust | 061–066, 125 | — | — |
 | Consequences | 067–069 | — | — |
-| More | 070–071 | done | — |
+| More | 070–071 | done | done |
 | Rules, protocols, rule log | 072–077 | — | — |
 | Notes, journal, history, mood chart | 078–083, 124 | — | — |
 | Limits | 084–085 | — | — |

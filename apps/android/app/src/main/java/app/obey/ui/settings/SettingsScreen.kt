@@ -242,6 +242,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenDynamic: () -> Unit, onOpenLimits: 
                             leadingContent = { Icon(Icons.Outlined.DeleteForever, null, tint = MaterialTheme.colorScheme.error) },
                             headlineContent = { Text("Delete account", color = MaterialTheme.colorScheme.error) },
                         )
+                        DesignPreview()
                     }
 
                     "notifications" -> session?.let { s ->
@@ -372,4 +373,27 @@ private fun quietSpan(start: String, end: String): String {
         } ?: t
     }
     return "${f(start)}–${f(end)}"
+}
+
+/**
+ * The version line. Seven taps show the switch for the round 3 redesign preview (app.obey.ui.theme.Design), which
+ * stays visible while it's on so it can be turned off again.
+ */
+@Composable
+private fun DesignPreview() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
+    var taps by remember { mutableStateOf(0) }
+    val warm = app.obey.ui.theme.Design.warm
+    if (warm || taps >= 7) {
+        ListItem(
+            headlineContent = { Text("New design") },
+            trailingContent = { androidx.compose.material3.Switch(checked = warm, onCheckedChange = { app.obey.ui.theme.Design.set(activity, it) }) },
+        )
+    }
+    Text(
+        "Fealty ${app.obey.BuildConfig.VERSION_NAME} (${app.obey.BuildConfig.VERSION_CODE})",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) { taps++ }.padding(16.dp),
+    )
 }

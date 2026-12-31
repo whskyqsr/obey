@@ -22,6 +22,8 @@ import androidx.compose.material.icons.outlined.FrontHand
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -187,6 +189,22 @@ fun MenuButton() {
 @Composable
 fun SafeWordAction() {
     val open = LocalSafeWord.current ?: return
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3: an outlined "Safe call" in red, as on every board.
+        androidx.compose.material3.OutlinedButton(
+            onClick = open,
+            shape = MaterialTheme.shapes.medium,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 10.dp),
+            modifier = Modifier.padding(end = 12.dp).height(32.dp),
+        ) {
+            Icon(Icons.Outlined.FrontHand, null, Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
+            Text("Safe call", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
+        }
+        return
+    }
     IconButton(onClick = open) { Icon(Icons.Outlined.FrontHand, contentDescription = "Safe word", tint = MaterialTheme.colorScheme.primary) }
 }
 
@@ -235,10 +253,10 @@ fun PageHeader(
         )
         Text(
             title,
-            style = MaterialTheme.typography.displaySmall,
+            style = if (app.obey.ui.theme.Design.warm) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall,
             color = c.onSurface,
             maxLines = 2,
-            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
+            modifier = Modifier.padding(horizontal = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp).semantics { heading() },
         )
         if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
         if (tabs != null) Box(Modifier.padding(start = 16.dp, top = 16.dp)) { tabs() }
@@ -287,6 +305,11 @@ fun MessageEffect(message: String?, snackbar: SnackbarHostState, onShown: () -> 
 /** A text link back to where you came from, as in the mockups: "‹ Us". */
 @Composable
 fun BackLink(label: String, onClick: () -> Unit) {
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3: a plain arrow; the page title says where you are.
+        IconButton(onClick = onClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to $label") }
+        return
+    }
     androidx.compose.foundation.layout.Row(
         Modifier.padding(start = 4.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

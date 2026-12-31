@@ -149,10 +149,141 @@ val LettersShapes = Shapes(
     extraLarge = RoundedCornerShape(16.dp),
 )
 
+// Round 3 ("Warm"): cream paper, white-ish cards, plum. Matches warmTokens in apps/web/src/theme/tokens.ts.
+// surfaceContainerLowest is the card colour.
+internal val WarmLightColors: ColorScheme = lightColorScheme(
+    primary = Color(0xFF7A3B5E),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEFE5E6),
+    onPrimaryContainer = Color(0xFF5E2F48),
+    secondary = Color(0xFF4D433D),
+    onSecondary = Color(0xFFF6F1EA),
+    secondaryContainer = Color(0xFFEFE7DD),
+    onSecondaryContainer = Color(0xFF2A2320),
+    tertiary = Color(0xFF4F7A5A),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE4ECE4),
+    onTertiaryContainer = Color(0xFF3F5C45),
+    error = Color(0xFFB5443B),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF5E2DF),
+    onErrorContainer = Color(0xFF85372F),
+    background = Color(0xFFF6F1EA),
+    onBackground = Color(0xFF2A2320),
+    surface = Color(0xFFF6F1EA),
+    onSurface = Color(0xFF2A2320),
+    surfaceVariant = Color(0xFFEFE7DD),
+    onSurfaceVariant = Color(0xFF4D433D),
+    outline = Color(0xFF8A7E75),
+    outlineVariant = Color(0xFFE8DFD4),
+    inverseSurface = Color(0xFF2A2320),
+    inverseOnSurface = Color(0xFFFFFCF8),
+    inversePrimary = Color(0xFFD79AB8),
+    scrim = Color(0xFF000000),
+    surfaceTint = Color(0xFFF6F1EA),
+    surfaceBright = Color(0xFFFFFCF8),
+    surfaceDim = Color(0xFFF1EADF),
+    surfaceContainerLowest = Color(0xFFFFFCF8),
+    surfaceContainerLow = Color(0xFFFBF7F1),
+    surfaceContainer = Color(0xFFF3ECE4),
+    surfaceContainerHigh = Color(0xFFEFE7DD),
+    surfaceContainerHighest = Color(0xFFE5DDD3),
+)
+
+internal val WarmDarkColors: ColorScheme = darkColorScheme(
+    primary = Color(0xFFD79AB8),
+    onPrimary = Color(0xFF2A1420),
+    primaryContainer = Color(0xFF45353A),
+    onPrimaryContainer = Color(0xFFE3B9CB),
+    secondary = Color(0xFFD5CABF),
+    onSecondary = Color(0xFF1E1A18),
+    secondaryContainer = Color(0xFF342C27),
+    onSecondaryContainer = Color(0xFFF3ECE4),
+    tertiary = Color(0xFF9DC0A5),
+    onTertiary = Color(0xFF1E1A18),
+    tertiaryContainer = Color(0xFF22302A),
+    onTertiaryContainer = Color(0xFFC1D6C5),
+    error = Color(0xFFE58E83),
+    onError = Color(0xFF1E1A18),
+    errorContainer = Color(0xFF3A2220),
+    onErrorContainer = Color(0xFFEFB4AB),
+    background = Color(0xFF1E1A18),
+    onBackground = Color(0xFFF3ECE4),
+    surface = Color(0xFF1E1A18),
+    onSurface = Color(0xFFF3ECE4),
+    surfaceVariant = Color(0xFF342C27),
+    onSurfaceVariant = Color(0xFFD5CABF),
+    outline = Color(0xFF9C9087),
+    outlineVariant = Color(0xFF3A322C),
+    inverseSurface = Color(0xFFF3ECE4),
+    inverseOnSurface = Color(0xFF29231F),
+    inversePrimary = Color(0xFF7A3B5E),
+    scrim = Color(0xFF000000),
+    surfaceTint = Color(0xFF1E1A18),
+    surfaceBright = Color(0xFF29231F),
+    surfaceDim = Color(0xFF171412),
+    surfaceContainerLowest = Color(0xFF29231F),
+    surfaceContainerLow = Color(0xFF241F1C),
+    surfaceContainer = Color(0xFF2E2723),
+    surfaceContainerHigh = Color(0xFF342C27),
+    surfaceContainerHighest = Color(0xFF3D3530),
+)
+
+/** Round 3 headings and numbers. */
+val Bricolage = FontFamily(
+    Font(R.font.bricolage_grotesque_semibold, FontWeight.SemiBold),
+    Font(R.font.bricolage_grotesque_bold, FontWeight.Bold),
+)
+
+/** Round 3 text and controls. */
+val Onest = FontFamily(
+    Font(R.font.onest_regular, FontWeight.Normal),
+    Font(R.font.onest_medium, FontWeight.Medium),
+    Font(R.font.onest_semibold, FontWeight.SemiBold),
+    Font(R.font.onest_semibold, FontWeight.Bold),
+)
+
+private fun TextStyle.display(size: Int, line: Int) =
+    copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = line.sp, letterSpacing = (-0.02).em)
+
+private fun TextStyle.onest() = copy(fontFamily = Onest, letterSpacing = (-0.005).em)
+
+/** Bricolage Grotesque for titles (32sp page titles), Onest for everything from titleMedium down. */
+val WarmTypography = Typography(
+    displayLarge = base.displayLarge.display(57, 60),
+    displayMedium = base.displayMedium.display(45, 48),
+    displaySmall = base.displaySmall.display(36, 40),
+    headlineLarge = base.headlineLarge.display(32, 36),
+    headlineMedium = base.headlineMedium.display(28, 32),
+    headlineSmall = base.headlineSmall.display(24, 28),
+    titleLarge = base.titleLarge.display(20, 25),
+    titleMedium = base.titleMedium.onest(),
+    titleSmall = base.titleSmall.onest(),
+    bodyLarge = base.bodyLarge.onest().copy(fontSize = 15.sp, lineHeight = 21.sp),
+    bodyMedium = base.bodyMedium.onest(),
+    bodySmall = base.bodySmall.onest(),
+    labelLarge = base.labelLarge.onest().copy(fontWeight = FontWeight.SemiBold),
+    labelMedium = base.labelMedium.onest(),
+    labelSmall = base.labelSmall.onest(),
+)
+
+/** 12dp controls, 14dp cards, 22dp sheets. */
+val WarmShapes = Shapes(
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(22.dp),
+)
+
 @Composable
 fun ObeyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, typography = LettersTypography, shapes = LettersShapes, content = content)
+    if (Design.warm) {
+        MaterialTheme(colorScheme = if (darkTheme) WarmDarkColors else WarmLightColors, typography = WarmTypography, shapes = WarmShapes, content = content)
+    } else {
+        MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, typography = LettersTypography, shapes = LettersShapes, content = content)
+    }
 }
