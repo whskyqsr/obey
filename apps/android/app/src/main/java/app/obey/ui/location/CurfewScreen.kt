@@ -128,6 +128,7 @@ class CurfewViewModel @Inject constructor(private val api: ObeyApi, private val 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CurfewScreen(onBack: () -> Unit, onPlaces: () -> Unit, vm: CurfewViewModel = hiltViewModel(), places: LocationViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmCurfewScreen(onBack, onPlaces, vm, places)
     val curfew by vm.curfew.collectAsStateWithLifecycle()
     val placeList by places.places.collectAsStateWithLifecycle()
     val consequences by vm.consequences.collectAsStateWithLifecycle()

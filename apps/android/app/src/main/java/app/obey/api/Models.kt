@@ -1436,7 +1436,12 @@ data class Curfew(
     val clashes: List<CurfewClash> = emptyList(),
     /** Pending asks for more time: a sub sees their own, a Dominant all of them. */
     val requests: List<CurfewRequest> = emptyList(),
+    /** The last seven nights that have started, oldest first. */
+    val recent: List<CurfewNightResult> = emptyList(),
 )
+
+@Serializable
+data class CurfewNightResult(val dueAt: String, val status: OccurrenceStatus)
 
 /** A sub asking for a later curfew one night; it lapses at that night's curfew if nobody answers. */
 @Serializable

@@ -503,6 +503,8 @@ export const curfew = z.object({
   clashes: z.array(curfewClash),
   /** Pending asks for more time: a sub sees their own, a Dominant all of them. */
   requests: z.array(curfewRequest).default([]),
+  /** The last seven nights that have started, oldest first. */
+  recent: z.array(z.object({ dueAt: z.string(), status: occurrenceStatus })).default([]),
 });
 export type Curfew = z.infer<typeof curfew>;
 export const excuseCurfewInput = z.object({ occurrenceId: id });
