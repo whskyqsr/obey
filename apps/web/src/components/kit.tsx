@@ -135,6 +135,7 @@ export function ListRow({
   dim,
   chevron,
   leadSeparate,
+  danger,
 }: {
   title: ReactNode;
   sub?: ReactNode;
@@ -146,6 +147,8 @@ export function ListRow({
   dim?: boolean;
   /** Show the chevron even with a trailing part. */
   chevron?: boolean;
+  /** A row that ends or removes something ("End the dynamic", "Delete for me"): title in the error colour. */
+  danger?: boolean;
   /** The lead is its own button (a checkbox to tick off); only the rest of the row opens it, with no chevron unless asked. */
   leadSeparate?: boolean;
 }) {
@@ -153,7 +156,7 @@ export function ListRow({
     <>
       {lead && <span className="flex shrink-0 items-center text-primary">{lead}</span>}
       <span className="min-w-0 flex-1">
-        <span className={cx("block text-row", dim ? "text-outline" : "text-on-surface")}>{title}</span>
+        <span className={cx("block text-row", danger ? "text-error" : dim ? "text-outline" : "text-on-surface")}>{title}</span>
         {sub && <span className={cx("block text-row-sub tabular-nums", dim ? "text-outline/70" : "text-outline")}>{sub}</span>}
       </span>
       {trailing}
@@ -171,7 +174,7 @@ export function ListRow({
           className="state-layer -mr-4 flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1 text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className={cx("block text-row", dim ? "text-outline" : "text-on-surface")}>{title}</span>
+            <span className={cx("block text-row", danger ? "text-error" : dim ? "text-outline" : "text-on-surface")}>{title}</span>
             {sub && <span className={cx("block text-row-sub tabular-nums", dim ? "text-outline/70" : "text-outline")}>{sub}</span>}
           </span>
           {trailing}
