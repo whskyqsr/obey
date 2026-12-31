@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { ProtocolScreen } from "../screens/ProtocolScreen";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useDeleteLibraryItem, useLibrary, useRuleLog, useSaveLibraryItem, useTasks } from "../api/hooks";
@@ -12,7 +14,7 @@ import { useConfirm } from "../lib/useConfirm";
 import { roman, sortRules } from "./Rules";
 
 /** One protocol, full page: formatted for reading, with the notes editor for a Dominant. */
-export function ProtocolPage({ protocolId }: { protocolId: string }) {
+function LettersProtocolPage({ protocolId }: { protocolId: string }) {
   const { rel } = useRel();
   const list = useLibrary(rel.id, "protocols");
   const isNew = protocolId === "new";
@@ -181,4 +183,9 @@ function Broken({ protocolId }: { protocolId: string }) {
       ))}
     </section>
   );
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function ProtocolPage({ protocolId }: { protocolId: string }) {
+  return isWarm ? <ProtocolScreen protocolId={protocolId} /> : <LettersProtocolPage protocolId={protocolId} />;
 }

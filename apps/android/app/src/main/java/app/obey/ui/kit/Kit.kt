@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,6 +52,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,7 +75,6 @@ import androidx.compose.ui.unit.sp
 import app.obey.ui.common.Switch
 import app.obey.ui.theme.Design
 import app.obey.ui.theme.WarmGold
-import app.obey.ui.today.cardSlice
 
 /*
  * The round 3 kit: every pattern the new screens repeat, built only from the theme (colorScheme, typography, shapes)
@@ -106,6 +115,23 @@ fun <T> ViewToggle(value: T, views: Pair<ToggleView<T>, ToggleView<T>>, onChange
 data class ToggleView<T>(val id: T, val icon: ImageVector, val label: String)
 
 /** The page's main figure in a card: a big number, what it counts, and one action or icon on the right. */
+/** Up to three small figures side by side, each in its own card (board 100). Put [Figure]s in it. Same as the web `Figures`. */
+@Composable
+fun Figures(content: @Composable RowScope.() -> Unit) {
+    Row(Modifier.padding(horizontal = PageGutter).padding(bottom = 24.dp).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+/** "91%" over "on time". Use only inside [Figures]. */
+@Composable
+fun RowScope.Figure(value: String, label: String) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(value, style = KitType.panelTitle, color = c.onSurface)
+        Text(label, style = KitType.rowSub, color = c.outline)
+    }
+}
+
 @Composable
 fun Summary(value: String, label: String, action: (@Composable () -> Unit)? = null, content: (@Composable ColumnScope.() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
@@ -151,11 +177,11 @@ fun Group(title: String? = null, count: Int? = null, action: (@Composable () -> 
 
 /** A card of rows. Put [ListRow]s in it; [RowDivider] between them. */
 @Composable
-fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Rows(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     Column(
-        modifier.padding(horizontal = PageGutter).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
+        modifier.padding(horizontal = if (inset) PageGutter else 0.dp).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
         content = content,
     )
 }
@@ -165,12 +191,37 @@ fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
 
 /**
  * One row's slice of a card in a LazyColumn: the card's fill and sides, rounded top on the first row, rounded bottom
- * on the last, a hairline between rows. Use with [ListRow] inside `items`.
+ * on the last, a hairline between rows. Use with [ListRow] inside `items`. [edge] draws a 4dp bar down the card's left
+ * edge (a multi-day plan running through these days).
  */
 @Composable
-fun Modifier.rowSlice(first: Boolean, last: Boolean): Modifier {
+fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null): Modifier {
     val c = MaterialTheme.colorScheme
-    return this.cardSlice(first, last, c.surfaceContainerLowest, c.outlineVariant).padding(horizontal = 12.dp)
+    val fill = c.surfaceContainerLowest
+    val line = c.outlineVariant
+    val r = 14.dp
+    return this
+        .padding(horizontal = PageGutter)
+        .clip(RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp))
+        .background(fill)
+        .drawBehind {
+            val w = 1.dp.toPx()
+            val rr = r.toPx()
+            val half = w / 2
+            val path = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = half, top = if (first) half else -rr * 2, right = size.width - half, bottom = if (last) size.height - half else size.height + rr * 2,
+                        topLeftCornerRadius = CornerRadius(rr), topRightCornerRadius = CornerRadius(rr),
+                        bottomLeftCornerRadius = CornerRadius(rr), bottomRightCornerRadius = CornerRadius(rr),
+                    ),
+                )
+            }
+            drawPath(path, line, style = Stroke(w))
+            if (!first) drawLine(line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), w)
+            if (edge != null) drawRect(edge, size = Size(4.dp.toPx(), size.height))
+        }
+        .padding(horizontal = 16.dp)
 }
 
 /**
@@ -378,6 +429,25 @@ fun TextInput(value: String, onValueChange: (String) -> Unit, label: String, num
             }
         },
     )
+}
+
+/**
+ * A field that picks from a list or a time: looks like [TextInput], shows [value] with a down arrow, and [onClick] opens
+ * a [Panel] of choices or a time picker. Put it in a [Field] for its label. Same as the web `SelectBox`.
+ */
+@Composable
+fun SelectBox(value: String, onClick: () -> Unit, label: String, placeholder: String? = null) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+            .semantics { contentDescription = "$label: ${value.ifEmpty { placeholder ?: "" }}" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(value.ifEmpty { placeholder ?: "" }, style = KitType.row, color = if (value.isEmpty()) c.outline else c.onSurface, modifier = Modifier.weight(1f))
+        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null, tint = c.outline)
+    }
 }
 
 /** Yes/no settings in one card. Put [SwitchRow]s in it with [RowDivider] between. */

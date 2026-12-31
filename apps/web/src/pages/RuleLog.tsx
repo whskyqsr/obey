@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { RuleLogScreen } from "../screens/RuleLogScreen";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAddRuleLog, useDeleteRuleLog, useLibrary, useRuleLog } from "../api/hooks";
@@ -23,7 +25,7 @@ const addDays = (d: string, n: number) => {
  * Broken rules and protocols. A Dominant logs them for anyone and can give a consequence in the same step; anyone can
  * own up to their own. It's a record, not a scoreboard: entries show what, who, when and what came of it.
  */
-export function RuleLogPage() {
+function LettersRuleLogPage() {
   const { rel, me, isDom, partners, features, memberName } = useRel();
   const readOnly = useReadOnly();
   const log = useRuleLog(rel.id);
@@ -287,4 +289,9 @@ function LogDialog({ open, onClose, defaultSubject }: { open: boolean; onClose()
       </div>
     </Dialog>
   );
+}
+
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
+export function RuleLogPage() {
+  return isWarm ? <RuleLogScreen /> : <LettersRuleLogPage />;
 }

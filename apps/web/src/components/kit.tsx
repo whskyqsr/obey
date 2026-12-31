@@ -37,6 +37,20 @@ export function Summary({ value, label, action, children }: { value: ReactNode; 
   );
 }
 
+/** Up to three small figures side by side, each in its own card: "91%" over "on time" (board 100). */
+export function Figures({ children }: { children: ReactNode }) {
+  return <div className="mx-4 mb-6 grid auto-cols-fr grid-flow-col gap-3 md:mx-6">{children}</div>;
+}
+
+export function Figure({ value, label }: { value: ReactNode; label: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3.5">
+      <span className="block font-serif text-panel-title leading-tight text-on-surface tabular-nums">{value}</span>
+      <span className="block text-row-sub text-outline">{label}</span>
+    </div>
+  );
+}
+
 // ---------- Lists
 
 /** A titled group: a small grey title, an optional count or action on the right, then its content (usually `Rows` of `ListRow`). */
@@ -64,6 +78,13 @@ export function Group({
       )}
       {children}
     </section>
+  );
+}
+
+/** A plain card with no rows of its own: a desktop day column, a block of text. `active` outlines it in the accent. */
+export function Tile({ children, className, active }: { children?: ReactNode; className?: string; active?: boolean }) {
+  return (
+    <div className={cx("rounded-xl border bg-surface-container-lowest", active ? "border-2 border-primary/40" : "border-outline-variant", className)}>{children}</div>
   );
 }
 
