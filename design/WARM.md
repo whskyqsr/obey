@@ -98,8 +98,8 @@ If the kit is missing something, ask the build thread to add it rather than draw
 ## Checking Android screens
 
 There is no emulator in a thread's container, so Android screens are checked on GitHub's: `.github/workflows/android-shots.yml`
-and `.github/shots/` (seed, `drive.py`, `plan.txt`). They are never merged to main. To use them, add those files on
-your branch in a separate commit, put your branch name in the workflow's `branches`, list your steps in `plan.txt`
+and `.github/shots/` (seed, `drive.py`, `plan.txt`). They are never merged to main, but stay in its history: to use them, run
+`git checkout b8e5de9 -- .github/shots .github/workflows/android-shots.yml` on your branch, commit that separately, put your branch name in the workflow's `branches`, list your steps in `plan.txt`
 (`user dom|sub`, `tap <exact text or content description>`, `tapc <text contained>`, `shot <name>`, `back`, `scroll`, `scrollup`),
 and push. The new design is switched on for you. When the run finishes, save its job log
 (`gh api repos/whskyqsr/obey/actions/jobs/<job id>/logs > log.txt`) and run `python3 .github/shots/fetch.py log.txt out/`
