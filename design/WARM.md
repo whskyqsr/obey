@@ -144,7 +144,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Limits | 084–085 | thread 2 | done (results, fill-in and Your limits from Settings share the icon answers; the saved image still draws the old diamonds) | — |
 | Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | — |
 | Scenes | 090–092 | thread 2 | done (logging a scene, your side and the morning after are Panels; sides stay hidden until you share yours, so no "Blind until" switch; the check-in time is the app's next morning) | — |
-| Chastity | 093–095 | thread 2 | — | — |
+| Chastity | 093–095 | thread 2 | done (asks, time, photo check, keybox and starting a lock are Panels; no "Hide the time" switch on a running lock, since the app sets that only when the lock starts; "Set a time" kept) | — |
 | Location, places, curfew | 096–099 | thread 3 | — | — |
 | Stats, monthly review | 100–102 | thread 3 | — | — |
 | Kits | 103–104 | thread 3 | — | — |

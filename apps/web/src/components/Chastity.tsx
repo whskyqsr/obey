@@ -7,9 +7,9 @@ import { useReadOnly, useRel } from "../lib/relationship";
 import { shrinkPhoto } from "./Proof";
 import { Button, Chip, Diamond, Dialog, Spinner, Switch, TextField, cx, useSnackbar } from "./ui";
 
-const MIN = 60_000;
+export const MIN = 60_000;
 const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
+export const DAY = 24 * HOUR;
 
 /** "2 days 4 hours", "3 hours 10 minutes", "12 minutes": the two largest units. */
 export function fmtSpan(ms: number) {
@@ -45,7 +45,7 @@ export function fmtLockTime(iso: string) {
 const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** Re-renders every half minute, for the countdowns. */
-function useNow() {
+export function useNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -224,7 +224,7 @@ function KeyboxDialog({ l, onClose }: { l: ChastityLock; onClose(): void }) {
   );
 }
 
-const ASK_BREAK = [10, 20, 30];
+export const ASK_BREAK = [10, 20, 30];
 
 function AskDialog({ l, kind, onClose }: { l: ChastityLock; kind: "release" | "break"; onClose(): void }) {
   const { rel, memberName } = useRel();
@@ -278,7 +278,7 @@ function AskDialog({ l, kind, onClose }: { l: ChastityLock; kind: "release" | "b
   );
 }
 
-const TIME_CHOICES = [60, 360, 1440, 3 * 1440];
+export const TIME_CHOICES = [60, 360, 1440, 3 * 1440];
 
 function TimeDialog({ l, sign, onClose }: { l: ChastityLock; sign: 1 | -1; onClose(): void }) {
   const { rel } = useRel();
@@ -327,7 +327,7 @@ function TimeDialog({ l, sign, onClose }: { l: ChastityLock; sign: 1 | -1; onClo
   );
 }
 
-const PHOTO_DUE = [30, 60, 180];
+export const PHOTO_DUE = [30, 60, 180];
 
 function PhotoAskDialog({ l, onClose }: { l: ChastityLock; onClose(): void }) {
   const { rel, memberName } = useRel();
@@ -635,7 +635,7 @@ export function ChastityToday() {
 
 const LENGTHS = [1440, 3 * 1440, 7 * 1440];
 
-function toLocalInput(d: Date) {
+export function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
