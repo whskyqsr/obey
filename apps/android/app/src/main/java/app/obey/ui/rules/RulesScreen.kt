@@ -81,7 +81,15 @@ class RulesViewModel @Inject constructor(
     private val _protocols = MutableStateFlow<Map<String, List<Protocol>>>(emptyMap())
     val protocols: StateFlow<Map<String, List<Protocol>>> = _protocols.asStateFlow()
 
+    /** Rule-log entries this month, for round 3's "Broken this month" row; null until loaded. */
+    private val _broken = MutableStateFlow<Int?>(null)
+    val broken: StateFlow<Int?> = _broken.asStateFlow()
+
     fun refresh(withProtocols: Boolean = true) {
+        if (app.obey.ui.theme.Design.warm) viewModelScope.launch {
+            val month = java.time.LocalDate.now().toString().take(7)
+            runCatching { api.ruleLog(sessions.requireRelationshipId()) }.onSuccess { log -> _broken.value = log.count { it.occurredOn.startsWith(month) } }
+        }
         viewModelScope.launch {
             if (_state.value !is Load.Ready) _state.value = Load.Loading
             _state.value = loadCatching { api.rules(sessions.requireRelationshipId()).inOrder() }
@@ -132,6 +140,17 @@ fun RulesScreen(onOpenSettings: () -> Unit, onOpenProtocol: (String) -> Unit, on
         onPauseOrDispose { }
     }
     val canManage = vm.session?.canManage == true
+    if (app.obey.ui.theme.Design.warm) {
+        val broken by vm.broken.collectAsStateWithLifecycle()
+        WarmRules(
+            state, protocols, showProtocols, broken, canManage, snackbar, onOpenProtocol, onOpenLog, onProtocols,
+            onRetry = { vm.refresh(withProtocols = showProtocols) },
+            onSave = vm::save,
+            onDelete = vm::delete,
+            onReorder = vm::reorder,
+        )
+        return
+    }
     var editing by remember { mutableStateOf<Editing?>(null) }
 
     Scaffold(

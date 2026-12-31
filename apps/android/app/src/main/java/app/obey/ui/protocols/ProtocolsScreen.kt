@@ -126,6 +126,10 @@ fun ProtocolsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, onOpenSettings:
     }
     val canManage = vm.session?.canManage == true
     val showRules = LocalFeatures.current.rules
+    if (app.obey.ui.theme.Design.warm) {
+        app.obey.ui.rules.WarmProtocols(state, showRules, canManage, snackbar, onOpen, onNew, onOpenLog, onRules, onRetry = vm::refresh, onReorder = vm::reorder)
+        return
+    }
     var expanded by remember { mutableStateOf(setOf<String>()) }
 
     Scaffold(
