@@ -54,3 +54,17 @@ shot sub-scene-log
 back
 tapc Anniversary
 shot sub-scene
+user dom
+tap More
+tap Chastity
+shot dom-chastity
+scroll
+shot dom-chastity-2
+tap Add or take off time
+shot dom-chastity-time
+user sub
+tap More
+tap Chastity
+shot sub-chastity
+tap Ask to be released
+shot sub-chastity-ask

@@ -98,6 +98,10 @@ fun ChastityScreen(onOpenSettings: () -> Unit, vm: ChastityViewModel = hiltViewM
     val open = (state as? Load.Ready)?.value?.open.orEmpty()
     // Anyone else in the dynamic who isn't already locked or asked.
     val wearers = if (session.canManage) session.partners.filter { m -> open.none { it.wearerId == m.userId } } else emptyList()
+    if (app.obey.ui.theme.Design.warm) {
+        WarmChastity(vm, state, session, busy, snackbar, wearers)
+        return
+    }
 
     val c = MaterialTheme.colorScheme
     Scaffold(
