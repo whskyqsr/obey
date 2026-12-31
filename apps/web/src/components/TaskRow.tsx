@@ -46,8 +46,9 @@ export function useQuickComplete() {
  * A dense task row: a leading check (tap to complete when it's yours and open), the title and when, and
  * trailing actions. The whole row opens the task.
  */
-export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: boolean; actions?: ReactNode }) {
-  const { me, isDom, memberName, features, rel } = useRel();
+/** `markYours` tags a Dominant's own task in a list that mixes both partners' tasks. */
+export function TaskRow({ o, showDate, actions, markYours }: { o: Occurrence; showDate?: boolean; actions?: ReactNode; markYours?: boolean }) {
+  const { me, isDom, memberName, features, rel, solo } = useRel();
   const quickComplete = useQuickComplete();
   const countTap = useCountTap();
   const { checkIn } = useCheckIn();
@@ -93,6 +94,7 @@ export function TaskRow({ o, showDate, actions }: { o: Occurrence; showDate?: bo
     o.status === "excused" ? "excused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
     !mine && rel.members.length > 2 ? memberName(o.assigneeId) : null,
+    markYours && mine && isDom && !solo && rel.members.length > 1 ? "yours" : null,
     o.rescheduled ? "moved" : null,
     o.status === "pending" && mine && !isOpen(o) ? opensLabel(o) : null,
     o.status === "pending" && isRitual(o) && o.stepsDone.length ? stepProgress(o) : null,
