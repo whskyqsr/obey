@@ -22,14 +22,16 @@ import {
 } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { Avatar } from "../components/Avatar";
-import { Icon, PageHeader, cx, useSnackbar } from "../components/ui";
+import { Icon, IconButton, PageHeader, cx, useSnackbar } from "../components/ui";
 import {
   Chips,
   Field,
+  GhostButton,
   Group,
   ListRow,
   Panel,
   PrimaryButton,
+  RowButton,
   RowValue,
   Rows,
   SelectBox,
@@ -38,6 +40,7 @@ import {
   TextAction,
   TextBox,
   TextInput,
+  Tile,
   useAsk,
 } from "../components/kit";
 import { REASONS } from "../components/Proof";
@@ -440,56 +443,73 @@ function SwapPanel({ onClose }: { onClose(): void }) {
 }
 
 /** Who they'll join as, then the link to copy or send. */
-function InvitePanel({ onClose }: { onClose(): void }) {
+/** Board 004: who they'll join as, then a fresh link for that choice to share or copy. */
+export function InvitePanel({ onClose, title = "Invite someone", onMade }: { onClose(): void; title?: string; onMade?(): void }) {
   const { rel, self } = useRel();
   const snack = useSnackbar();
   const create = useCreateInvite(rel.id);
   const [role, setRole] = useState<Role | "any">(self?.role === "dominant" ? "submissive" : self?.role === "submissive" ? "dominant" : "any");
   const [invite, setInvite] = useState<Invite | null>(null);
-  useEffect(() => setInvite(null), [role]);
+  // A fresh link for each choice, so what's shown always matches it.
+  useEffect(() => {
+    setInvite(null);
+    create.mutate(role === "any" ? null : role, {
+      onSuccess: (i) => {
+        setInvite(i);
+        onMade?.();
+      },
+      onError: (e) => snack(errorMessage(e)),
+    });
+  }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
   const link = invite && inviteLink(invite.code);
+  const copy = () =>
+    link &&
+    navigator.clipboard?.writeText(link).then(
+      () => snack("Link copied"),
+      () => snack("Couldn't copy"),
+    );
+  const suggested: Role = self?.role === "submissive" ? "dominant" : "submissive";
   return (
     <Panel
       open
       onClose={onClose}
-      title="Invite someone"
+      title={title}
       footer={
-        link ? (
-          "share" in navigator && <PrimaryButton onClick={() => void navigator.share({ title: "Join me on Fealty", url: link }).catch(() => {})}>Send link</PrimaryButton>
-        ) : (
-          <PrimaryButton busy={create.isPending} onClick={() => create.mutate(role === "any" ? null : role, { onSuccess: setInvite, onError: (e) => snack(errorMessage(e)) })}>
-            Create link
-          </PrimaryButton>
-        )
+        <div className="flex gap-3">
+          <div className="flex-1">
+            <PrimaryButton
+              disabled={!link}
+              onClick={() =>
+                typeof navigator.share === "function" && link ? void navigator.share({ title: "Join me on Fealty", url: link }).catch(() => {}) : void copy()
+              }
+            >
+              <Icon name="ios_share" size={18} />
+              &nbsp;Share link
+            </PrimaryButton>
+          </div>
+          <GhostButton disabled={!link} onClick={() => void copy()}>
+            Copy
+          </GhostButton>
+        </div>
       }
     >
-      <Chips<Role | "any">
-        label="They'll join as"
-        value={role}
-        options={[
-          { value: "submissive", label: ROLE_LABEL.submissive },
-          { value: "dominant", label: ROLE_LABEL.dominant },
-          { value: "switch", label: ROLE_LABEL.switch },
-          { value: "any", label: "They choose" },
-        ]}
-        onChange={setRole}
-      />
-      {invite && link && (
-        <Rows>
-          <ListRow
-            title={link.replace(/^https?:\/\//, "")}
-            sub={`Works once · code ${invite.code} · expires ${fmtDateTime(invite.expiresAt)}`}
-            trailing={<Icon name="content_copy" size={20} className="text-primary" />}
-            onClick={() =>
-              navigator.clipboard?.writeText(link).then(
-                () => snack("Link copied"),
-                () => snack("Couldn't copy"),
-              )
-            }
-            label="Copy the link"
-          />
-        </Rows>
-      )}
+      <Field label="They'll join as">
+        <Chips<Role | "any">
+          label="They'll join as"
+          value={role}
+          options={[
+            { value: suggested, label: ROLE_LABEL[suggested] },
+            ...(self?.role === "switch" ? [] : [{ value: "switch" as const, label: ROLE_LABEL.switch }]),
+            { value: "any", label: "Let them choose" },
+          ]}
+          onChange={setRole}
+        />
+      </Field>
+      <Tile className="flex items-center gap-2 py-1 pr-1 pl-4">
+        <span className="min-w-0 flex-1 truncate py-2.5 text-row text-on-surface">{link ? link.replace(/^https?:\/\//, "") : "Making a link…"}</span>
+        <IconButton icon="content_copy" label="Copy the link" disabled={!link} onClick={() => void copy()} />
+      </Tile>
+      {invite && <p className="-mt-2 text-center text-row-sub text-outline">Code {invite.code} · expires {fmtDateTime(invite.expiresAt)}</p>}
     </Panel>
   );
 }

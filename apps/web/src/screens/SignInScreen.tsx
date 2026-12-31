@@ -18,7 +18,14 @@ import {
 import { errorMessage } from "../api/client";
 import { IconButton } from "../components/ui";
 import { Field, GhostButton, PrimaryButton, TextAction, TextInput } from "../components/kit";
-import { pendingInvite } from "../lib/invite";
+import { clearPendingInvite, pendingInvite } from "../lib/invite";
+import { useInvitePreview, useJoinRelationship } from "../api/hooks";
+import type { Role } from "../api/types";
+import { Avatar } from "../components/Avatar";
+import { joinAs } from "../components/InviteRole";
+import { Chips } from "../components/kit";
+import { ROLE_LABEL } from "../lib/relationship";
+import { storage } from "../lib/storage";
 
 /** A first-run page: paper edge to edge, a back arrow when there's somewhere to go back to, a title, then the rest. */
 export function FirstRunFrame({ onBack, title, sub, children, top }: { onBack?: () => void; title?: ReactNode; sub?: ReactNode; children: ReactNode; top?: ReactNode }) {
@@ -187,3 +194,63 @@ export function VerifyScreen({ email, onVerified }: { email: string | null; onVe
   );
 }
 
+
+/** Board 009: an opened invite link, after sign-in. Both pictures, who invited you and as what, then Accept or Not now. */
+export function AcceptInviteScreen({ code, me, onDone }: { code: string; me: { id: string; displayName: string; avatarVersion: string | null }; onDone(): void }) {
+  const preview = useInvitePreview(code);
+  const join = useJoinRelationship();
+  const [role, setRole] = useState<Role>("submissive");
+  const finish = (relationshipId?: string) => {
+    if (relationshipId) storage.set("obey.relationship", relationshipId);
+    clearPendingInvite();
+    onDone();
+  };
+  const p = preview.data;
+  useEffect(() => {
+    if (p?.alreadyMember) finish(p.relationshipId);
+  }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (p?.alreadyMember || preview.isLoading) return <div className="min-h-dvh bg-surface" />;
+  if (preview.error || !p)
+    return (
+      <FirstRunFrame onBack={() => finish()} title="This invite can't be used." sub="It may have expired or already been accepted. Ask for a new link.">
+        <div>
+          <PrimaryButton onClick={() => finish()}>Continue</PrimaryButton>
+        </div>
+      </FirstRunFrame>
+    );
+  return (
+    <FirstRunFrame
+      top={
+        <div className="flex justify-center pt-6 pb-4">
+          <Avatar userId="inviter" name={p.inviterName} version={null} size={56} />
+          <span className="-ml-2 rounded-full ring-2 ring-surface">
+            <Avatar userId={me.id} name={me.displayName} version={me.avatarVersion} size={56} />
+          </span>
+        </div>
+      }
+      onBack={() => finish()}
+      title={`${p.inviterName} invited you.`}
+      sub={p.role ? joinAs(p.role) : "Pick your role to join."}
+    >
+      {!p.role && (
+        <div className="mb-5">
+          <Chips<Role>
+            label="Your role"
+            value={role}
+            options={(["dominant", "submissive", "switch"] as const).map((r) => ({ value: r, label: ROLE_LABEL[r] }))}
+            onChange={setRole}
+          />
+        </div>
+      )}
+      <div className="flex items-center gap-4">
+        <div className="flex-1">
+          <PrimaryButton busy={join.isPending} onClick={() => join.mutate({ code, role: p.role ? undefined : role }, { onSuccess: (r) => finish(r.id) })}>
+            Accept
+          </PrimaryButton>
+        </div>
+        <TextAction onClick={() => finish()}>Not now</TextAction>
+      </div>
+      {join.error && <p className="mt-4 text-row-sub text-error">{errorMessage(join.error)}</p>}
+    </FirstRunFrame>
+  );
+}

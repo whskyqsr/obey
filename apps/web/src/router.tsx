@@ -16,6 +16,7 @@ import { AiAccessPage } from "./pages/AiAccess";
 import { AdminReportsPage } from "./pages/AdminReports";
 import { NoteRoutePage, NotesPage } from "./pages/Notes";
 import { Onboarding } from "./pages/Onboarding";
+import { AddDynamicScreen } from "./screens/SetupCard";
 import { RewardsPage } from "./pages/Rewards";
 import { ProtocolsPage } from "./pages/Protocols";
 import { RuleLogPage } from "./pages/RuleLog";
@@ -269,6 +270,10 @@ const sceneRoute = createRoute({
 });
 
 function OnboardingRoute() {
+  return isWarm ? <AddDynamicScreen /> : <LettersOnboardingRoute />;
+}
+
+function LettersOnboardingRoute() {
   const navigate = useNavigate();
   const { select } = useRel();
   return (
