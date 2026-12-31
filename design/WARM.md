@@ -126,7 +126,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | build | done (Needs you heading still to do) | done, not run on a device |
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
 | Safe call | 041–043 | thread 3 | — | — |
-| New: type grid and forms, recurrence, plans | 044–050 | build | — | — |
+| New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form not yet | same |
 | All tasks, task page, history, pause | 051–055, 123 | build | — | — |
 | Calendar week and month (Combined) | 056–060, 122 | build | — | — |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
