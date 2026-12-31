@@ -15,6 +15,8 @@ import { addDays } from "@obey/recurrence";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ROLE_LABEL, canEditTask, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
+import { isWarm } from "../lib/design";
+import { Icon } from "../components/ui";
 
 interface Form {
   title: string;
@@ -412,6 +414,68 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
     </p>
   );
 
+  // Round 3 (boards 046-048): the title on its own line, then a chip for each part of the sentence. Each chip opens
+  // the same panel the sentence's words do.
+  const chip = (p: Panel, icon: string, text: ReactNode, label: string) => (
+    <button
+      key={p}
+      type="button"
+      aria-label={label}
+      aria-expanded={panel === p}
+      disabled={readOnly}
+      onClick={() => toggle(p)}
+      className={cx(
+        "state-layer inline-flex h-10 items-center gap-2 rounded-full px-3.5 text-[14px] text-on-surface",
+        panel === p ? "bg-primary-container" : "bg-surface-container-high",
+      )}
+    >
+      <Icon name={icon} size={18} className="text-on-surface-variant" />
+      {text}
+    </button>
+  );
+  const chips = (
+    <div>
+      <input
+        aria-label="Title"
+        data-field
+        value={form.title}
+        onChange={(e) => set({ title: e.target.value })}
+        placeholder="What's the task?"
+        maxLength={200}
+        required
+        readOnly={readOnly}
+        autoFocus={!task && !readOnly}
+        className="w-full border-b border-outline-variant bg-transparent pb-3 font-serif text-[24px] font-semibold text-on-surface outline-none placeholder:text-outline focus:border-primary"
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        {!solo && !own && rel.members.length > 1 && chip("who", "person", mine ? "You" : who, "Who it's for")}
+        {form.counted && chip("count", "tag", bounds, "How many")}
+        {form.quick ? (
+          chip("time", "schedule", `In ${quickLabel(form.quick)}`, "When it's due")
+        ) : (
+          <>
+            {chip(
+              "often",
+              "calendar_today",
+              sched.errors.length ? "How often?" : form.picker.kind === "once" ? "Once" : oftenPhrase(sched.summary).replace(/^./, (c) => c.toUpperCase()),
+              "How often",
+            )}
+            {chip("time", "schedule", form.allDay ? "Any time" : fmtClock(form.dueTime || "00:00"), "Due time")}
+            {chip(
+              "start",
+              "event",
+              dayPhrase(form.picker.start).replace(/^./, (c) => c.toUpperCase()),
+              form.picker.kind === "once" ? "Day" : "First day",
+            )}
+          </>
+        )}
+        {features.points && chip("points", "star", `${pts} point${Math.abs(pts) === 1 ? "" : "s"}`, "Points")}
+        {(features.points || features.consequences) &&
+          chip("missed", "bolt", missedPhrase === "nothing happens" ? "If missed: nothing" : `If missed: ${missedPhrase}`, "If it's missed")}
+      </div>
+    </div>
+  );
+
   const row = (key: string, label: ReactNode, on: boolean, onClick: () => void, sub?: ReactNode) => (
     <button
       key={key}
@@ -703,14 +767,15 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   const grace = graceMinutes(form);
   const dueMinutes = form.allDay || !form.dueTime ? 1440 : minutesOf(form.dueTime);
 
+  const [more, setMore] = useState(!!task);
   const main = (
     <>
-      {sentence}
+      {isWarm ? chips : sentence}
       {panel && !readOnly && <div className="mt-4 rounded-lg border border-outline-variant bg-surface-container-lowest px-4">{panelBody[panel]()}</div>}
 
       {!readOnly && (
         <section className="mt-8">
-          <h2 className="eyebrow mb-3">Also</h2>
+          <h2 className={isWarm ? "mb-2 text-[13px] font-semibold text-outline" : "eyebrow mb-3"}>Also</h2>
           <div className="flex flex-wrap gap-2">
             {also
               .filter((a) => a.show)
@@ -723,85 +788,100 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
         </section>
       )}
 
-      <section className="mt-8">
-        <h2 className="eyebrow mb-1">{mine ? "Details" : `Details ${who} reads`}</h2>
-        <MarkdownEditor
-          value={form.bodyMd}
-          onChange={(bodyMd) => set({ bodyMd })}
-          editable={!readOnly}
-          placeholder={`What to do, and why it matters`}
-          label="Details"
-          compact
-        />
-      </section>
+      {showSteps && isWarm && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
+      {isWarm && !more && (
+        <button type="button" onClick={() => setMore(true)} className="mt-6 flex items-center gap-1 text-label-large text-primary">
+          Details, timing and reminders
+          <Icon name="expand_more" size={20} />
+        </button>
+      )}
+      {(!isWarm || more) && (
+        <>
+          <section className="mt-8">
+            <h2 className="eyebrow mb-1">{mine ? "Details" : `Details ${who} reads`}</h2>
+            <MarkdownEditor
+              value={form.bodyMd}
+              onChange={(bodyMd) => set({ bodyMd })}
+              editable={!readOnly}
+              placeholder={`What to do, and why it matters`}
+              label="Details"
+              compact
+            />
+          </section>
 
-      {showSteps && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
+          {showSteps && !isWarm && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
 
-      {showPlace && !form.counted && <PlaceSection form={form} set={set} readOnly={readOnly} />}
+          {showPlace && !form.counted && <PlaceSection form={form} set={set} readOnly={readOnly} />}
 
-      <section className="mt-8 flex flex-col gap-5">
-        <h2 className="eyebrow -mb-2">Timing</h2>
-        {!form.allDay && !form.quick && (
-          <Select label="Can be done" value={form.windowMinutes ?? ""} onChange={(e) => set({ windowMinutes: e.target.value ? Number(e.target.value) : null })}>
-            {[...new Set([...WINDOWS, form.windowMinutes])].map((m) => (
-              <option key={m ?? "any"} value={m ?? ""}>
-                {m === null ? "Any time that day" : `Up to ${windowLabel(m).replace(" before", "")} early`}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Select label="Time zone" value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
-          {[...new Set([form.timezone, ...Intl.supportedValuesOf("timeZone")])].map((z) => (
-            <option key={z} value={z}>
-              {tzName(z)}
-              {z === browserTimeZone() ? " (this device)" : ""}
-            </option>
-          ))}
-        </Select>
-        {!form.quick && (
-          <div className="flex flex-col gap-5">
-            <Select
-              label="Missed after"
-              value={form.grace}
-              onChange={(e) => {
-                const g = e.target.value as Grace;
-                set({ grace: g, graceMinutes: g === "custom" ? grace || 30 : form.graceMinutes });
-              }}
-            >
-              <option value="none">Right at {form.allDay ? "midnight" : "the due time"}</option>
-              <option value="15">15 min late</option>
-              <option value="60">1 hour late</option>
-              {!form.allDay && <option value="midnight">Midnight</option>}
-              <option value="custom">Other</option>
+          <section className="mt-8 flex flex-col gap-5">
+            <h2 className="eyebrow -mb-2">Timing</h2>
+            {!form.allDay && !form.quick && (
+              <Select
+                label="Can be done"
+                value={form.windowMinutes ?? ""}
+                onChange={(e) => set({ windowMinutes: e.target.value ? Number(e.target.value) : null })}
+              >
+                {[...new Set([...WINDOWS, form.windowMinutes])].map((m) => (
+                  <option key={m ?? "any"} value={m ?? ""}>
+                    {m === null ? "Any time that day" : `Up to ${windowLabel(m).replace(" before", "")} early`}
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Select label="Time zone" value={form.timezone} onChange={(e) => set({ timezone: e.target.value })}>
+              {[...new Set([form.timezone, ...Intl.supportedValuesOf("timeZone")])].map((z) => (
+                <option key={z} value={z}>
+                  {tzName(z)}
+                  {z === browserTimeZone() ? " (this device)" : ""}
+                </option>
+              ))}
             </Select>
-            {form.grace === "custom" ? (
-              <TextField
-                label="Minutes late"
-                type="number"
-                min={0}
-                value={Number.isFinite(form.graceMinutes) ? form.graceMinutes : ""}
-                onChange={(e) => set({ graceMinutes: num(e.target.value) })}
-              />
-            ) : null}
-            {grace > 0 && <p className="-mt-3 text-body-small text-on-surface-variant">Missed at {clockAfter(dueMinutes + grace)}</p>}
-          </div>
-        )}
-      </section>
+            {!form.quick && (
+              <div className="flex flex-col gap-5">
+                <Select
+                  label="Missed after"
+                  value={form.grace}
+                  onChange={(e) => {
+                    const g = e.target.value as Grace;
+                    set({ grace: g, graceMinutes: g === "custom" ? grace || 30 : form.graceMinutes });
+                  }}
+                >
+                  <option value="none">Right at {form.allDay ? "midnight" : "the due time"}</option>
+                  <option value="15">15 min late</option>
+                  <option value="60">1 hour late</option>
+                  {!form.allDay && <option value="midnight">Midnight</option>}
+                  <option value="custom">Other</option>
+                </Select>
+                {form.grace === "custom" ? (
+                  <TextField
+                    label="Minutes late"
+                    type="number"
+                    min={0}
+                    value={Number.isFinite(form.graceMinutes) ? form.graceMinutes : ""}
+                    onChange={(e) => set({ graceMinutes: num(e.target.value) })}
+                  />
+                ) : null}
+                {grace > 0 && <p className="-mt-3 text-body-small text-on-surface-variant">Missed at {clockAfter(dueMinutes + grace)}</p>}
+              </div>
+            )}
+          </section>
 
-      <Reminders form={form} set={set} readOnly={readOnly} />
+          <Reminders form={form} set={set} readOnly={readOnly} />
 
-      {features.points && (
-        <section className="mt-8">
-          <h2 className="eyebrow mb-1">Reward when done</h2>
-          <Select aria-label="Reward when done" value={form.rewardId} onChange={(e) => set({ rewardId: e.target.value })}>
-            <option value="">None</option>
-            {rewards.data?.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.title}
-              </option>
-            ))}
-          </Select>
-        </section>
+          {features.points && (
+            <section className="mt-8">
+              <h2 className="eyebrow mb-1">Reward when done</h2>
+              <Select aria-label="Reward when done" value={form.rewardId} onChange={(e) => set({ rewardId: e.target.value })}>
+                <option value="">None</option>
+                {rewards.data?.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}
+                  </option>
+                ))}
+              </Select>
+            </section>
+          )}
+        </>
       )}
     </>
   );

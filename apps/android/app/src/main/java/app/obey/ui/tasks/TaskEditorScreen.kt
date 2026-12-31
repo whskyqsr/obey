@@ -4,6 +4,8 @@ import androidx.compose.foundation.border
 import app.obey.ui.common.Sheet
 import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -262,7 +271,13 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
                         if (features.points) { add(" It's worth "); add(Panel.Points to "$pts point${if (abs(pts) == 1) "" else "s"}"); add(".") }
                         if (features.points || features.consequences) { add(" If it's missed, "); add(Panel.Missed to missed); add(".") }
                     }
-                    Sentence(parts, panel, muted = form.title.isBlank(), onSlot = toggle)
+                    if (app.obey.ui.theme.Design.warm) {
+                        // Round 3 (boards 046-048): the title on its own line, then a chip for each part of the sentence.
+                        WarmTitle(form.title) { v -> vm.update { it.copy(title = v.take(200)) } }
+                        WarmChips(parts.filterIsInstance<Pair<*, *>>().map { it.first as Panel to it.second as String }.filter { it.first != Panel.Title }, panel, toggle)
+                    } else {
+                        Sentence(parts, panel, muted = form.title.isBlank(), onSlot = toggle)
+                    }
 
                     panel?.let { open ->
                         Column(
@@ -603,6 +618,63 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
             },
             dismissButton = { TextButton(onClick = { pickConsequenceTime = false }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun WarmTitle(title: String, onChange: (String) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.foundation.text.BasicTextField(
+        value = title,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.headlineSmall.copy(color = c.onSurface),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        decorationBox = { inner ->
+            Column {
+                Box(Modifier.padding(bottom = 12.dp)) {
+                    if (title.isEmpty()) Text("What's the task?", style = MaterialTheme.typography.headlineSmall, color = c.outline)
+                    inner()
+                }
+                androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
+            }
+        },
+    )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WarmChips(parts: List<Pair<Panel, String>>, open: Panel?, onSlot: (Panel) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        parts.forEach { (key, text) ->
+            val icon = when (key) {
+                Panel.Who -> androidx.compose.material.icons.Icons.Outlined.Person
+                Panel.Often -> androidx.compose.material.icons.Icons.Outlined.CalendarToday
+                Panel.Time -> androidx.compose.material.icons.Icons.Outlined.Schedule
+                Panel.Start -> androidx.compose.material.icons.Icons.Outlined.Event
+                Panel.Points -> androidx.compose.material.icons.Icons.Outlined.StarOutline
+                Panel.Missed -> androidx.compose.material.icons.Icons.Outlined.Bolt
+                else -> androidx.compose.material.icons.Icons.Outlined.Tag
+            }
+            val label = (if (key == Panel.Missed) "If missed: " + (if (text == "nothing happens") "nothing" else text) else text).replaceFirstChar { it.uppercase() }
+            Row(
+                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                    .background(if (open == key) c.primaryContainer else c.surfaceContainerHigh)
+                    .clickable { onSlot(key) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                androidx.compose.material3.Icon(icon, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 

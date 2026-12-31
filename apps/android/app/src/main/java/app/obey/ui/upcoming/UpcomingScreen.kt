@@ -121,7 +121,8 @@ fun UpcomingScreen(
     val today = LocalDate.now()
     val canManage = session?.canManage == true
     // Week rows start closed, as in the mockup; tap a day to open it.
-    var openDays by remember { mutableStateOf(emptySet<LocalDate>()) }
+    // Round 3 opens today's row, as on board 056.
+    var openDays by remember { mutableStateOf(if (app.obey.ui.theme.Design.warm) setOf(LocalDate.now()) else emptySet()) }
     // The + menu's "Plan" lands here and opens a new plan.
     val planAsked by NewPlanRequest.pending.collectAsStateWithLifecycle()
     LaunchedEffect(planAsked) {
@@ -179,7 +180,9 @@ fun UpcomingScreen(
         shownWeek.format(DateTimeFormatter.ofPattern("MMM d")) + "–" +
             end.format(DateTimeFormatter.ofPattern(if (end.month == shownWeek.month) "d" else "MMM d"))
     }
+    val warm = app.obey.ui.theme.Design.warm
     val title = when {
+        warm -> "Calendar"
         view == CalendarView.Month -> anchor.format(DateTimeFormatter.ofPattern("MMMM"))
         shownWeek == thisWeek -> "This week"
         shownWeek == thisWeek.plusWeeks(1) -> "Next week"
@@ -216,10 +219,10 @@ fun UpcomingScreen(
             ) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 50.sp),
+                    style = if (warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 50.sp),
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                if (view == CalendarView.Week && title != range) Text(
+                if (!warm && view == CalendarView.Week && title != range) Text(
                     range,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -229,7 +232,13 @@ fun UpcomingScreen(
                 IconButton(onClick = { vm.step(-1) }) { Icon(Icons.Outlined.ChevronLeft, "Previous $unit") }
                 IconButton(onClick = { vm.step(1) }) { Icon(Icons.Outlined.ChevronRight, "Next $unit") }
             }
-            if ((state as? Load.Ready)?.value?.events?.isNotEmpty() == true) {
+            if (warm) Text(
+                if (view == CalendarView.Month) anchor.format(DateTimeFormatter.ofPattern("MMMM yyyy")) else range,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, bottom = 12.dp),
+            )
+            if (!warm && (state as? Load.Ready)?.value?.events?.isNotEmpty() == true) {
                 PlanLegend(session?.relationship, session?.userId, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
             }
             when (val s = state) {
@@ -272,6 +281,19 @@ fun UpcomingScreen(
                             )
                         }
                         if (sel != null) dayItems(sel, items, events, occurrenceRow, planRow, planChip)
+                    }
+                } else if (warm) LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
+                    warmWeek(
+                        s.value,
+                        today,
+                        openDays,
+                        session?.relationship,
+                        onToggle = { day -> openDays = if (day in openDays) openDays - day else openDays + day },
+                        onOpenPlan = { e, day -> plan = e to day },
+                        occurrenceRow = occurrenceRow,
+                    )
+                    if ((state as? Load.Ready)?.value?.events?.isNotEmpty() == true) item(key = "legend") {
+                        PlanLegend(session?.relationship, session?.userId, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                     }
                 } else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
                     // Letters: one hairline row per day, a diamond for each task and a word on how it went. Tap a day to open it.
