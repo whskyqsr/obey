@@ -4,7 +4,23 @@ import { useAdjustPoints, useBalances, useDeleteLibraryItem, useLedger, useLibra
 import { errorMessage } from "../api/client";
 import type { LedgerEntry, Reward, RewardInput } from "../api/types";
 import { ItemDialog, type FieldDef } from "../components/ItemDialog";
-import { Button, Diamond, Dialog, Empty, ErrorBox, Fab, IconButton, Loading, PageHeader, Section, Select, TextField, cx, useSnackbar } from "../components/ui";
+import {
+  Button,
+  Diamond,
+  Dialog,
+  Empty,
+  ErrorBox,
+  Fab,
+  Icon,
+  IconButton,
+  Loading,
+  PageHeader,
+  Section,
+  Select,
+  TextField,
+  cx,
+  useSnackbar,
+} from "../components/ui";
 import { ago, fmtDateTime, localDateOf, startOfWeek, today } from "../lib/dates";
 import { useTodayOccurrences } from "../lib/today";
 import { useAskWho } from "../components/CurfewStrip";
@@ -14,6 +30,8 @@ import { OwedList, useOwed } from "../components/Owed";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useRel } from "../lib/relationship";
 import { useConfirm } from "../lib/useConfirm";
+import { isWarm } from "../lib/design";
+import { WarmCard, WarmGroup, warmGhostButton, warmRowButton } from "../components/WarmCard";
 
 const REWARD_FIELDS: FieldDef[] = [
   { key: "title", label: "Reward", type: "text", required: true, max: 200 },
@@ -61,128 +79,259 @@ export function RewardsPage() {
   const earner = isDom && !solo ? rel.members.find((m) => m.role === "submissive" && m.userId !== me.user.id)?.userId : me.user.id;
   const owed = useOwed(earner);
 
+  const spendFor = (r: Reward) =>
+    r.letsOff
+      ? setLettingOff(r)
+      : confirm(
+          solo
+            ? `Spend ${r.cost} points on “${r.title}”? Mark it redeemed once you've had it.`
+            : `Spend ${r.cost} points on “${r.title}”? ${domName} marks it redeemed once it's given.`,
+          () =>
+            redeem.mutate(
+              { id: r.id },
+              {
+                onSuccess: () => snack(solo ? `Spent ${r.cost} points.` : `Spent ${r.cost} points. ${domName} has been told.`),
+                onError: (e) => snack(errorMessage(e)),
+              },
+            ),
+        );
+  const earnerBalance = balances.data?.find((b) => b.userId === earner)?.balance ?? 0;
+  const spender = solo || !isDom;
+
   return (
     <>
-      {/* -mb-10 takes back the page's bottom padding, so the side panel runs to the bottom edge. */}
-      <div className="flex lg:-mb-10 lg:min-h-dvh">
-        <div className="min-w-0 flex-1 lg:pb-10">
-          <PageHeader title="Rewards" tools={!wide && <IconButton icon="history" label="History" onClick={() => setHistoryOpen(true)} />} />
-
-          <Balances balances={balances} rewards={rewards.data ?? []} ledger={ledger.data ?? []} onAdjust={isDom ? () => setAdjusting(true) : undefined} />
-
-          {/* A Dominant's phone leads with what's waiting on them, as in the mockup. */}
-          {!wide && isDom && !solo && waiting.length > 0 && (
-            <Section title="Waiting on you">
-              <Waiting entries={waiting} />
-            </Section>
-          )}
-
-          <Section title={solo || !isDom ? "Spend" : "Your menu"}>
-            {rewards.isLoading && <Loading />}
-            {rewards.error && <ErrorBox error={rewards.error} />}
-            {rewards.data && !rewards.data.length && (
-              <Empty
-                icon="redeem"
-                title="No rewards yet"
-              />
-            )}
-            {/* A menu, not cards: each reward and its price, with a dotted leader between, dimmed until it's affordable. */}
-            <ul className="flex flex-col">
-              {rewards.data?.map((r) => {
-                const canSpend = (solo || !isDom) && myBalance >= r.cost && !redeem.isPending;
-                const spend = () =>
-                  r.letsOff
-                    ? setLettingOff(r)
-                    : confirm(
-                        solo
-                          ? `Spend ${r.cost} points on “${r.title}”? Mark it redeemed once you've had it.`
-                          : `Spend ${r.cost} points on “${r.title}”? ${domName} marks it redeemed once it's given.`,
-                        () =>
-                          redeem.mutate(
-                            { id: r.id },
-                            {
-                              onSuccess: () => snack(solo ? `Spent ${r.cost} points.` : `Spent ${r.cost} points. ${domName} has been told.`),
-                              onError: (e) => snack(errorMessage(e)),
-                            },
-                          ),
-                      );
-                const dim = (solo || !isDom) && myBalance < r.cost;
-                const notes = [
-                  r.bodyMd?.trim() || null,
-                  r.letsOff ? "Gets you out of a consequence" : null,
-                  features.chastity && r.lockMinutes ? `Takes ${fmtMinutes(r.lockMinutes)} off the lock` : null,
-                ].filter(Boolean);
-                return (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      disabled={isDom ? false : !canSpend}
-                      aria-label={isDom ? `Edit “${r.title}”` : `Spend ${r.cost} points on “${r.title}”`}
-                      title={dim ? `${r.cost - myBalance} more points` : undefined}
-                      onClick={() => (isDom ? setEditing(r) : spend())}
-                      className={cx("state-layer state-row flex w-full flex-col py-3 text-left disabled:cursor-default", dim && "text-outline")}
-                    >
-                      <span className="flex w-full items-baseline gap-3">
-                        <span className={cx("font-serif text-[24px] leading-8", dim ? "text-outline" : "text-on-surface")}>{r.title}</span>
-                        <span className="mb-1.5 min-w-6 flex-1 self-end border-b border-dotted border-outline-variant" aria-hidden />
-                        <span className={cx("text-body-large tabular-nums", dim ? "text-outline" : "text-on-surface")}>{r.cost}</span>
-                      </span>
-                      {notes.length > 0 && <span className="text-body-medium text-on-surface-variant">{notes.join(" · ")}</span>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
-
-          {(!isDom || solo) && (owed.owed.length > 0 || owed.excused.length > 0) && (
-            <Section title="Owed">
-              <OwedList {...owed} />
-            </Section>
-          )}
-
-          {/* Wide screens: what's waiting and the history sit in a panel on the right, as in the desktop mockup. */}
-          {!wide && (!isDom || solo) && waiting.length > 0 && (
-            <Section title={isDom ? "Waiting on you" : `Waiting on ${domName}`}>
-              <Waiting entries={waiting} />
-            </Section>
-          )}
-          {!wide && (
-            <Dialog
-              open={historyOpen}
-              onClose={() => setHistoryOpen(false)}
-              title="History"
-              actions={
-                <Button variant="text" onClick={() => setHistoryOpen(false)}>
-                  Close
-                </Button>
-              }
-            >
-              <div className="max-h-[60vh] overflow-y-auto">
-                <History ledger={ledger} />
+      {isWarm ? (
+        <div className="pb-6">
+          <PageHeader title="Rewards" />
+          <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-2">
+            <div>
+              {/* Round 3 (boards 061, 064): the points in a card, then what's owed or waiting, then the menu. */}
+              <div className="mx-4 mb-6 flex items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest px-5 py-5 md:mx-6">
+                <span className="font-serif text-[52px] leading-none font-semibold text-on-surface tabular-nums">{spender ? myBalance : earnerBalance}</span>
+                <span className="flex-1 self-end pb-1 text-[14px] text-outline">{spender || !earner ? "points" : `${memberName(earner)}'s points`}</span>
+                {isDom ? (
+                  <button type="button" className={warmGhostButton} onClick={() => setAdjusting(true)}>
+                    Adjust
+                  </button>
+                ) : (
+                  <Icon name="stars" size={32} className="text-[var(--md-warn,var(--md-primary))]" />
+                )}
               </div>
-            </Dialog>
-          )}
-        </div>
-        {wide && (
-          <aside className="w-[340px] shrink-0 border-l border-outline-variant bg-surface-container-low">
-            <div className="sticky top-0 flex max-h-dvh flex-col gap-6 overflow-y-auto px-6 py-8">
-              {waiting.length > 0 && (
-                <section>
-                  <h2 className="eyebrow mb-2">{isDom ? "Waiting on you" : `Waiting on ${domName}`}</h2>
-                  <Waiting entries={waiting} />
-                </section>
+              {spender && owed.owed.length + owed.excused.length > 0 && (
+                <WarmGroup title="Owed" count={owed.owed.length}>
+                  <WarmCard>
+                    <OwedList {...owed} />
+                  </WarmCard>
+                </WarmGroup>
               )}
-              <section>
-                <h2 className="eyebrow mb-1">History</h2>
-                <History ledger={ledger} />
-              </section>
+              {waiting.length > 0 && (
+                <WarmGroup title={isDom ? "To give" : `Waiting on ${domName}`} count={waiting.length}>
+                  <WarmCard>
+                    {waiting.map((e) => (
+                      <WarmWaitingRow key={e.id} e={e} />
+                    ))}
+                  </WarmCard>
+                </WarmGroup>
+              )}
+              <WarmGroup title={spender ? "Spend" : "Menu"}>
+                {rewards.isLoading && <Loading />}
+                {rewards.error && <ErrorBox error={rewards.error} />}
+                {rewards.data && !rewards.data.length && <Empty icon="redeem" title="No rewards yet" />}
+                {!!rewards.data?.length && (
+                  <WarmCard>
+                    {rewards.data.map((r) => {
+                      const dim = spender && myBalance < r.cost;
+                      const notes = [
+                        String(r.cost),
+                        r.letsOff ? "Gets you out of a consequence" : null,
+                        features.chastity && r.lockMinutes ? `Takes ${fmtMinutes(r.lockMinutes)} off the lock` : null,
+                      ].filter(Boolean);
+                      const body = (
+                        <span className="min-w-0 flex-1">
+                          <span className={cx("block text-[15px]", dim ? "text-outline" : "text-on-surface")}>{r.title}</span>
+                          <span className={cx("block text-[13px] tabular-nums", dim ? "text-outline/70" : "text-outline")}>{notes.join(" · ")}</span>
+                        </span>
+                      );
+                      return isDom ? (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setEditing(r)}
+                          aria-label={`Edit “${r.title}”`}
+                          className="state-layer -mx-4 flex w-[calc(100%+2rem)] items-center gap-3 px-4 py-3 text-left"
+                        >
+                          {body}
+                          <Icon name="chevron_right" size={20} className="text-outline" />
+                        </button>
+                      ) : (
+                        <div key={r.id} className="flex items-center gap-3 py-3" title={dim ? `${r.cost - myBalance} more points` : undefined}>
+                          {body}
+                          {!dim && (
+                            <button
+                              type="button"
+                              className={warmRowButton}
+                              disabled={redeem.isPending}
+                              onClick={() => spendFor(r)}
+                              aria-label={`Spend ${r.cost} points on “${r.title}”`}
+                            >
+                              Spend
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </WarmCard>
+                )}
+                {!wide && (
+                  <button type="button" onClick={() => setHistoryOpen(true)} className="mt-3 px-1 text-label-large text-primary">
+                    History
+                  </button>
+                )}
+              </WarmGroup>
             </div>
-          </aside>
-        )}
-      </div>
+            {/* Desktop (board 125): history in its own column on the right. */}
+            {wide && (
+              <WarmGroup title="History">
+                <div className="rounded-xl border border-outline-variant bg-surface-container-lowest px-4">
+                  <History ledger={ledger} />
+                </div>
+              </WarmGroup>
+            )}
+          </div>
+          <Dialog
+            open={historyOpen}
+            onClose={() => setHistoryOpen(false)}
+            title="History"
+            actions={
+              <Button variant="text" onClick={() => setHistoryOpen(false)}>
+                Close
+              </Button>
+            }
+          >
+            <div className="max-h-[60vh] overflow-y-auto">
+              <History ledger={ledger} />
+            </div>
+          </Dialog>
+        </div>
+      ) : (
+        <>
+          {/* -mb-10 takes back the page's bottom padding, so the side panel runs to the bottom edge. */}
+          <div className="flex lg:-mb-10 lg:min-h-dvh">
+            <div className="min-w-0 flex-1 lg:pb-10">
+              <PageHeader title="Rewards" tools={!wide && <IconButton icon="history" label="History" onClick={() => setHistoryOpen(true)} />} />
 
-      {isDom && <Fab icon="add" label="New reward" onClick={() => setEditing("new")} />}
+              <Balances balances={balances} rewards={rewards.data ?? []} ledger={ledger.data ?? []} onAdjust={isDom ? () => setAdjusting(true) : undefined} />
+
+              {/* A Dominant's phone leads with what's waiting on them, as in the mockup. */}
+              {!wide && isDom && !solo && waiting.length > 0 && (
+                <Section title="Waiting on you">
+                  <Waiting entries={waiting} />
+                </Section>
+              )}
+
+              <Section title={solo || !isDom ? "Spend" : "Your menu"}>
+                {rewards.isLoading && <Loading />}
+                {rewards.error && <ErrorBox error={rewards.error} />}
+                {rewards.data && !rewards.data.length && <Empty icon="redeem" title="No rewards yet" />}
+                {/* A menu, not cards: each reward and its price, with a dotted leader between, dimmed until it's affordable. */}
+                <ul className="flex flex-col">
+                  {rewards.data?.map((r) => {
+                    const canSpend = (solo || !isDom) && myBalance >= r.cost && !redeem.isPending;
+                    const spend = () =>
+                      r.letsOff
+                        ? setLettingOff(r)
+                        : confirm(
+                            solo
+                              ? `Spend ${r.cost} points on “${r.title}”? Mark it redeemed once you've had it.`
+                              : `Spend ${r.cost} points on “${r.title}”? ${domName} marks it redeemed once it's given.`,
+                            () =>
+                              redeem.mutate(
+                                { id: r.id },
+                                {
+                                  onSuccess: () => snack(solo ? `Spent ${r.cost} points.` : `Spent ${r.cost} points. ${domName} has been told.`),
+                                  onError: (e) => snack(errorMessage(e)),
+                                },
+                              ),
+                          );
+                    const dim = (solo || !isDom) && myBalance < r.cost;
+                    const notes = [
+                      r.bodyMd?.trim() || null,
+                      r.letsOff ? "Gets you out of a consequence" : null,
+                      features.chastity && r.lockMinutes ? `Takes ${fmtMinutes(r.lockMinutes)} off the lock` : null,
+                    ].filter(Boolean);
+                    return (
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          disabled={isDom ? false : !canSpend}
+                          aria-label={isDom ? `Edit “${r.title}”` : `Spend ${r.cost} points on “${r.title}”`}
+                          title={dim ? `${r.cost - myBalance} more points` : undefined}
+                          onClick={() => (isDom ? setEditing(r) : spend())}
+                          className={cx("state-layer state-row flex w-full flex-col py-3 text-left disabled:cursor-default", dim && "text-outline")}
+                        >
+                          <span className="flex w-full items-baseline gap-3">
+                            <span className={cx("font-serif text-[24px] leading-8", dim ? "text-outline" : "text-on-surface")}>{r.title}</span>
+                            <span className="mb-1.5 min-w-6 flex-1 self-end border-b border-dotted border-outline-variant" aria-hidden />
+                            <span className={cx("text-body-large tabular-nums", dim ? "text-outline" : "text-on-surface")}>{r.cost}</span>
+                          </span>
+                          {notes.length > 0 && <span className="text-body-medium text-on-surface-variant">{notes.join(" · ")}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Section>
+
+              {(!isDom || solo) && (owed.owed.length > 0 || owed.excused.length > 0) && (
+                <Section title="Owed">
+                  <OwedList {...owed} />
+                </Section>
+              )}
+
+              {/* Wide screens: what's waiting and the history sit in a panel on the right, as in the desktop mockup. */}
+              {!wide && (!isDom || solo) && waiting.length > 0 && (
+                <Section title={isDom ? "Waiting on you" : `Waiting on ${domName}`}>
+                  <Waiting entries={waiting} />
+                </Section>
+              )}
+              {!wide && (
+                <Dialog
+                  open={historyOpen}
+                  onClose={() => setHistoryOpen(false)}
+                  title="History"
+                  actions={
+                    <Button variant="text" onClick={() => setHistoryOpen(false)}>
+                      Close
+                    </Button>
+                  }
+                >
+                  <div className="max-h-[60vh] overflow-y-auto">
+                    <History ledger={ledger} />
+                  </div>
+                </Dialog>
+              )}
+            </div>
+            {wide && (
+              <aside className="w-[340px] shrink-0 border-l border-outline-variant bg-surface-container-low">
+                <div className="sticky top-0 flex max-h-dvh flex-col gap-6 overflow-y-auto px-6 py-8">
+                  {waiting.length > 0 && (
+                    <section>
+                      <h2 className="eyebrow mb-2">{isDom ? "Waiting on you" : `Waiting on ${domName}`}</h2>
+                      <Waiting entries={waiting} />
+                    </section>
+                  )}
+                  <section>
+                    <h2 className="eyebrow mb-1">History</h2>
+                    <History ledger={ledger} />
+                  </section>
+                </div>
+              </aside>
+            )}
+          </div>
+
+          {isDom && <Fab icon="add" label="New reward" onClick={() => setEditing("new")} />}
+        </>
+      )}
 
       <ItemDialog
         open={editing !== null}
@@ -459,7 +608,15 @@ function WaitingCard({ e }: { e: LedgerEntry }) {
       <div className="flex w-full items-center gap-2">
         <Button
           busy={mark.isPending}
-          onClick={() => mark.mutate({ id: e.id, note: null }, { onSuccess: () => snack("Redeemed"), onError: (x) => snack(errorMessage(x)) })}
+          onClick={() =>
+            mark.mutate(
+              { id: e.id, note: null },
+              {
+                onSuccess: () => snack("Redeemed"),
+                onError: (x) => snack(errorMessage(x)),
+              },
+            )
+          }
         >
           Mark redeemed
         </Button>
@@ -469,6 +626,49 @@ function WaitingCard({ e }: { e: LedgerEntry }) {
       </div>
       {marking && <RedeemedDialog e={e} onClose={() => setMarking(false)} />}
     </article>
+  );
+}
+
+/** Round 3: a spent reward as a row. The Dominant gets "Give it"; the one who spent it sees it waiting. */
+function WarmWaitingRow({ e }: { e: LedgerEntry }) {
+  const { rel, isDom } = useRel();
+  const snack = useSnackbar();
+  const mark = useMarkRedeemed(rel.id);
+  const [marking, setMarking] = useState(false);
+  return (
+    <div className="flex items-center gap-3 py-3">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] text-on-surface">{e.note}</span>
+        <span className="block text-[13px] text-outline">
+          {isDom ? `Asked ${ago(e.createdAt)}` : `${-e.delta} spent ${ago(e.createdAt)}`}
+          {e.consequenceTitle ? ` · out of ${e.consequenceTitle}` : ""}
+        </span>
+      </span>
+      {isDom && (
+        <>
+          <button type="button" className="h-9 px-2 text-label-large text-primary" onClick={() => setMarking(true)}>
+            Add a word
+          </button>
+          <button
+            type="button"
+            className={warmRowButton}
+            disabled={mark.isPending}
+            onClick={() =>
+              mark.mutate(
+                { id: e.id, note: null },
+                {
+                  onSuccess: () => snack("Given"),
+                  onError: (x) => snack(errorMessage(x)),
+                },
+              )
+            }
+          >
+            Give it
+          </button>
+        </>
+      )}
+      {marking && <RedeemedDialog e={e} onClose={() => setMarking(false)} />}
+    </div>
   );
 }
 

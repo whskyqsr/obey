@@ -234,6 +234,8 @@ val WarmPlanDom = Color(0xFF3F5F8F)
 val WarmPlanDomDark = Color(0xFF8FA9D6)
 val WarmPlanBoth = Color(0xFF9A7B4F)
 val WarmPlanBothDark = Color(0xFFC9AD84)
+/** Round 3 gold: the points star and consequence bolts. */
+val WarmGold = Color(0xFFA8762A)
 
 /** Round 3 headings and numbers. */
 val Bricolage = FontFamily(

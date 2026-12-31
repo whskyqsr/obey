@@ -5,20 +5,47 @@ import { OwedList, useOwed } from "../components/Owed";
 import { errorMessage } from "../api/client";
 import type { Consequence } from "../api/types";
 import { ItemDialog, type FieldDef } from "../components/ItemDialog";
-import { Button, Dialog, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, Select, Switch, TextArea, TextField, cx, useSnackbar } from "../components/ui";
+import {
+  Button,
+  Dialog,
+  Empty,
+  ErrorBox,
+  Fab,
+  Icon,
+  Loading,
+  PageHeader,
+  Section,
+  Select,
+  Switch,
+  TextArea,
+  TextField,
+  cx,
+  useSnackbar,
+} from "../components/ui";
 import { LOCK_TIME_OPTIONS, fmtMinutes } from "../components/Chastity";
 import { browserTimeZone, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useConfirm } from "../lib/useConfirm";
+import { isWarm } from "../lib/design";
+import { WarmCard, WarmGroup, warmGhostButton } from "../components/WarmCard";
 
 const FIELDS: FieldDef[] = [
-  { key: "title", label: "Consequence", type: "text", required: true, max: 200 },
+  {
+    key: "title",
+    label: "Consequence",
+    type: "text",
+    required: true,
+    max: 200,
+  },
   { key: "bodyMd", label: "Details", type: "textarea", max: 5000 },
   {
     key: "severity",
     label: "Severity",
     type: "select",
-    options: [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} – ${["Light", "Mild", "Moderate", "Strict", "Severe"][n - 1]}` })),
+    options: [1, 2, 3, 4, 5].map((n) => ({
+      value: String(n),
+      label: `${n} – ${["Light", "Mild", "Moderate", "Strict", "Severe"][n - 1]}`,
+    })),
   },
 ];
 
@@ -27,7 +54,11 @@ const SEVERITY = ["Light", "Mild", "Moderate", "Strict", "Severe"];
 /** Severity as five bolts, filled up to how heavy it is, as before the redesign (Jake, 2026-11-24). */
 function Severity({ level }: { level: number }) {
   return (
-    <span className="flex shrink-0 pt-0.5 text-primary" role="img" aria-label={`Severity ${level} of 5`}>
+    <span
+      className={cx("flex shrink-0 pt-0.5", isWarm ? "text-[var(--md-warn,var(--md-primary))]" : "text-primary")}
+      role="img"
+      aria-label={`Severity ${level} of 5`}
+    >
       {Array.from({ length: 5 }, (_, i) => (
         <Icon key={i} name="bolt" size={16} filled={i < level} className={cx("-mx-px", i >= level && "opacity-30")} />
       ))}
@@ -68,52 +99,128 @@ export function ConsequencesPage() {
 
   const hasOwed = owed.owed.length > 0 || owed.excused.length > 0;
 
+  const [picking, setPicking] = useState(false);
+
   return (
     <>
-      <PageHeader title="Consequences" />
-      {hasOwed && (
-        <Section title={whose === me.user.id ? "You owe" : `${memberName(whose!)} owes`}>
-          <OwedList {...owed} />
-        </Section>
-      )}
-      <Section title={hasOwed ? (isDom ? "Your list" : "The list") : undefined}>
-        <div className="flex flex-col divide-y divide-outline-variant">
-          {list.isLoading && <Loading />}
-          {list.error && <ErrorBox error={list.error} onRetry={() => list.refetch()} />}
-          {list.data && !list.data.length && <Empty icon="bolt" title="No consequences yet" />}
-          {sorted.map((c) => {
-            const used = usedBy.get(c.id) ?? 0;
-            const notes = [
-              SEVERITY[c.severity - 1],
-              c.bodyMd.trim() || null,
-              features.chastity && c.lockMinutes ? `adds ${fmtMinutes(c.lockMinutes)} to the lock` : null,
-              used ? `used by ${used} task${used === 1 ? "" : "s"}` : null,
-            ].filter(Boolean);
-            return (
-              <div key={c.id} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={!isDom}
-                  onClick={() => setEditing(c)}
-                  className="state-layer state-row flex min-w-0 flex-1 flex-col py-3 text-left disabled:cursor-default"
-                >
-                  <span className="text-body-large text-on-surface">{c.title}</span>
-                  <span className="flex items-start gap-2">
+      {isWarm ? (
+        <div className="pb-6">
+          <PageHeader title="Consequences" />
+          {/* Round 3 (board 067): what's owed, the list with bolts, then "Assign one now". */}
+          {hasOwed && (
+            <WarmGroup title="Owed" count={owed.owed.length}>
+              <WarmCard>
+                <OwedList {...owed} />
+              </WarmCard>
+            </WarmGroup>
+          )}
+          <WarmGroup title="List">
+            {list.isLoading && <Loading />}
+            {list.error && <ErrorBox error={list.error} onRetry={() => list.refetch()} />}
+            {list.data && !list.data.length && <Empty icon="bolt" title="No consequences yet" />}
+            {sorted.length > 0 && (
+              <WarmCard>
+                {sorted.map((c) => {
+                  const used = usedBy.get(c.id) ?? 0;
+                  const notes = [
+                    c.bodyMd.trim() || null,
+                    features.chastity && c.lockMinutes ? `adds ${fmtMinutes(c.lockMinutes)} to the lock` : null,
+                    used ? `used by ${used} task${used === 1 ? "" : "s"}` : null,
+                  ].filter(Boolean);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      disabled={!isDom}
+                      onClick={() => setEditing(c)}
+                      className="state-layer -mx-4 flex w-[calc(100%+2rem)] items-center gap-3 px-4 py-3.5 text-left disabled:cursor-default"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] text-on-surface">{c.title}</span>
+                        {notes.length > 0 && <span className="line-clamp-1 block text-[13px] text-outline">{notes.join(" · ")}</span>}
+                      </span>
+                      <Severity level={c.severity} />
+                      {isDom && <Icon name="chevron_right" size={20} className="text-outline" />}
+                    </button>
+                  );
+                })}
+              </WarmCard>
+            )}
+            {isDom && sorted.length > 0 && (
+              <button type="button" className={cx(warmGhostButton, "mt-4 h-11 px-5")} onClick={() => setPicking(true)}>
+                Assign one now
+              </button>
+            )}
+          </WarmGroup>
+          {picking && (
+            <Dialog open onClose={() => setPicking(false)} title="Assign which?">
+              <div className="flex flex-col">
+                {sorted.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="state-layer flex items-center gap-3 rounded-lg px-2 py-3 text-left"
+                    onClick={() => {
+                      setPicking(false);
+                      setAssigning(c);
+                    }}
+                  >
+                    <span className="flex-1 text-[15px] text-on-surface">{c.title}</span>
                     <Severity level={c.severity} />
-                    <span className="line-clamp-2 min-w-0 text-body-medium whitespace-pre-wrap text-on-surface-variant">{notes.join(" · ")}</span>
-                  </span>
-                </button>
-                {isDom && (
-                  <Button variant="text" className="-mr-3" onClick={() => setAssigning(c)}>
-                    Assign
-                  </Button>
-                )}
+                  </button>
+                ))}
               </div>
-            );
-          })}
+            </Dialog>
+          )}
         </div>
-      </Section>
-      {isDom && <Fab icon="add" label="New consequence" onClick={() => setEditing("new")} />}
+      ) : (
+        <>
+          <PageHeader title="Consequences" />
+          {hasOwed && (
+            <Section title={whose === me.user.id ? "You owe" : `${memberName(whose!)} owes`}>
+              <OwedList {...owed} />
+            </Section>
+          )}
+          <Section title={hasOwed ? (isDom ? "Your list" : "The list") : undefined}>
+            <div className="flex flex-col divide-y divide-outline-variant">
+              {list.isLoading && <Loading />}
+              {list.error && <ErrorBox error={list.error} onRetry={() => list.refetch()} />}
+              {list.data && !list.data.length && <Empty icon="bolt" title="No consequences yet" />}
+              {sorted.map((c) => {
+                const used = usedBy.get(c.id) ?? 0;
+                const notes = [
+                  SEVERITY[c.severity - 1],
+                  c.bodyMd.trim() || null,
+                  features.chastity && c.lockMinutes ? `adds ${fmtMinutes(c.lockMinutes)} to the lock` : null,
+                  used ? `used by ${used} task${used === 1 ? "" : "s"}` : null,
+                ].filter(Boolean);
+                return (
+                  <div key={c.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={!isDom}
+                      onClick={() => setEditing(c)}
+                      className="state-layer state-row flex min-w-0 flex-1 flex-col py-3 text-left disabled:cursor-default"
+                    >
+                      <span className="text-body-large text-on-surface">{c.title}</span>
+                      <span className="flex items-start gap-2">
+                        <Severity level={c.severity} />
+                        <span className="line-clamp-2 min-w-0 text-body-medium whitespace-pre-wrap text-on-surface-variant">{notes.join(" · ")}</span>
+                      </span>
+                    </button>
+                    {isDom && (
+                      <Button variant="text" className="-mr-3" onClick={() => setAssigning(c)}>
+                        Assign
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </Section>
+          {isDom && <Fab icon="add" label="New consequence" onClick={() => setEditing("new")} />}
+        </>
+      )}
       <ItemDialog
         open={editing !== null}
         title={current ? "Edit consequence" : "New consequence"}
@@ -134,7 +241,10 @@ export function ConsequencesPage() {
           current
             ? () =>
                 confirm(`Delete “${current.title}”?`, () =>
-                  del.mutate(current.id, { onSuccess: () => setEditing(null), onError: (e) => snack(errorMessage(e)) }),
+                  del.mutate(current.id, {
+                    onSuccess: () => setEditing(null),
+                    onError: (e) => snack(errorMessage(e)),
+                  }),
                 )
             : undefined
         }
@@ -149,7 +259,10 @@ export function ConsequencesPage() {
                 lockMinutes: features.chastity ? Number(v.lockMinutes) || null : (current?.lockMinutes ?? null),
               },
             },
-            { onSuccess: () => setEditing(null), onError: (e) => snack(errorMessage(e)) },
+            {
+              onSuccess: () => setEditing(null),
+              onError: (e) => snack(errorMessage(e)),
+            },
           )
         }
       />

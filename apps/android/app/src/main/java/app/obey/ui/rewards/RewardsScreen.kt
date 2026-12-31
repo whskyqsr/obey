@@ -106,6 +106,8 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
     var history by remember { mutableStateOf(false) }
     var confirmRedeem by remember { mutableStateOf<Reward?>(null) }
     var marking by remember { mutableStateOf<app.obey.api.LedgerEntry?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    val warm = app.obey.ui.theme.Design.warm
     val busy by vm.busy.collectAsStateWithLifecycle()
     // Who marks a reward redeemed: the Dominant's name, or "your Dominant" when there's more than one.
     val domName = session?.partners.orEmpty().filter { it.role != app.obey.api.Role.Submissive }.let { if (it.size == 1) it[0].displayName else "your Dominant" }
@@ -113,9 +115,12 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
     Scaffold(
         topBar = {
             app.obey.ui.common.PageHeader(if (consequences) "Consequences" else "Rewards") {
-                if (features.points) IconButton(onClick = { history = true }) { Icon(Icons.Outlined.History, "History") }
-                if (canManage && consequences && features.consequences) IconButton(onClick = { editConsequence = Editing(null) }) { Icon(Icons.Outlined.Add, "New consequence") }
-                if (canManage && !consequences && features.points) IconButton(onClick = { editReward = Editing(null) }) { Icon(Icons.Outlined.Add, "New reward") }
+                // Round 3 adds from the tab bar's +, and History is a link under the menu.
+                if (!warm) {
+                    if (features.points) IconButton(onClick = { history = true }) { Icon(Icons.Outlined.History, "History") }
+                    if (canManage && consequences && features.consequences) IconButton(onClick = { editConsequence = Editing(null) }) { Icon(Icons.Outlined.Add, "New consequence") }
+                    if (canManage && !consequences && features.points) IconButton(onClick = { editReward = Editing(null) }) { Icon(Icons.Outlined.Add, "New reward") }
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -125,6 +130,19 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
             is Load.Failed -> ErrorBox(s.message, vm::refresh, Modifier.padding(padding))
             is Load.Ready -> LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                 val d = s.value
+                if (warm) {
+                    warmRewards(
+                        d, consequences, features, canManage, solo, session, domName, busy, vm,
+                        onAdjust = { adjusting = true },
+                        onSpend = { confirmRedeem = it },
+                        onEditReward = { editReward = Editing(it) },
+                        onEditConsequence = { editConsequence = Editing(it) },
+                        onAddWord = { marking = it },
+                        onHistory = { history = true },
+                        onAssign = { picking = true },
+                    )
+                    return@LazyColumn
+                }
                 if (features.points) item(key = "balances") {
                     // The earner's balance leads, big in the serif, with how far it is to the next reward.
                     val members = session?.relationship?.members.orEmpty()
@@ -260,6 +278,27 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, vm:
         }
     }
 
+    if (picking) {
+        val list = (state as? Load.Ready)?.value?.consequences.orEmpty()
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Assign which?") },
+            text = {
+                Column {
+                    list.forEach { c ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { picking = false; assigning = c }.padding(vertical = 12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(c.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            SeverityBolts(c.severity)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+        )
+    }
     editReward?.let { editing ->
         val existing = editing.item
         RewardDialog(
@@ -492,8 +531,8 @@ private val SEVERITY = listOf("Light", "Mild", "Moderate", "Strict", "Severe")
 
 /** Severity as five bolts, filled up to how heavy it is, as before the redesign (Jake, 2026-11-24). */
 @Composable
-private fun SeverityBolts(level: Int, modifier: Modifier = Modifier) {
-    val tint = MaterialTheme.colorScheme.primary
+internal fun SeverityBolts(level: Int, modifier: Modifier = Modifier) {
+    val tint = if (app.obey.ui.theme.Design.warm) app.obey.ui.theme.WarmGold else MaterialTheme.colorScheme.primary
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Severity $level of 5" }) {
         repeat(5) { i ->
             Icon(

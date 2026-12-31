@@ -19,6 +19,14 @@ governs the live (Letters) design.
 - Web: open any page with `?design=new` (`?design=old` turns it off). Settings > Look has a switch while it's on.
 - Android: Settings > You, tap the version line at the bottom seven times, then turn on "New design". It stays shown while on.
 
+## Classic option (Jake, 2026-12-31)
+
+Each person can pick "Classic" instead: the current (Letters) colours, fonts, icons and navigation (Today / Week / Us,
+the raised +, the current sidebar), with the round 3 page layouts. It is one choice for style and navigation together,
+not a second copy of the old screens. So the switch-over PR keeps the Letters tokens, fonts, icons and navigation, and
+pages must not assume one navigation (back links, where + and Calendar live, Us or More). Today `isWarm` (web) and
+`Design.warm` (Android) gate both; they will split into a look and a navigation flag when the setting is built.
+
 ## Look
 
 - Paper `#F6F1EA`, cards `#FFFCF8` with a `#E8DFD4` hairline and 14px corners, ink `#2A2320`, muted `#8A7E75`.
@@ -45,14 +53,14 @@ governs the live (Letters) design.
 | --- | --- | --- | --- |
 | Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | done | done (tablet keeps the rail for now) |
 | Sign in, setup list, invite, app lock, solo | 001–011 | — | — |
-| Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | — | — |
+| Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | done (Needs you heading still to do) | done, not run on a device |
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | — | — |
 | Safe call | 041–043 | — | — |
 | New: type grid and forms, recurrence, plans | 044–050 | — | — |
 | All tasks, task page, history, pause | 051–055, 123 | — | — |
 | Calendar week and month (Combined) | 056–060, 122 | — | — |
-| Rewards, spending, adjust | 061–066, 125 | — | — |
-| Consequences | 067–069 | — | — |
+| Rewards, spending, adjust | 061–066, 125 | done (editors are still dialogs) | done, not run on a device |
+| Consequences | 067–069 | done (editor and assign are still dialogs) | done, not run on a device |
 | More | 070–071 | done | done |
 | Rules, protocols, rule log | 072–077 | — | — |
 | Notes, journal, history, mood chart | 078–083, 124 | — | — |
