@@ -4,7 +4,7 @@
 name: Android shots
 on:
   push:
-    branches: [claude/project-thread-e436sx]
+    branches: [claude/project-thread-5qdqza]
     paths: [".github/shots/**", ".github/workflows/android-shots.yml", "apps/android/**"]
 permissions:
   contents: read
