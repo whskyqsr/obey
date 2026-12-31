@@ -375,7 +375,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
 
   const sentence = (
     <p className="font-serif text-[34px] leading-[1.25] tracking-[-0.01em] text-on-surface md:text-[44px] lg:text-[52px] lg:leading-[1.2]">
-      {/* "For Alyssa: Tidying, every day by 9 PM": the title stands as a name, so it reads right whether it's a chore or an order. */}
+      {/* "For Kitten: Tidying, every day by 9 PM": the title stands as a name, so it reads right whether it's a chore or an order. */}
       For {!solo && !own && rel.members.length > 1 ? slot("who", mine ? "you" : who, "Who it's for") : mine ? "you" : who}:{" "}
       <span className="inline-grid max-w-full align-baseline">
         <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden pr-1 whitespace-pre">
