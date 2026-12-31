@@ -61,7 +61,7 @@ export function TaskRow({
   showDate?: boolean;
   actions?: ReactNode;
   markYours?: boolean;
-  /** A narrow column (the desktop week's today): no points, so the title keeps its room. */
+  /** A narrow column (the desktop week's today): shorter rows and no points, so the title keeps its room. */
   compact?: boolean;
 }) {
   const { me, isDom, memberName, features, rel, solo } = useRel();
@@ -175,7 +175,8 @@ export function TaskRow({
         data-row
         style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
         className={cx(
-          "group/row state-layer state-row flex min-h-16 items-center gap-2 py-1 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
+          "group/row state-layer state-row flex items-center gap-2 py-1 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
+          compact ? "min-h-11" : "min-h-16",
           !swipe.dx && "transition-transform",
           isWarm ? "bg-surface-container-lowest px-1.5" : "bg-surface pr-1 pl-0",
           current && "bg-surface-container-lowest",

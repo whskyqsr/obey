@@ -47,6 +47,18 @@ export function CalendarPage() {
   const events = useEvents(rel.id, from, to);
   const eventsOn = (d: string) => (events.data ?? []).filter((e) => eventOn(e, d));
   const clashing = useMemo(() => new Set((events.data ?? []).flatMap((e) => e.conflictIds)), [events.data]);
+  // Round 3 month: plans of a day or more packed into lanes (up to three), so each keeps its row from day to day.
+  const monthLanes = useMemo(() => {
+    const long = (events.data ?? []).filter(inTopStrip).sort((x, y) => x.startsAt.localeCompare(y.startsAt) || x.id.localeCompare(y.id));
+    const rows: CalendarEvent[][] = [];
+    for (const e of long) {
+      const lane = rows.find((r) => r.every((x) => x.endsAt <= e.startsAt || x.startsAt >= e.endsAt));
+      if (lane) lane.push(e);
+      else if (rows.length < 3) rows.push([e]);
+    }
+    const shortOn = (d: string) => (events.data ?? []).find((e) => !inTopStrip(e) && eventOn(e, d));
+    return { rows, short: shortOn };
+  }, [events.data]);
   // undefined: closed; null: a new plan; otherwise that plan.
   const [plan, setPlan] = useState<CalendarEvent | null | undefined>(undefined);
   // The + menu's "Plan".
@@ -131,7 +143,7 @@ export function CalendarPage() {
       <PageHeader
         hero
         title={isWarm ? "Calendar" : heading}
-        subtitle={isWarm ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
+        subtitle={isWarm && !desk ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
         // Phones keep the icons in the header row; desktop puts All tasks with the rest so it doesn't sit on a row of its own.
         tools={
           desk ? undefined : (
@@ -219,7 +231,7 @@ export function CalendarPage() {
                     className={cx(
                       "state-layer mx-auto flex h-[52px] w-full max-w-[52px] flex-col items-center justify-start rounded-md pt-1 lg:h-[72px] lg:max-w-[72px] lg:pt-2",
                       on && (isWarm ? "bg-primary" : "bg-on-surface"),
-                      isWarm && "max-w-none rounded-none",
+                      isWarm && "max-w-none rounded-none lg:max-w-none",
                     )}
                   >
                     <span
@@ -231,15 +243,24 @@ export function CalendarPage() {
                       {Number(d.slice(8))}
                     </span>
                     {isWarm ? (
-                      // Round 3 month: only missed days get a mark (a red dot), and plans a line in their colour that
-                      // runs on from day to day.
-                      <span className="relative flex h-3 w-full flex-col items-center justify-center gap-0.5">
-                        {state === "owed" && !on && <span className="size-[5px] rounded-full bg-error" />}
-                        {eventsOn(d)
-                          .slice(0, 1)
-                          .map((e) => (
-                            <span key={e.id} className={cx("h-[3px] rounded-full", planTone(e, rel).dot, inTopStrip(e) ? "w-full" : "w-4")} />
-                          ))}
+                      // Round 3 month: only missed days get a mark (a red dot). Each plan of a day or more is one line
+                      // in its person's colour, in its own lane, running unbroken from its first day to its last.
+                      <span className="relative flex w-full flex-col items-center gap-0.5 pt-0.5">
+                        <span className="flex h-[5px] items-center">{state === "owed" && !on && <span className="size-[5px] rounded-full bg-error" />}</span>
+                        {monthLanes.rows.map((lane, i) => {
+                          const e = lane.find((x) => eventOn(x, d));
+                          if (!e) return <span key={i} className="h-[3px]" />;
+                          const first = localDateOf(new Date(e.startsAt)) >= d;
+                          const last = localDateOf(new Date(new Date(e.endsAt).getTime() - 1)) <= d;
+                          return (
+                            <span
+                              key={i}
+                              title={e.title}
+                              className={cx("h-[3px] self-stretch", planTone(e, rel).dot, first && "ml-1.5 rounded-l-full", last && "mr-1.5 rounded-r-full")}
+                            />
+                          );
+                        })}
+                        {monthLanes.short(d) && <span className={cx("h-[3px] w-4 rounded-full", planTone(monthLanes.short(d)!, rel).dot)} />}
                       </span>
                     ) : (
                       <span className="flex h-2 items-center gap-1.5">
