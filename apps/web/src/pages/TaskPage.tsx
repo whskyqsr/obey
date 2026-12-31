@@ -12,6 +12,8 @@ import { canEditTask, useRel } from "../lib/relationship";
 import { SuggestionCard } from "../components/NeedsYou";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
+import { isWarm } from "../lib/design";
+import { TaskFigures, WeekChecks, taskEyebrow } from "../screens/TaskPageParts";
 
 function useTask(taskId: string) {
   const { rel } = useRel();
@@ -104,8 +106,19 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
         {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
       </header>
       <div className="flex max-w-3xl flex-col px-4 pb-10 md:px-6 lg:px-16">
-        <p className="mt-4 text-label-medium tracking-[0.12em] text-on-surface-variant uppercase">{eyebrow.join(" · ")}</p>
-        <h1 className="mt-1 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">{task.title}</h1>
+        {isWarm ? (
+          <>
+            <p className="mt-4 text-meta font-semibold tracking-wide text-primary uppercase">
+              {[taskEyebrow(task, me.user.id, memberName, features.points), task.pausedAt ? "paused" : null, task.suggested ? "suggested" : null].filter(Boolean).join(" · ")}
+            </p>
+            <h1 className="mt-1 font-serif text-page-title text-on-surface">{task.title}</h1>
+          </>
+        ) : (
+          <>
+            <p className="mt-4 text-label-medium tracking-[0.12em] text-on-surface-variant uppercase">{eyebrow.join(" · ")}</p>
+            <h1 className="mt-1 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">{task.title}</h1>
+          </>
+        )}
 
         {task.pausedAt && (
           <div className="mt-4 flex items-center gap-3">
@@ -137,9 +150,10 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
           ))}
         </div>
 
-        {!task.suggested && <ThisWeek taskId={task.id} />}
+        {!task.suggested && (isWarm ? <WeekChecks taskId={task.id} /> : <ThisWeek taskId={task.id} />)}
 
-        {s && !task.suggested && (
+        {s && !task.suggested && isWarm && <TaskFigures s={s} />}
+        {s && !task.suggested && !isWarm && (
           <dl className="mt-8 grid grid-cols-3 gap-4">
             <Stat label="done" value={s.rate === null ? "–" : `${Math.round(s.rate * 100)}%`} sub={`${s.done} of ${s.done + s.missed}`} />
             <Stat label="streak" value={String(s.streak)} sub={`best ${s.bestStreak}`} />

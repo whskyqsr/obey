@@ -160,6 +160,7 @@ fun TaskListScreen(
     var running by remember { mutableStateOf<Occurrence?>(null) }
     var noting by remember { mutableStateOf<Occurrence?>(null) }
     var filter by remember { mutableStateOf<String?>(null) }
+    var warmFilter by remember { mutableStateOf(TaskFilter.All) }
     // Reload when coming back from the editor.
     LifecycleResumeEffect(Unit) {
         vm.refresh()
@@ -167,8 +168,10 @@ fun TaskListScreen(
     }
     Scaffold(
         topBar = {
-            app.obey.ui.common.PageHeader("All tasks") {
-                if (vm.session?.addsTasks == true) IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, if (vm.session?.suggestsTasks == true) "Suggest a task" else "New task") }
+            val count = (state as? Load.Ready)?.value?.count { !it.draft }
+            app.obey.ui.common.PageHeader("All tasks", sub = if (app.obey.ui.theme.Design.warm && count != null) "$count task${if (count == 1) "" else "s"}" else null) {
+                // Round 3 has its + in the tab bar.
+                if (vm.session?.addsTasks == true && !app.obey.ui.theme.Design.warm) IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, if (vm.session?.suggestsTasks == true) "Suggest a task" else "New task") }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -176,7 +179,15 @@ fun TaskListScreen(
         when (val s = state) {
             Load.Loading -> LoadingBox(Modifier.padding(padding))
             is Load.Failed -> ErrorBox(s.message, vm::refresh, Modifier.padding(padding))
-            is Load.Ready -> LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+            is Load.Ready -> if (app.obey.ui.theme.Design.warm) LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+                warmTaskList(
+                    s.value, current, vm.session, warmFilter, onFilter = { warmFilter = it }, onOpen = onOpen,
+                    onComplete = { o -> if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) },
+                    onCount = { o -> if (o.readyToSend) noting = o else vm.count(o, by = 1) { noting = it } },
+                    onSendDrafts = vm::sendDrafts, onDropDraft = vm::dropDraft,
+                )
+                item { Spacer(Modifier.size(24.dp)) }
+            } else LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                 val (drafts, tasks) = s.value.partition { it.draft }
                 if (drafts.isNotEmpty()) item(key = "kit-review") { KitReview(drafts, vm.session, onOpen, onSend = vm::sendDrafts, onDrop = vm::dropDraft) }
                 if (tasks.isEmpty() && drafts.isEmpty()) item { EmptyBox("No tasks yet", if (vm.session?.canManage == true) null else "Nothing has been set for you yet.", icon = Icons.Outlined.Checklist) }

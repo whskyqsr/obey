@@ -32,6 +32,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -222,6 +225,49 @@ fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null): Modif
             if (edge != null) drawRect(edge, size = Size(4.dp.toPx(), size.height))
         }
         .padding(horizontal = 16.dp)
+}
+
+enum class CheckTone { Accent, Missed, Off }
+
+/**
+ * The round 3 tick box (6dp corners): hairline when off; filled accent with a white check when on; filled red with "!"
+ * when missed; grey with a dash when let off. Same as the web `Check`. Use as a [ListRow] lead.
+ */
+@Composable
+fun Check(on: Boolean, tone: CheckTone = CheckTone.Accent, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(6.dp)
+    val filled = on || tone != CheckTone.Accent
+    Box(
+        Modifier.size(size).clip(shape)
+            .background(
+                when {
+                    tone == CheckTone.Missed -> c.error
+                    tone == CheckTone.Off -> c.surfaceContainerHigh
+                    filled -> c.primary
+                    else -> Color.Transparent
+                },
+            )
+            .then(if (!filled || tone == CheckTone.Off) Modifier.border(1.5.dp, if (tone == CheckTone.Off) c.outline else c.outline, shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (filled) {
+            Icon(
+                when (tone) {
+                    CheckTone.Missed -> Icons.Outlined.PriorityHigh
+                    CheckTone.Off -> Icons.Outlined.Remove
+                    CheckTone.Accent -> Icons.Outlined.Check
+                },
+                null,
+                Modifier.size(size * 0.75f),
+                tint = when (tone) {
+                    CheckTone.Missed -> c.onError
+                    CheckTone.Off -> c.onSurfaceVariant
+                    CheckTone.Accent -> c.onPrimary
+                },
+            )
+        }
+    }
 }
 
 /**

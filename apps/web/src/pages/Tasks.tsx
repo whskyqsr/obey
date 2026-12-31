@@ -10,10 +10,16 @@ import { Button, Chip, Diamond, Empty, ErrorBox, Fab, Icon, IconButton, Loading,
 import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { fmtClock, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { AllTasksScreen } from "../screens/AllTasksScreen";
 
 type Filter = "theirs" | "mine" | "paused" | null;
 
 export function TasksPage() {
+  return isWarm ? <AllTasksScreen /> : <LettersTasksPage />;
+}
+
+function LettersTasksPage() {
   const { rel, isDom, memberName, me, addsTasks } = useRel();
   const tasks = useTasks(rel.id);
   const navigate = useNavigate();

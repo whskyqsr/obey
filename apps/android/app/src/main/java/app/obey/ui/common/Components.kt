@@ -288,6 +288,8 @@ fun PageHeader(
     sub: String? = null,
     navigation: @Composable () -> Unit = { MenuButton() },
     tabs: (@Composable () -> Unit)? = null,
+    /** Small accent caps above the title ("MONTHLY REVIEW", "KITTEN · EVERY DAY"). */
+    eyebrow: String? = null,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
@@ -300,6 +302,14 @@ fun PageHeader(
                 SafeWordAction()
             },
         )
+        if (eyebrow != null) {
+            Text(
+                eyebrow.uppercase(),
+                style = app.obey.ui.kit.KitType.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em)),
+                color = c.primary,
+                modifier = Modifier.padding(start = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp, end = 16.dp, bottom = 4.dp),
+            )
+        }
         Text(
             title,
             style = if (app.obey.ui.theme.Design.warm) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall,
