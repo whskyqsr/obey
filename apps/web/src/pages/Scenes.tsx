@@ -24,6 +24,8 @@ import { fmtDate, fmtDateTime, fromLocalInput, localDateOf, toLocalInput, today 
 import { useReadOnly, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
+import { isWarm } from "../lib/design";
+import { AftercareScreen, SceneScreen, ScenesScreen } from "../screens/ScenesScreen";
 
 type Safeword = Scene["safeword"];
 
@@ -44,6 +46,10 @@ export function SafewordBadge({ safeword }: { safeword: Safeword }) {
 
 /** Mockup 77: your aftercare plan at the top, then each scene on a hairline. */
 export function ScenesPage() {
+  return isWarm ? <ScenesScreen /> : <LettersScenesPage />;
+}
+
+function LettersScenesPage() {
   const { rel, me, partners, memberName } = useRel();
   const readOnly = useReadOnly();
   const scenes = useScenes(rel.id);
@@ -236,6 +242,10 @@ function SceneDialog({ scene, onClose }: { scene?: Scene; onClose(): void }) {
 
 /** Mockup 21: the scene, your side, the others' (hidden until you share yours) and the morning after. */
 export function ScenePage({ sceneId }: { sceneId: string }) {
+  return isWarm ? <SceneScreen sceneId={sceneId} /> : <LettersScenePage sceneId={sceneId} />;
+}
+
+function LettersScenePage({ sceneId }: { sceneId: string }) {
   const { rel, me, memberName } = useRel();
   const readOnly = useReadOnly();
   const q = useScene(rel.id, sceneId);
@@ -486,6 +496,10 @@ export function SceneComments({ sceneId }: { sceneId: string }) {
 
 /** What each person needs afterwards, on hairlines; everyone edits only their own. */
 export function AftercarePage() {
+  return isWarm ? <AftercareScreen /> : <LettersAftercarePage />;
+}
+
+function LettersAftercarePage() {
   const { rel, me, memberName } = useRel();
   const readOnly = useReadOnly();
   const plans = useAftercarePlans(rel.id);
