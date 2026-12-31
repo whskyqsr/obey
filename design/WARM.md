@@ -140,7 +140,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | — |
 | Notes, journal, history, mood chart | 078–083, 124 | thread 2 | done (mood chart is a Panel from the journal's header; tags and pin/private/let-edit in the note's ⋯ menu) | — |
 | Limits | 084–085 | thread 2 | done (results, fill-in and Your limits from Settings share the icon answers; the saved image still draws the old diamonds) | — |
-| Agreement | 086–089 | thread 2 | — | — |
+| Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | — |
 | Scenes | 090–092 | thread 2 | — | — |
 | Chastity | 093–095 | thread 2 | — | — |
 | Location, places, curfew | 096–099 | thread 3 | — | — |
