@@ -431,7 +431,7 @@ private fun WarmSidePanel(to: String, busy: Boolean, onDismiss: () -> Unit, onSh
 }
 
 @Composable
-private fun WarmCheckPanel(busy: Boolean, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {
+internal fun WarmCheckPanel(busy: Boolean, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {
     var mood by remember { mutableStateOf<Int?>(null) }
     var note by remember { mutableStateOf("") }
     Panel("The morning after", onDismiss, footer = { PrimaryButton("Send", { mood?.let { onSave(it, note.trim()) } }, enabled = mood != null && !busy) }) {

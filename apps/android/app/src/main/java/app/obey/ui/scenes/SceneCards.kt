@@ -37,7 +37,7 @@ data class TodayScenes(val scenes: List<Scene>, val plans: List<AftercarePlan>)
 private val DAY = Duration.ofDays(1)
 
 /** "last night" for an evening scene, "yesterday" otherwise, as the server words the push. */
-private fun whenWas(s: Scene): String {
+internal fun whenWas(s: Scene): String {
     val zone = runCatching { ZoneId.of(s.timezone) }.getOrDefault(ZoneId.systemDefault())
     val hour = parseInstant(s.occurredAt).atZone(zone).hour
     return if (hour >= 17 || hour < 4) "last night" else "yesterday"
@@ -64,6 +64,11 @@ fun SceneCards(data: TodayScenes, session: Session, busy: Boolean, onAftercareDo
     val theirs = data.plans.filter { it.userId != me && (it.needs.isNotEmpty() || it.note.isNotBlank()) }
     val check = sceneToCheck(data.scenes, me)
     if ((fresh == null || theirs.isEmpty()) && check == null) return
+    // Round 3 draws these as Needs you cards (board 026).
+    if (app.obey.ui.theme.Design.warm) {
+        WarmSceneCards(fresh.takeIf { theirs.isNotEmpty() }, theirs, check, session, busy, onAftercareDone, onOpen, onCheck)
+        return
+    }
     val c = MaterialTheme.colorScheme
     val box = MaterialTheme.shapes.medium
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -84,9 +84,10 @@ fun TodayInbox(heading: String, groups: List<InboxGroup>, busy: Boolean) {
 /** A Dominant's decisions at the top of Today (mockup 03): a card each, with its buttons showing. */
 @Composable
 fun NeedsYouCards(groups: List<InboxGroup>, busy: Boolean) {
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.PageGutter else 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (app.obey.ui.theme.Design.warm) {
-            Row(Modifier.fillMaxWidth()) {
+            // Room above, so the heading doesn't sit against the card before it (board 029).
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 Text("Needs you", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text("${groups.sumOf { it.count }}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

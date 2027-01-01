@@ -391,7 +391,7 @@ function SidePanel({ s, onClose }: { s: Scene; onClose(): void }) {
   );
 }
 
-function CheckPanel({ s, onClose }: { s: Scene; onClose(): void }) {
+export function CheckPanel({ s, onClose }: { s: Scene; onClose(): void }) {
   const { rel } = useRel();
   const snack = useSnackbar();
   const check = useSceneCheck(rel.id);

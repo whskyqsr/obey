@@ -6,6 +6,8 @@ import type { ChastityEvent, ChastityLock, Member } from "../api/types";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { shrinkPhoto } from "./Proof";
 import { Button, Chip, Diamond, Dialog, Spinner, Switch, TextField, cx, useSnackbar } from "./ui";
+import { ListRow, Rows } from "./kit";
+import { isWarm } from "../lib/design";
 
 export const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -603,7 +605,7 @@ export function ChastityToday() {
   const mine = view.data.open.filter((l) => l.wearerId === me.user.id || l.keyholderId === me.user.id);
   if (!mine.length) return null;
   return (
-    <div className="flex flex-col gap-4 px-4 pb-6 md:px-6">
+    <div className={cx("flex flex-col px-4 md:px-6", isWarm ? "gap-3 pb-4" : "gap-4 pb-6")}>
       {mine.map((l) => {
         const wearer = l.wearerId === me.user.id;
         if (l.status === "pending") return <LockCard key={l.id} l={l} events={view.data.events} />;
@@ -611,6 +613,17 @@ export function ChastityToday() {
         const asks = view.data.events.filter((e) => e.lockId === l.id && e.status === "pending" && (e.kind === "break" || e.kind === "release_ask"));
         return (
           <div key={l.id} className="flex flex-col gap-3">
+            {isWarm ? (
+              // Round 3: a kit row in a card, with the time as its value.
+              <Rows>
+                <ListRow
+                  title={wearer ? (l.status === "break" ? "You're on a hygiene break" : "You're locked") : `${memberName(l.wearerId)} is ${l.status === "break" ? "on a hygiene break" : "locked"}`}
+                  sub={t.small}
+                  trailing={<span className="font-serif text-panel-title text-on-surface">{t.big}</span>}
+                  onClick={() => void navigate({ to: "/chastity" })}
+                />
+              </Rows>
+            ) : (
             <button
               type="button"
               onClick={() => void navigate({ to: "/chastity" })}
@@ -624,6 +637,7 @@ export function ChastityToday() {
               </span>
               <span className="font-serif text-[28px] leading-none text-on-surface">{t.big}</span>
             </button>
+            )}
             {!wearer && !readOnly && asks.map((e) => <AskToAnswer key={e.id} e={e} l={l} />)}
             {wearer && l.status === "break" && !readOnly && <LockUp l={l} relock />}
           </div>
