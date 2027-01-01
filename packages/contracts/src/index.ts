@@ -728,9 +728,32 @@ export type MoodCheckinChange = z.input<typeof moodCheckinChange>;
 /** How long my answer stays on Today as one line, and can be changed. */
 export const MOOD_CHANGE_MINUTES = 60;
 
+export const MOODS = ["Low", "Meh", "Okay", "Good", "Great"] as const;
+export const ENERGIES = ["Drained", "Tired", "Okay", "Good", "Energized"] as const;
+
+/** "Good, but tired", "Low and drained", or just the mood. */
+export function moodWords(mood: number, energy: number | null) {
+  const m = MOODS[mood - 1]!;
+  if (energy == null || energy === 3) return m;
+  const e = ENERGIES[energy - 1]!.toLowerCase();
+  // Not "Good and good".
+  if (e === m.toLowerCase()) return `${m}, with ${e} energy`;
+  return (mood >= 3) === (energy >= 3) ? `${m} and ${e}` : `${m}, but ${e}`;
+}
+
+/**
+ * When I'm told my partner answered a check-in (Jake, Jan 1 2027): every time, only when it's low (mood Low or Meh,
+ * or energy Drained or Tired), or never. A low mood always tells me, whatever this says.
+ */
+export const moodAlerts = z.enum(["all", "low", "off"]);
+export type MoodAlerts = z.infer<typeof moodAlerts>;
+export const moodAlertsInput = z.object({ alerts: moodAlerts });
+
 /** Everything Today and the chart need: everyone's settings, what's waiting for me, and recent answers. */
 export const moodCheckins = z.object({
   settings: z.array(moodCheckinSetting),
+  /** When I'm told my partner answered. */
+  alerts: moodAlerts.default("all"),
   /** My check-in that's due and not answered yet: "09:00", or null. */
   due: hhmm.nullable(),
   recent: z.array(moodCheckin),

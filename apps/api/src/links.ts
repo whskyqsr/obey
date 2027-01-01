@@ -120,6 +120,8 @@ export async function linkFor(db: Db | Tx, data: Record<string, string> | undefi
     case "location_status":
       return at("/location", rel);
     case "mood_reply":
+    case "mood_low":
+    case "mood_answer":
       return at("/dynamic/mood", rel);
     case "mood_checkin_setting":
       return at("/dynamic/checkins", rel);

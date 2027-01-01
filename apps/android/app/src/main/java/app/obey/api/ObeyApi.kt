@@ -222,6 +222,10 @@ interface ObeyApi {
     @POST("relationships/{id}/mood-checkins")
     suspend fun answerMood(@Path("id") relationshipId: String, @Body body: MoodCheckinInput): MoodCheckin
 
+    /** When I'm told my partner answered: "all", "low" or "off". */
+    @PUT("relationships/{id}/mood-checkins/alerts")
+    suspend fun setMoodAlerts(@Path("id") relationshipId: String, @Body body: MoodAlertsInput): MoodAlertsInput
+
     /** Change my own answer, within an hour of sending it. */
     @PATCH("relationships/{id}/mood-checkins/{checkinId}")
     suspend fun changeMood(@Path("id") relationshipId: String, @Path("checkinId") checkinId: String, @Body body: MoodCheckinChange): MoodCheckin

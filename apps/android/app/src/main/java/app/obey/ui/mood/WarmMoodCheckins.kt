@@ -59,6 +59,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.obey.api.MoodCheckin
+import app.obey.api.MoodAlertsInput
 import app.obey.api.MoodCheckinChange
 import app.obey.api.MoodCheckinInput
 import app.obey.api.MOOD_CHANGE_MINUTES
@@ -129,6 +130,8 @@ fun moodWords(mood: Int, energy: Int?): String {
     val m = MOODS[mood - 1]
     if (energy == null || energy == 3) return m
     val e = ENERGIES[energy - 1].lowercase()
+    // Not "Good and good".
+    if (e == m.lowercase()) return "$m, with $e energy"
     return if ((mood >= 3) == (energy >= 3)) "$m and $e" else "$m, but $e"
 }
 
@@ -185,6 +188,12 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
     fun change(id: String, mood: Int, energy: Int?, note: String?, onDone: () -> Unit) = action {
         api.changeMood(sessions.requireRelationshipId(), id, MoodCheckinChange(mood, energy, note?.trim()?.ifEmpty { null }))
         onDone()
+        load()
+    }
+
+    fun setAlerts(alerts: String) = action {
+        _data.value = _data.value?.copy(alerts = alerts)
+        api.setMoodAlerts(sessions.requireRelationshipId(), MoodAlertsInput(alerts))
         load()
     }
 
@@ -437,6 +446,17 @@ fun WarmMoodSettings(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-settin
     others.forEach { m ->
         val setting = data?.settings?.firstOrNull { it.userId == m.userId }
         Group(m.displayName) { ListRow(setting?.let { "Asked at ${it.times.joinToString(", ") { t -> fmt(t) }}" } ?: "Not asked") }
+    }
+    // My own setting: when I'm told a partner answered (Jake, Jan 1 2027). A low mood always tells me.
+    val partners = rel.members.filter { it.userId != s.userId }
+    if (partners.isNotEmpty() && data != null) {
+        Column(Modifier.padding(bottom = 24.dp)) {
+            GroupTitle("When ${partners.joinToString(" or ") { it.displayName }} checks in")
+            Column(Modifier.padding(horizontal = PageGutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chips(data!!.alerts, listOf("all" to "Every check-in", "low" to "Only when low", "off" to "Off")) { vm.setAlerts(it) }
+                Text("A low mood always notifies you.", style = KitType.rowSub, color = c.outline)
+            }
+        }
     }
     Row(Modifier.padding(horizontal = PageGutter + 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.Visibility, null, tint = c.outline, modifier = Modifier.size(16.dp))

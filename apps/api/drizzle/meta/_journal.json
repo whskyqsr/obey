@@ -477,6 +477,13 @@
       "when": 1798766358330,
       "tag": "0067_mood_zone_and_window",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798814949209,
+      "tag": "0068_mood_alerts",
+      "breakpoints": true
     }
   ]
 }

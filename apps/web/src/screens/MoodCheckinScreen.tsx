@@ -5,9 +5,9 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { MOOD_CHANGE_MINUTES } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, type MoodAlerts } from "@obey/contracts";
 import type { MoodCheckin, MoodCheckinSetting } from "../api/types";
-import { useAnswerMood, useChangeMood, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useSetMoodCheckin } from "../api/hooks";
+import { useAnswerMood, useChangeMood, useMoodAlerts, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useSetMoodCheckin } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { Avatar } from "../components/Avatar";
 import { Icon, PageHeader, cx, useSnackbar } from "../components/ui";
@@ -33,20 +33,11 @@ import {
 import { fmtClock, fmtDate, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 
-export const MOODS = ["Low", "Meh", "Okay", "Good", "Great"];
-export const ENERGIES = ["Drained", "Tired", "Okay", "Good", "Energized"];
+export { ENERGIES, MOODS, moodWords } from "@obey/contracts";
+import { ENERGIES, MOODS, moodWords } from "@obey/contracts";
 const FACE = ["sentiment_extremely_dissatisfied", "sentiment_dissatisfied", "sentiment_neutral", "sentiment_satisfied", "sentiment_very_satisfied"];
 const BATTERY = ["battery_0_bar", "battery_2_bar", "battery_4_bar", "battery_5_bar", "battery_full"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** "Good, but tired", "Low and drained", or just the mood. */
-export function moodWords(mood: number, energy: number | null) {
-  const m = MOODS[mood - 1]!;
-  if (energy == null) return m;
-  const e = ENERGIES[energy - 1]!.toLowerCase();
-  if (energy === 3) return m;
-  return (mood >= 3) === (energy >= 3) ? `${m} and ${e}` : `${m}, but ${e}`;
-}
 
 /** "Morning check-in" for a time, or "Check-in". */
 export const checkinName = (slot: string | null) => (slot ? `${slot < "12:00" ? "Morning" : slot < "17:00" ? "Afternoon" : "Evening"} check-in` : "Check-in");
@@ -372,6 +363,7 @@ export function MoodSettingsScreen() {
   const q = useMoodCheckins(rel.id, 1);
   const people = [...rel.members.filter((m) => m.userId !== me.user.id && m.role === "submissive"), ...rel.members.filter((m) => m.userId === me.user.id)];
   const others = rel.members.filter((m) => m.userId !== me.user.id && m.role !== "submissive");
+  const partners = rel.members.filter((m) => m.userId !== me.user.id);
   return (
     <div className="pb-6">
       <PageHeader title="Mood check-ins" />
@@ -405,11 +397,36 @@ export function MoodSettingsScreen() {
           </Group>
         );
       })}
+      {partners.length > 0 && q.data && <AlertsSetting value={q.data.alerts} names={partners.map((m) => m.displayName)} />}
       <p className="mx-5 flex items-center gap-2 text-row-sub text-outline md:mx-7">
         <Icon name="visibility" size={16} />
         Answers always show for both of you.
       </p>
     </div>
+  );
+}
+
+/** My own setting: when I'm told a partner answered (Jake, Jan 1 2027). A low mood always tells me. */
+function AlertsSetting({ value, names }: { value: MoodAlerts; names: string[] }) {
+  const { rel } = useRel();
+  const set = useMoodAlerts(rel.id);
+  const snack = useSnackbar();
+  return (
+    <Group title={`When ${names.join(" or ")} checks in`}>
+      <div className="flex flex-col gap-2">
+        <Chips
+          label="Notify me"
+          value={set.isPending && set.variables ? set.variables : value}
+          options={[
+            { value: "all", label: "Every check-in" },
+            { value: "low", label: "Only when low" },
+            { value: "off", label: "Off" },
+          ]}
+          onChange={(v) => set.mutate(v, { onError: (e) => snack(errorMessage(e)) })}
+        />
+        <p className="px-1 text-row-sub text-outline">A low mood always notifies you.</p>
+      </div>
+    </Group>
   );
 }
 
