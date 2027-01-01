@@ -26,7 +26,7 @@ tapl More
 shot dom-more-mood
 user sub
 shot sub-today-mood
-tap Change
+tap Your mood: Good, but tired. Change it
 shot sub-mood-change
 # Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
 user dom

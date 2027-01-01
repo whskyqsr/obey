@@ -1,4 +1,4 @@
-import { MOOD_CHANGE_MINUTES, moodAlertsInput, moodWords, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, MOOD_EARLY_MINUTES, moodAlertsInput, moodWords, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
@@ -69,6 +69,27 @@ export function dueSlot(s: Pick<Row, "times" | "days" | "timezone"> & { skip?: s
       const date = day.toFormat("yyyy-MM-dd");
       if (s.skip?.includes(`${date} ${times[i]}`)) return null;
       return { date, slot: times[i]!, closesAt: new Date(now.getTime() + (end - at) * 60_000 - here.second * 1000) };
+    }
+  }
+  return null;
+}
+
+/**
+ * The next check-in that starts within [minutes] from [now], if any: an answer given then counts as that one (Jake,
+ * Jan 1 2027: an 11:45 update shouldn't be followed by a noon ask).
+ */
+export function earlySlot(s: Pick<Row, "times" | "days" | "timezone"> & { skip?: string[] | null }, now: Date, minutes: number): { date: string; slot: string } | null {
+  const here = DateTime.fromJSDate(now).setZone(safeZone(s.timezone));
+  const nowMin = here.hour * 60 + here.minute;
+  const times = [...new Set(s.times)].sort();
+  for (const [day, offset] of [[here, 0], [here.plus({ days: 1 }), 1440]] as const) {
+    if (s.days && !s.days.includes(day.weekday % 7)) continue;
+    for (const t of times) {
+      const until = minutesOf(t) + offset - nowMin;
+      if (until <= 0 || until > minutes) continue;
+      const date = day.toFormat("yyyy-MM-dd");
+      if (s.skip?.includes(`${date} ${t}`)) return null;
+      return { date, slot: t };
     }
   }
   return null;
@@ -226,8 +247,21 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const setting = requestScope.getStore()?.ai ? saved : await adoptZone(saved, input.timezone);
     const zone = safeZone(setting?.timezone ?? input.timezone);
     const due = setting ? dueSlot(setting, deps.now()) : null;
+    const answered = async (c: { date: string; slot: string }) =>
+      (
+        await db
+          .select({ id: moodCheckins.id })
+          .from(moodCheckins)
+          .where(and(eq(moodCheckins.relationshipId, relationshipId), eq(moodCheckins.userId, req.user.id), eq(moodCheckins.date, c.date), eq(moodCheckins.slot, c.slot)))
+          .limit(1)
+      ).length > 0;
     // Filed under a check-in only while that one is open; an answer from an old notification still saves, unfiled.
-    const filed = due && (!input.slot || input.slot === due.slot) ? due : null;
+    // One given any time (the mood icon on Today) just before a check-in counts as that one.
+    let filed: { date: string; slot: string } | null = due && (!input.slot || input.slot === due.slot) ? due : null;
+    if (!filed && !input.slot && setting) {
+      const early = earlySlot(setting, deps.now(), MOOD_EARLY_MINUTES);
+      if (early && !(await answered(early))) filed = early;
+    }
     const slot = filed?.slot ?? null;
     const date = filed?.date ?? localParts(deps.now(), zone).date;
     const [row] = await db
@@ -378,6 +412,13 @@ export async function sendMoodCheckins(db: Db, notifier: Notifier, now: Date) {
       .returning();
     // A worker that was down sends only while the check-in is still open (dueSlot's window), never a stale one.
     if (!claimed.length) continue;
+    // Answered already, just before its time: nothing to ask.
+    const [early] = await db
+      .select({ id: moodCheckins.id })
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.relationshipId, s.relationshipId), eq(moodCheckins.userId, s.userId), eq(moodCheckins.date, slot.date), eq(moodCheckins.slot, slot.slot)))
+      .limit(1);
+    if (early) continue;
     await notifier.send([s.userId], {
       title: "How are you feeling?",
       body: `${partOfDay(slot.slot)} check-in`,

@@ -3,7 +3,7 @@
  * (a Dominant can turn it on for their submissive), the card on Today while one is waiting, the partner's answer on
  * their Today, a low mood in Needs you, and the "Mood and energy" chart. Not a task: nothing is missed or counted.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MOOD_CHANGE_MINUTES, type MoodAlerts } from "@obey/contracts";
 import type { MoodCheckin, MoodCheckinSetting } from "../api/types";
@@ -131,7 +131,10 @@ function AnswerForm({
           )}
         </div>
       ) : (
-        partner && <p className="text-row-sub text-outline">{partner} sees your answers.</p>
+        <div className="flex items-center gap-3">
+          {partner && <p className="min-w-0 flex-1 text-row-sub text-outline">{partner} sees your answers.</p>}
+          {onCancel && <span className="ml-auto"><TextAction onClick={onCancel}>Cancel</TextAction></span>}
+        </div>
       )}
     </>
   );
@@ -197,63 +200,118 @@ function useUntil(at: number | null) {
  * word and Send open in the card. Once sent it becomes one line for an hour, which a tap turns back into the card to
  * change it. Draws nothing when nothing is due and nothing was just sent.
  */
-export function MoodAskCard() {
+// What the icon beside "Today" opened: my last answer to change (within the hour), a new one, or nothing.
+type Open = "change" | "new" | null;
+let openNow: Open = null;
+const openSubs = new Set<() => void>();
+const setOpen = (v: Open) => {
+  openNow = v;
+  openSubs.forEach((f) => f());
+};
+const useOpen = () =>
+  useSyncExternalStore(
+    (f) => (openSubs.add(f), () => void openSubs.delete(f)),
+    () => openNow,
+  );
+
+/** My check-in state for Today: my setting, what's due, my latest answer today, and whether it can still be changed. */
+function useMyMood() {
   const { rel, me } = useRel();
   const q = useMoodCheckins(rel.id, 2);
-  const answer = useAnswerMood(rel.id);
-  const change = useChangeMood(rel.id);
-  const snack = useSnackbar();
-  const [editing, setEditing] = useState(false);
-  const due = q.data?.due;
   const mine = q.data?.settings.find((s) => s.userId === me.user.id);
   const last = q.data?.recent.find((a) => a.userId === me.user.id);
   const until = last ? new Date(last.createdAt).getTime() + MOOD_CHANGE_MINUTES * 60_000 : null;
   useUntil(until);
-  if (rel.endedAt) return null;
-  const recent = last && until! > Date.now() ? last : null;
-  const askEnergy = mine?.energy ?? recent?.energy != null;
-  let body: ReactNode = null;
-  if (recent && editing) {
-    body = (
+  const todays = last && localDateOf(new Date(last.createdAt)) === today() ? last : null;
+  return { data: q.data, mine, due: q.data?.due ?? null, todays, changeable: last && until! > Date.now() ? last : null, ended: !!rel.endedAt };
+}
+
+/**
+ * My mood beside "Today", all day (Jake, Jan 1 2027: a line on Today clutters it; "exactly how I was picturing it"):
+ * today's latest answer as a face and battery, or an empty face before the first one. A dot while a check-in is due.
+ * Tapping changes the answer within the hour it can be changed, or else adds a new one; while one is due, it's the card.
+ */
+export function MoodHeaderButton() {
+  const { mine, due, todays, changeable, ended } = useMyMood();
+  const open = useOpen();
+  if (ended || (!mine && !todays) || open) return null;
+  const words = todays ? moodWords(todays.mood, todays.energy) : null;
+  const label = due ? `${checkinName(due)} is due` : changeable ? `Your mood: ${words}. Change it` : words ? `Your mood: ${words}. Update it` : "How are you feeling?";
+  return (
+    <button
+      type="button"
+      onClick={() => (due ? document.getElementById("mood-ask")?.scrollIntoView({ behavior: "smooth", block: "center" }) : setOpen(changeable ? "change" : "new"))}
+      aria-label={label}
+      title={label}
+      className={cx("state-layer relative flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-outline-variant px-2.5", todays ? "text-primary" : "text-outline")}
+    >
+      <Icon name={todays ? FACE[todays.mood - 1]! : "sentiment_neutral"} size={22} />
+      {todays?.energy != null && <Icon name={BATTERY[todays.energy - 1]!} size={22} filled />}
+      {due && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-primary" aria-hidden />}
+    </button>
+  );
+}
+
+/**
+ * Board C, answered in place (Jake, Jan 1 2027: the panel over the card was jarring): while a check-in is due, or when
+ * the icon beside "Today" opens it. Tap a face and a battery, then a word and Send open in the card.
+ */
+export function MoodAskCard() {
+  const { rel } = useRel();
+  const { mine, due, changeable, ended } = useMyMood();
+  const answer = useAnswerMood(rel.id);
+  const change = useChangeMood(rel.id);
+  const snack = useSnackbar();
+  const open = useOpen();
+  if (ended) return null;
+  const close = () => setOpen(null);
+  const askEnergy = mine?.energy ?? changeable?.energy != null;
+  const card = (eyebrow: string, form: ReactNode) => (
+    <div id="mood-ask" className="mx-4 mb-6 md:mx-6">
       <Tile className="flex flex-col gap-4 p-4">
         <div>
-          <div className="text-group text-primary uppercase">Your answer</div>
+          <div className="text-group text-primary uppercase">{eyebrow}</div>
           <h2 className="mt-1 font-serif text-panel-title text-on-surface">How are you feeling?</h2>
         </div>
-        <AnswerForm
-          askEnergy={askEnergy}
-          start={recent}
-          action="Save"
-          busy={change.isPending}
-          onCancel={() => setEditing(false)}
-          onSend={(v) => change.mutate({ id: recent.id, ...v }, { onSuccess: () => setEditing(false), onError: (e) => snack(errorMessage(e)) })}
-        />
+        {form}
       </Tile>
+    </div>
+  );
+  if (open === "change" && changeable)
+    return card(
+      "Your answer",
+      <AnswerForm
+        askEnergy={askEnergy}
+        start={changeable}
+        action="Save"
+        busy={change.isPending}
+        onCancel={close}
+        onSend={(v) => change.mutate({ id: changeable.id, ...v }, { onSuccess: close, onError: (e) => snack(errorMessage(e)) })}
+      />,
     );
-  } else if (due && mine) {
-    body = (
-      <Tile className="flex flex-col gap-4 p-4">
-        <div>
-          <div className="text-group text-primary uppercase">{checkinName(due)}</div>
-          <h2 className="mt-1 font-serif text-panel-title text-on-surface">How are you feeling?</h2>
-        </div>
-        <AnswerForm
-          key={due}
-          askEnergy={mine.energy}
-          action="Send"
-          busy={answer.isPending}
-          onSend={(v) => answer.mutate({ ...v, slot: due }, { onError: (e) => snack(errorMessage(e)) })}
-        />
-      </Tile>
+  if (due && mine)
+    return card(
+      checkinName(due),
+      <AnswerForm
+        key={due}
+        askEnergy={mine.energy}
+        action="Send"
+        busy={answer.isPending}
+        onSend={(v) => answer.mutate({ ...v, slot: due }, { onSuccess: close, onError: (e) => snack(errorMessage(e)) })}
+      />,
     );
-  } else if (recent) {
-    body = (
-      <Tile>
-        <MoodLine answer={recent} who="You" onClick={() => setEditing(true)} trailing={<span className="shrink-0 text-row-sub text-primary">Change</span>} />
-      </Tile>
+  if (open === "new")
+    return card(
+      "Your mood",
+      <AnswerForm
+        askEnergy={mine?.energy ?? true}
+        action="Send"
+        busy={answer.isPending}
+        onCancel={close}
+        onSend={(v) => answer.mutate(v, { onSuccess: close, onError: (e) => snack(errorMessage(e)) })}
+      />,
     );
-  }
-  return body && <div className="mx-4 mb-6 md:mx-6">{body}</div>;
+  return null;
 }
 
 /**

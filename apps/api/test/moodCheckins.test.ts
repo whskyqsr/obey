@@ -196,4 +196,32 @@ describe("mood check-ins", () => {
     expect((await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "sometimes" })).status).toBe(400);
     void low;
   });
+
+  it("an answer given just before a check-in counts as it; one earlier doesn't", async () => {
+    ctx.clock.now = new Date("2026-12-30T08:00:00Z");
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["12:00", "18:00"], timezone: "UTC" });
+    const asks = (from: number) => pushesTo(subId, from).filter((p) => p.data?.type === "mood_checkin");
+
+    // 11:00, an hour early: saved, but noon still asks.
+    ctx.clock.now = new Date("2026-12-30T11:00:00Z");
+    const early = (await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 3, timezone: "UTC" })).body;
+    expect(early.slot).toBeNull();
+    let before = ctx.notifier.sent.length;
+    ctx.clock.now = new Date("2026-12-30T12:01:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(asks(before)).toHaveLength(1);
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBe("12:00");
+    await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 4, slot: "12:00", timezone: "UTC" });
+
+    // 17:40, twenty minutes early: it is the 18:00 check-in, which then doesn't ask.
+    ctx.clock.now = new Date("2026-12-30T17:40:00Z");
+    const near = (await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 4, timezone: "UTC" })).body;
+    expect(near).toMatchObject({ slot: "18:00", date: "2026-12-30" });
+    before = ctx.notifier.sent.length;
+    ctx.clock.now = new Date("2026-12-30T18:01:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(asks(before)).toHaveLength(0);
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBeNull();
+  });
 });
