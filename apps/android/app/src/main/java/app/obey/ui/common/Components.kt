@@ -235,24 +235,6 @@ fun SafeWordAction() {
 }
 
 /**
- * A title that is also a toggle between two pages that live together, such as Rules and Protocols: the current one in
- * ink, the other muted beside it.
- */
-@Composable
-fun PairedTitle(current: String, other: String?, onOther: () -> Unit) {
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-        Text(current)
-        if (other != null) {
-            Text(
-                other,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onOther),
-            )
-        }
-    }
-}
-
-/**
  * Every main page's header, the same on all of them (DESIGN.md, "Page headers"): the row with the way back and the
  * page's icons, always drawn even when it holds no icons so the title never moves up, then the serif title, an optional
  * line under it (a count or status), and the page's tabs (Rules | Protocols, Notes | Journal) left-aligned below.

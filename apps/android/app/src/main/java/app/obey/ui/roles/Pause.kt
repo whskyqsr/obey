@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.obey.api.DynamicPause
 import app.obey.api.ObeyApi
 import app.obey.api.Role
 import app.obey.data.Session
@@ -87,49 +84,6 @@ internal fun answerer(session: Session): String {
 
 internal fun stops(session: Session) =
     "Tasks, rituals, check-ins and curfews stop until ${if (session.solo) "you resume" else "one of you resumes"}. Nothing due meanwhile counts as missed."
-
-/** The Dynamic page's line for pausing: headline and supporting text. */
-fun pauseRow(session: Session, pause: DynamicPause?): Pair<String, String?> = when {
-    pause == null -> "Pause the dynamic" to null
-    pause.active -> "Paused" to "Since ${formatPauseStart(pause.startedAt ?: pause.createdAt)}"
-    pause.requestedBy == session.userId -> "Pause asked for" to "Waiting for an answer"
-    else -> "Pause asked for" to "${pause.requestedBy?.let(session::nameOf) ?: "Someone"} asked; answer on Today"
-}
-
-/** Pausing (a Dominant, or someone on their own) or asking to (a submissive). */
-@Composable
-fun PauseDialog(session: Session, onDismiss: () -> Unit, onChanged: () -> Unit = {}, vm: PauseViewModel = hiltViewModel()) {
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    PauseMessages(vm)
-    val direct = session.canManage
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (direct) "Pause the dynamic?" else "Ask to pause the dynamic?") },
-        text = { Text(if (direct) stops(session) else "${answerer(session).replaceFirstChar { it.uppercase() }} has to agree first. ${stops(session)}") },
-        confirmButton = { TextButton(enabled = !busy, onClick = { vm.start { onDismiss(); onChanged() } }) { Text(if (direct) "Pause" else "Ask") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-/** Resuming a pause that's on, or taking back your ask. */
-@Composable
-fun EndPauseDialog(session: Session, pause: DynamicPause, onDismiss: () -> Unit, onChanged: () -> Unit = {}, vm: PauseViewModel = hiltViewModel(), messages: Boolean = true) {
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    if (messages) PauseMessages(vm)
-    val others = session.partners
-    val told = when {
-        session.solo || others.isEmpty() -> ""
-        others.size == 1 -> " ${others[0].displayName} gets a notification."
-        else -> " Everyone gets a notification."
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (pause.active) "Resume the dynamic?" else "Take back your request?") },
-        text = { Text(if (pause.active) "Tasks pick up from now.$told" else "${answerer(session).replaceFirstChar { it.uppercase() }} won't be asked any more.") },
-        confirmButton = { TextButton(enabled = !busy, onClick = { vm.end { onDismiss(); onChanged() } }) { Text(if (pause.active) "Resume" else "Take back") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(if (pause.active) "Keep paused" else "Keep asking") } },
-    )
-}
 
 /** On Today: the dynamic is paused, with the way to resume; an ask to answer; or your ask, waiting. */
 @Composable

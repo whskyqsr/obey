@@ -1,15 +1,11 @@
 import { storage } from "./storage";
 
 /**
- * Round 3 (Dec 2026) is the app's design. It was built behind a preview switch; since the switch-over every page uses
- * its layouts, and `isWarm` stays only so the pages that branched on it keep compiling until the old layouts are
- * deleted. What people still choose is the look around those pages (`look` below).
+ * Round 3 (Dec 2026) is the app's design: every page uses its layouts. What people still choose is the look around
+ * those pages (`look` below).
  */
 export type Design = "warm";
 export const design: Design = "warm";
-
-/** Always true now: round 3's page layouts. */
-export const isWarm = true;
 
 // The old preview flag, cleared so nothing stale lingers in this browser.
 if (typeof window !== "undefined") storage.set("fealty.design", null);
@@ -18,14 +14,14 @@ if (typeof window !== "undefined") storage.set("fealty.design", null);
  * The look the round 3 pages wear, chosen per person in Settings > Theme: "warm" (round 3's colours, fonts, checkboxes
  * and tab bar) or "classic" (the current design's colours, fonts, diamonds and Today / Week / Us navigation, Jake,
  * Dec 31: "I just want the navigation and style (including icons) to match the current design. Everything else should
- * use the new."). Pages never ask which: layouts follow `isWarm`, style and navigation follow `warmLook`.
+ * use the new."). Pages never ask which: style and navigation follow `warmLook`.
  */
 export type Look = "warm" | "classic";
 const LOOK_KEY = "fealty.look";
 export const look: Look = storage.get(LOOK_KEY) === "classic" ? "classic" : "warm";
 
 /** Round 3 pages in round 3's own look. False in Classic. */
-export const warmLook = isWarm && look === "warm";
+export const warmLook = look === "warm";
 
 export function setLook(next: Look): void {
   storage.set(LOOK_KEY, next === "classic" ? "classic" : null);

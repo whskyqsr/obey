@@ -3,7 +3,6 @@ package app.obey.ui.today
 import androidx.compose.ui.draw.clip
 import app.obey.ui.common.FullScreenDialog
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -16,7 +15,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import app.obey.ui.common.Eyebrow
 import app.obey.ui.common.inkButtonColors
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,8 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,7 +129,6 @@ fun RitualSheet(o: Occurrence, onDismiss: () -> Unit, onNeedsProof: ((Occurrence
     val last = index == o.steps.lastIndex
     val previous = if (index > 0) o.steps[index - 1] else null
     val upNext = if (current != null) o.steps.getOrNull(index + 1) else null
-    val warm = app.obey.ui.theme.Design.warm
 
     // Mockup 16: the whole screen, one step at a time.
     FullScreenDialog(onDismissRequest = onDismiss) {
@@ -156,21 +150,18 @@ fun RitualSheet(o: Occurrence, onDismiss: () -> Unit, onNeedsProof: ((Occurrence
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     o.steps.forEachIndexed { i, _ ->
-                        if (warm) Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i <= index) colors.primary else colors.outlineVariant))
-                        else Box(Modifier.weight(1f).height(3.dp).background(if (i <= index) colors.onSurface else colors.outlineVariant))
+                        Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i <= index) colors.primary else colors.outlineVariant))
                     }
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 96.dp, bottom = 24.dp)) {
                     if (current != null) {
                         Eyebrow("Step ${stepWord(index + 1)}")
                         Spacer(Modifier.height(12.dp))
-                        Text(current.title, style = if (warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displaySmall)
-                        if (warm) {
-                            StepTimer(current.title)
-                            if (ready) Row(Modifier.fillMaxWidth().padding(top = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Box(Modifier.weight(1f)) { app.obey.ui.kit.PrimaryButton(if (last) "Done" else "Done, next step", { vm.tick(o, current.id, true) }) }
-                                if (previous != null) app.obey.ui.kit.TextAction("Back a step", { vm.tick(o, previous.id, false) })
-                            }
+                        Text(current.title, style = app.obey.ui.kit.KitType.pageTitle)
+                        StepTimer(current.title)
+                        if (ready) Row(Modifier.fillMaxWidth().padding(top = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(Modifier.weight(1f)) { app.obey.ui.kit.PrimaryButton(if (last) "Done" else "Done, next step", { vm.tick(o, current.id, true) }) }
+                            if (previous != null) app.obey.ui.kit.TextAction("Back a step", { vm.tick(o, previous.id, false) })
                         }
                     } else {
                         Eyebrow(o.stepProgress)
@@ -182,7 +173,7 @@ fun RitualSheet(o: Occurrence, onDismiss: () -> Unit, onNeedsProof: ((Occurrence
                         Text("This one ${o.opensLabel()}.", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
                     }
                 }
-                if (warm && current != null && ready) {
+                if (current != null && ready) {
                     // Round 3 (board 020): the buttons sit under the step instead.
                 } else if (current != null) {
                     Button(
@@ -201,7 +192,7 @@ fun RitualSheet(o: Occurrence, onDismiss: () -> Unit, onNeedsProof: ((Occurrence
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { Text("Finish") }
                 }
-                if (!(warm && current != null && ready)) Row(Modifier.fillMaxWidth().height(48.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!(current != null && ready)) Row(Modifier.fillMaxWidth().height(48.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (previous != null) {
                         TextButton(onClick = { vm.tick(o, previous.id, false) }, modifier = Modifier.offset(x = (-12).dp)) {
                             Text("‹ Back a step", style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)

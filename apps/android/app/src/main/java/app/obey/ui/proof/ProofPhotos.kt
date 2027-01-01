@@ -24,11 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -239,44 +237,3 @@ fun ProofTermsDialog(onDismiss: () -> Unit, onAgree: () -> Unit) {
     app.obey.ui.today.WarmProofTerms(onDismiss, onAgree)
 }
 
-/** Settings switch for the blur. Turning it off takes the switch and a confirmation, as Play asks for. */
-@Composable
-fun ProofBlurSetting(vm: ProofViewModel = hiltViewModel(key = "proof-settings")) {
-    val viewer by vm.viewer.collectAsStateWithLifecycle()
-    var confirm by remember { mutableStateOf(false) }
-    androidx.compose.material3.ListItem(
-        headlineContent = { Text("Blur proof photos") },
-        trailingContent = {
-            app.obey.ui.common.Switch(
-                checked = viewer?.revealProofs != true,
-                onCheckedChange = { blur -> if (!blur) confirm = true else vm.setReveal(false) },
-            )
-        },
-    )
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Show photos unblurred?") },
-            text = { Text("Proof photos will show as soon as a task opens, on this account everywhere. Anyone who can see your screen will see them too.") },
-            confirmButton = { Button(onClick = { vm.setReveal(true); confirm = false }) { Text("Show them") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep blurred") } },
-        )
-    }
-}
-
-/** A "Report" action for a person in the dynamic. */
-@Composable
-fun ReportPersonButton(userId: String, text: Boolean = false, vm: ProofViewModel = hiltViewModel(key = "proof-report")) {
-    var open by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val message by vm.message.collectAsStateWithLifecycle()
-    LaunchedEffect(message) {
-        message?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show(); vm.messageShown() }
-    }
-    if (text) {
-        androidx.compose.material3.TextButton(onClick = { open = true }) { androidx.compose.material3.Text("Report", color = androidx.compose.material3.MaterialTheme.colorScheme.primary) }
-    } else {
-        androidx.compose.material3.IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Flag, "Report") }
-    }
-    if (open) ReportDialog(photo = false, onDismiss = { open = false }, onSubmit = { r, d -> vm.report(userId, null, r, d); open = false })
-}

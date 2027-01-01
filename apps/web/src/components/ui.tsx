@@ -11,14 +11,12 @@ import {
   useId,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import { warmLook } from "../lib/design";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useMenu } from "../lib/menu";
 import { DynamicSwitcher } from "./DynamicSwitcher";
-import { useReadOnly } from "../lib/relationship";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -226,8 +224,8 @@ export function OverflowMenu({
 }
 
 /**
- * Where a page's "new" action goes: the header mounts a slot, and [Fab] puts its button there. Only the newest header
- * counts, so a dialog or sheet with its own header doesn't steal it.
+ * Where a page's "new" action went: the header still mounts these empty slots, which keep its spacing as it is. Only
+ * the newest header counts, so a dialog or sheet with its own header doesn't take them.
  */
 type Slots = { narrow: HTMLElement | null; wide: HTMLElement | null };
 let headerSlots: Slots = { narrow: null, wide: null };
@@ -236,12 +234,6 @@ function setHeaderSlot(which: keyof Slots, el: HTMLElement) {
   if (headerSlots[which] === el) return;
   headerSlots = { ...headerSlots, [which]: el };
   slotListeners.forEach((l) => l());
-}
-function useHeaderSlots() {
-  return useSyncExternalStore(
-    (l) => (slotListeners.add(l), () => slotListeners.delete(l)),
-    () => headerSlots,
-  );
 }
 /** Phones: in the top line with the header icons. Wider screens: beside the title. */
 function HeaderSlot({ wide }: { wide?: boolean }) {
@@ -252,79 +244,6 @@ function HeaderSlot({ wide }: { wide?: boolean }) {
         if (el) setHeaderSlot(wide ? "wide" : "narrow", el);
       }}
     />
-  );
-}
-
-/**
- * A page's way to start something new. It sits in the page header, as in the mockups: a + (or the given icon) on
- * phones, and a small labelled button on wider screens. Without a header it floats at the bottom right.
- */
-export function Fab({
-  icon,
-  label,
-  onClick,
-  extended = true,
-  className,
-  items,
-}: {
-  icon: string;
-  label: string;
-  onClick?(): void;
-  extended?: boolean;
-  className?: string;
-  /** When there's more than one kind of new thing (a task or a plan), + New opens a menu of them. */
-  items?: MenuItem[];
-}) {
-  const slots = useHeaderSlots();
-  // Every FAB starts something new, and nothing new goes into an ended dynamic.
-  if (useReadOnly()) return null;
-  const go = onClick ?? (() => {});
-  if (slots.narrow?.isConnected && slots.wide?.isConnected) {
-    const narrow = (open: boolean, toggle: () => void) => (
-      <IconButton
-        icon={icon === "edit" ? "add" : icon}
-        label={label}
-        aria-haspopup={items ? "menu" : undefined}
-        aria-expanded={items ? open : undefined}
-        onClick={items ? toggle : go}
-        className={cx("md:hidden", className)}
-      />
-    );
-    const wide = (open: boolean, toggle: () => void) => (
-      <button
-        type="button"
-        onClick={items ? toggle : go}
-        aria-label={label}
-        aria-haspopup={items ? "menu" : undefined}
-        aria-expanded={items ? open : undefined}
-        className={cx("state-layer inline-flex h-10 items-center gap-2 rounded-md border border-on-surface px-4 text-label-large text-on-surface", className)}
-      >
-        <Icon name="add" size={18} />
-        {/* Every page's button reads "New", so it never changes width between tabs (Jake). */}
-        New
-      </button>
-    );
-    return (
-      <>
-        {createPortal(items ? <PopMenu items={items} trigger={narrow} /> : narrow(false, go), slots.narrow)}
-        {createPortal(items ? <PopMenu items={items} trigger={wide} /> : wide(false, go), slots.wide)}
-      </>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={go}
-      aria-label={label}
-      className={cx(
-        "state-layer fixed right-4 bottom-[calc(84px+env(safe-area-inset-bottom))] in-data-nobar:bottom-[calc(16px+env(safe-area-inset-bottom))] z-20 inline-flex h-14 items-center gap-3 rounded-full bg-on-surface text-surface shadow-elev-2 md:right-8 md:bottom-8",
-        extended ? "px-4 pr-5" : "w-14 justify-center",
-        className,
-      )}
-    >
-      <Icon name={icon} />
-      {extended && <span className="text-label-large">{label}</span>}
-    </button>
   );
 }
 

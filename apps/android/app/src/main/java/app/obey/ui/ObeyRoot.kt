@@ -76,35 +76,23 @@ import androidx.compose.material.icons.outlined.FactCheck
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import app.obey.ui.common.LocalSafeWord
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.sp
@@ -118,7 +106,6 @@ import app.obey.ui.common.LocalFeatures
 import app.obey.auth.AuthState
 import app.obey.data.Session
 import app.obey.data.SessionState
-import androidx.compose.foundation.layout.Spacer
 import app.obey.ui.common.LoadingBox
 import app.obey.ui.notes.NoteEditorScreen
 import app.obey.ui.notes.NotesScreen
@@ -757,11 +744,11 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
         }
         composable<TaskHistoryRoute> { TaskHistoryScreen(onBack = { nav.popBackStack() }) }
         // Round 3: a panel over the page it was opened from, which stays drawn underneath (board 046).
-        if (app.obey.ui.theme.Design.warm) dialog<TaskEditorRoute>(
+        dialog<TaskEditorRoute>(
             dialogProperties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
             TaskEditorScreen(onDone = { nav.popBackStack() }, onNew = { nav.popBackStack(); onNewGrid() })
-        } else composable<TaskEditorRoute> { TaskEditorScreen(onDone = { nav.popBackStack() }, onKits = { nav.navigate(KitsRoute) }) }
+        }
         composable<NoteEditorRoute> {
             NoteEditorScreen(
                 onDone = { nav.popBackStack() },

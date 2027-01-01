@@ -4,16 +4,12 @@ import androidx.compose.ui.unit.sp
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.LockClock
-import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -224,15 +220,3 @@ fun eventText(e: ChastityEvent, wearer: String): Pair<String, String?> = when (e
     else -> (e.note ?: "Released") to null
 }
 
-/** For a consequence or reward: how much time it adds to or takes off their lock, or none. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun LockTimeField(label: String, value: Int?, onChange: (Int?) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChoiceChip(selected = value == null, onClick = { onChange(null) }, label = { Text("None") })
-            LOCK_TIME_CHOICES.forEach { m -> ChoiceChip(selected = value == m, onClick = { onChange(m) }, label = { Text(fmtMinutes(m)) }) }
-        }
-    }
-}

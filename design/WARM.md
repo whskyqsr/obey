@@ -2,8 +2,8 @@
 
 Round 3 (Dec 2026) is the app's design. It was built behind a preview switch and became the default in the
 switch-over PR (Jan 2027). This file is binding for every screen; `DESIGN.md` still holds the Letters rules, which now
-apply only to the Classic look's colours, fonts, icons and navigation (below). The old Letters page layouts are dead
-code behind `isWarm` / `Design.warm` (always true) and are being deleted in follow-up PRs with no visible change.
+apply only to the Classic look's colours, fonts, icons and navigation (below). The old Letters page layouts were
+deleted after the switch-over (Jan 2027), with no visible change.
 
 ## The spec
 
@@ -26,10 +26,10 @@ the raised +, the current sidebar), with the round 3 page layouts. It is one cho
 not a second copy of the old screens. So the switch-over PR keeps the Letters tokens, fonts, icons and navigation, and
 pages must not assume one navigation (back links, where + and Calendar live, Us or More).
 
-Two flags, on both platforms: `isWarm` (web) / `Design.warm` (Android) means the round 3 page layouts are on;
-`warmLook` / `Design.warmLook` means they wear round 3's look (colours, fonts, checkboxes, buttons, tab bar and
-sidebar). Classic is `isWarm && !warmLook`. Pages branch on `isWarm` only, for layout; anything that is style or
-navigation (theme, shell, `Diamond`, the kit's `Check`, button shapes, back arrow, widgets) branches on `warmLook`.
+Every page uses the round 3 layouts. One flag, on both platforms: `warmLook` (web) / `Design.warmLook` (Android)
+means they wear round 3's look (colours, fonts, checkboxes, buttons, tab bar and sidebar); Classic is `!warmLook`
+(`Design.classic`). Pages never branch for layout; anything that is style or navigation (theme, shell, `Diamond`, the
+kit's `Check`, button shapes, back arrow, widgets) branches on `warmLook`.
 Settings > Theme > Look sets it (`setLook` / `Design.setClassic`), per device, and reloads.
 
 ## Look
@@ -98,8 +98,8 @@ form as a Panel) and `screens/ConsequencesScreen.tsx` (a picker Panel, an assign
 ### Rules the design check enforces
 
 `node scripts/design-check.mjs` (in CI) checks round 3 screen files: web files under `apps/web/src/screens/`, Android
-files named `Warm*.kt`. So put new screens there, and in the live page just switch: `isWarm ? <XScreen /> : <old page>`
-(see `pages/Rewards.tsx`), or on Android call your `Warm*.kt` code from the screen when `Design.warm`.
+files named `Warm*.kt`. So put new screens there, and have the live page render them (see `pages/Rewards.tsx`, or on
+Android call your `Warm*.kt` code from the screen).
 In those files it fails on: raw colours (hex, `Color(0x…)`, `WarmGold`: use theme colours and the kit's `warn`), raw
 font sizes (`text-[13px]`, `13.sp`: use the kit type roles `text-page-title`, `text-stat`, `text-panel-title`,
 `text-group`, `text-row`, `text-row-sub`, `text-reading` (notes, protocols, descriptions), `text-field-label`, `text-meta`, or `KitType` on Android), raw corner sizes
@@ -113,8 +113,8 @@ The old design's shared parts fail in those files too: `OccurrenceRow`, `CountRi
 `ListItem`, `PillRow` and `Chip` on web. Use `ListRow`, `Check`, `Rows`/`rowSlice` and `Panel` instead. An old part
 that older screens still draw in round 3 hands over to its round 3 twin, and the check fails
 if the hand-over goes: Android `OccurrenceRow` → `ui/today/WarmOccurrenceRow.kt` (board 012: `ListRow` + `Check`, the
-5/8 box and +1; `dense` for the calendar's open day, board 056). Web `TaskRow` and `CountRing` still draw round 3
-themselves under `isWarm` (56px rows, the time line, the 5/8 box, +1).
+5/8 box and +1; `dense` for the calendar's open day, board 056). Web `TaskRow` and `CountRing` draw round 3
+themselves (56px rows, the time line, the 5/8 box, +1).
 
 ### Spacing, words and icons (Warm and Classic)
 
@@ -162,7 +162,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | build | done (Needs you cards per boards 029–030; desktop in two columns, boards 121/127) | done, not run on a device |
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo; finish, photo terms, count and send back are Panels (`screens/ActionPanels.tsx`), ritual runner restyled with a step timer | same (`today/WarmActionPanels.kt`), not run on a device |
 | Safe call | 041–043 | thread 3 | done | built; emulator check pending |
-| New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (a page on phones, a right drawer on desktop via `lib/taskForm.ts`, board 123); plan form is a Panel (`screens/PlanEditorScreen.tsx`: name, who / day / time / repeats chips, pickers under them); the clash sheet (050: all-at-once choice or one each, Keep / Move / Skip per task) and the plan view are Panels | type grid; task form as title + chips; plan form is a kit Panel (in `plans/Plans.kt`, under `Design.warm`); clash sheet is a Panel (board 050); the plan view is still a Letters dialog |
+| New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (a page on phones, a right drawer on desktop via `lib/taskForm.ts`, board 123); plan form is a Panel (`screens/PlanEditorScreen.tsx`: name, who / day / time / repeats chips, pickers under them); the clash sheet (050: all-at-once choice or one each, Keep / Move / Skip per task) and the plan view are Panels | type grid; task form as title + chips; plan form is a kit Panel (in `plans/Plans.kt`); clash sheet is a Panel (board 050); the plan view is still a Letters dialog |
 | All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures, due row, actions and comments (`screens/TaskPageParts.tsx`); history (`screens/TaskHistoryList.tsx`); the fix-an-entry dialog is still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures, due row, actions and comments (`tasks/WarmTaskDetail.kt`; count and place tasks keep the shared row); history (`WarmHistoryRows`); the fix-an-entry dialog is still Letters |
 | Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done as "Wide today, fitted" (picked Dec 31; `screens/WarmWeekDesk.tsx`) | week and month marks done; month plan lines run unbroken, one lane per long plan (up to 3), a dash for a short one, as on web; month overview still Letters rows |
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor and Adjust (board 066: − and + in fives) are Panels (board 065's "Ask me first" is decided against: Jake, Jan 1 2027, the points are the submissive's to spend as they want) | done on the kit; editor, Adjust (board 066) and spend-to-get-out are Panels |

@@ -48,7 +48,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Layers
 import app.obey.ui.common.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -61,10 +60,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import app.obey.ui.common.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -147,7 +144,7 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
     LaunchedEffect(Unit) { vm.done.collect { onDone() } }
 
     // Round 3 writes the title in its own line at the top, so nothing opens below it.
-    var panel by rememberSaveable { mutableStateOf(if (vm.isNew && !app.obey.ui.theme.Design.warm) Panel.Title else null) }
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     var howOften by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
@@ -165,12 +162,11 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
     val toggle = { p: Panel -> panel = if (panel == p) null else p }
 
     // Round 3 (board 046): the form is a panel over the page it was opened from.
-    val sheet = app.obey.ui.theme.Design.warm
     val body: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit = { padding ->
         when (val d = data) {
             Load.Loading -> LoadingBox(Modifier.padding(padding))
             is Load.Failed -> ErrorBox(d.message, vm::load, Modifier.padding(padding))
-            is Load.Ready -> Box(Modifier.padding(padding).then(if (sheet) Modifier.fillMaxWidth() else Modifier.fillMaxSize()), contentAlignment = Alignment.TopCenter) {
+            is Load.Ready -> Box(Modifier.padding(padding).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 // Points and what happens if it's missed stay a Dominant's.
                 val features = LocalFeatures.current.let { if (vm.own) it.copy(points = false, consequences = false) else it }
                 val members = d.value.members
@@ -472,85 +468,37 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
             }
         }
     }
-    if (sheet) {
-        val restored by vm.restored.collectAsStateWithLifecycle()
-        val original = (data as? Load.Ready)?.value?.original
-        WarmEditorFrame(
-            title = when {
-                vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
-                vm.approving(original) -> "Suggested task"
-                else -> "Edit task"
-            },
-            onClose = onDone,
-            onNew = onNew?.takeIf { vm.fromNew },
-            snackbar = snackbar,
-            footer = {
-                val d = data
-                if (d is Load.Ready) {
-                    val mine = form.assigneeId == vm.myId
-                    val who = d.value.members.firstOrNull { it.userId == form.assigneeId }?.displayName ?: "them"
-                    app.obey.ui.kit.PrimaryButton(
-                        when {
-                            vm.approving(d.value.original) -> "Approve"
-                            !vm.isNew -> "Save"
-                            vm.asking(null) -> "Suggest it"
-                            mine || d.value.members.size == 1 -> "Add"
-                            else -> "Give to $who"
-                        },
-                        onClick = vm::save,
-                        busy = busy,
-                    )
-                    if (restored) app.obey.ui.kit.TextAction("Start over", onClick = vm::startOver)
-                }
-            },
-        ) { body(androidx.compose.foundation.layout.PaddingValues()) }
-    } else Scaffold(
-        topBar = {
-            // A hand-made bar, so it has to keep clear of the status bar itself (TopAppBar does this on its own).
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    TextButton(onClick = onDone) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                val original = (data as? Load.Ready)?.value?.original
-                Text(
-                    when {
-                        vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
-                        vm.approving(original) -> "Suggested task"
-                        else -> "Edit task"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (vm.isNew && onKits != null && !vm.own) IconButton(onClick = onKits) { Icon(Icons.Outlined.Layers, "Start from a kit") }
-                }
-            }
+    val restored by vm.restored.collectAsStateWithLifecycle()
+    val original = (data as? Load.Ready)?.value?.original
+    WarmEditorFrame(
+        title = when {
+            vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
+            vm.approving(original) -> "Suggested task"
+            else -> "Edit task"
         },
-        bottomBar = {
+        onClose = onDone,
+        onNew = onNew?.takeIf { vm.fromNew },
+        snackbar = snackbar,
+        footer = {
             val d = data
             if (d is Load.Ready) {
                 val mine = form.assigneeId == vm.myId
                 val who = d.value.members.firstOrNull { it.userId == form.assigneeId }?.displayName ?: "them"
-                Button(
+                app.obey.ui.kit.PrimaryButton(
+                    when {
+                        vm.approving(d.value.original) -> "Approve"
+                        !vm.isNew -> "Save"
+                        vm.asking(null) -> "Suggest it"
+                        mine || d.value.members.size == 1 -> "Add"
+                        else -> "Give to $who"
+                    },
                     onClick = vm::save,
-                    enabled = !busy,
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).height(52.dp),
-                ) {
-                    Text(
-                        when {
-                            vm.approving(d.value.original) -> "Approve"
-                            !vm.isNew -> "Save"
-                            vm.asking(null) -> "Suggest it"
-                            mine || d.value.members.size == 1 -> "Add it"
-                            else -> "Give to $who"
-                        },
-                    )
-                }
+                    busy = busy,
+                )
+                if (restored) app.obey.ui.kit.TextAction("Start over", onClick = vm::startOver)
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding -> body(padding) }
+    ) { body(androidx.compose.foundation.layout.PaddingValues()) }
 
     if (howOften) {
         ModalBottomSheet(onDismissRequest = { howOften = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -772,19 +720,6 @@ private fun graceLabel(g: Grace, allDay: Boolean) = when (g) {
     Grace.Hour -> "1 hour late"
     Grace.Midnight -> "Midnight"
     Grace.Custom -> "Other"
-}
-
-@Composable
-fun LabeledSwitch(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
 }
 
 @Composable
