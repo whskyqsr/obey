@@ -21,6 +21,12 @@ import { MoreTimePanel, TaskPanel } from "./TaskPanel";
 import { WholeDayContext } from "./DayRescheduleSheet";
 
 /** Where a row opens its task. Today's wide layout points it at the side panel instead of the task page. */
+/**
+ * Desktop Today's rows (boards 121, 127): one line, the time once at the row's end in full ("9:00 PM"), where the
+ * phone (board 012) puts it under the name and again, short, at the end.
+ */
+export const DeskRows = createContext(false);
+
 export const RowLink = createContext<
   ((taskId: string) => { to: string; params?: Record<string, string>; search?: Record<string, string>; current?: boolean }) | null
 >(null);
@@ -80,6 +86,7 @@ export function TaskRow({
   // Mounted from the first tap on, so the sheets it opens (Done with a photo, a ritual) outlive the panel itself.
   const [panelUsed, setPanelUsed] = useState(false);
   const wholeDay = useContext(WholeDayContext);
+  const desk = useContext(DeskRows) && isWarm && !compact;
   const mine = o.assigneeId === me.user.id;
   // Someone still staying at a place past the deadline got there in time.
   const overdue = isOverdue(o) && !o.arrivedAt;
@@ -110,9 +117,9 @@ export function TaskRow({
     placed ? placeLine(o, placeOf(o.placeId)) : null,
     o.status === "missed" && !counted && !o.leftAt ? "Missed" : overdue ? "Overdue" : null,
     // Today's time sits at the row's end, as in the mockups; other days keep the date here.
-    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : isWarm && !counted && !compact ? when : null,
+    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : isWarm && !counted && !compact && !desk ? when : null,
     // Board 012: "10:30 PM · 4 steps".
-    isWarm && !compact && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
+    isWarm && !compact && !desk && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
     o.status === "submitted" ? "waiting for approval" : null,
     o.status === "excused" ? "excused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
@@ -179,7 +186,7 @@ export function TaskRow({
         className={cx(
           "group/row state-layer state-row flex items-center gap-2 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
           // Round 3 rows are the kit's ListRow height (board 012): 56px, taller only for a second line.
-          isWarm ? (compact ? "min-h-10" : "min-h-14 py-1") : compact ? "min-h-11 py-1" : "min-h-16 py-1",
+          isWarm ? (compact ? "min-h-10" : desk ? "min-h-12" : "min-h-14 py-1") : compact ? "min-h-11 py-1" : "min-h-16 py-1",
           !swipe.dx && "transition-transform",
           // In the calendar's open day the row sits on the day's own wash (board 056).
           isWarm ? cx("px-1.5", compact && !swipe.dx ? "bg-transparent" : "bg-surface-container-lowest") : "bg-surface pr-1 pl-0",
@@ -309,11 +316,11 @@ export function TaskRow({
           </button>
         )}
         {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(isWarm && counted) && (
-          <span className={cx("px-1 tabular-nums", isWarm ? cx("text-row-sub", !compact && "font-semibold") : "text-body-medium", missed ? "text-error" : isWarm && compact ? "text-outline" : "text-on-surface-variant")}>
-            {isWarm && !compact && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
+          <span className={cx("px-1 tabular-nums", isWarm ? cx("text-row-sub", !compact && !desk && "font-semibold") : "text-body-medium", missed ? "text-error" : isWarm && (compact || desk) ? "text-outline" : "text-on-surface-variant")}>
+            {isWarm && !compact && !desk && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
           </span>
         )}
-        {features.points && !compact && o.points !== 0 && (
+        {features.points && !compact && !desk && o.points !== 0 && (
           <span className="min-w-9 px-1 text-right text-label-medium text-outline tabular-nums max-md:hidden">
             {o.points > 0 ? `+${o.points}` : o.points}
             {counted && o.countPer === "count" ? " each" : ""}
