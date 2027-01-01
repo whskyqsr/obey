@@ -174,7 +174,7 @@ function LettersLimitsPage() {
       {list.isLoading && <Loading />}
       {list.error && <ErrorBox error={list.error} onRetry={() => list.refetch()} />}
       {data && mine && (
-        <div className="flex max-w-3xl flex-col gap-6 px-4 pb-12 md:px-6">
+        <div className={cx("flex flex-col gap-6 px-4 pb-12 md:px-6", !isWarm && "max-w-3xl")}>
           {!mine.finishedAt && (
             <div>
               <Button onClick={() => edit(mine.fromProfile ? items0(data) : undefined)}>
@@ -309,7 +309,7 @@ function LettersLimitsEditPage() {
   const step = item ? inCategory.indexOf(item) + 1 : 0;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pt-3 pb-8 md:px-6 md:pt-6">
+    <div className={cx("flex min-h-dvh w-full flex-col px-4 pt-3 pb-8 md:px-6 md:pt-6", !isWarm && "mx-auto max-w-2xl")}>
       <div className="-mx-2 flex items-center gap-1">
         <div className="min-w-0 flex-1">
           <BackLink label="Limits" onClick={back} />
@@ -535,7 +535,7 @@ function LettersLimitsProfilePage() {
   const step = item ? inCategory.indexOf(item) + 1 : 0;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pt-3 pb-8 md:px-6 md:pt-6">
+    <div className={cx("flex min-h-dvh w-full flex-col px-4 pt-3 pb-8 md:px-6 md:pt-6", !isWarm && "mx-auto max-w-2xl")}>
       <div className="-mx-2">
         <BackLink label="Settings" onClick={leave} />
       </div>

@@ -189,7 +189,7 @@ function NotePage({ note, inline }: { note?: Note; inline?: boolean }) {
   ];
 
   return (
-    <div className={cx("pb-6", !inline && "lg:max-w-3xl")}>
+    <div className="pb-6">
       <Top
         inline={inline}
         eyebrow={<span className="text-primary">{eyebrow}</span>}
@@ -331,7 +331,7 @@ function JournalEntry({ note, inline }: { note?: Note; inline?: boolean }) {
       }),
     );
   return (
-    <div className={cx("pb-6", !inline && "lg:max-w-3xl")}>
+    <div className="pb-6">
       <Top
         inline={inline}
         eyebrow={meta}
@@ -400,7 +400,7 @@ function JournalWrite({ note, onDone }: { note?: Note; onDone(): void }) {
   const day = fmtDate(localDateOf(note ? new Date(note.createdAt) : new Date()), { weekday: "short", month: "short", day: "numeric" });
   const reader = partners[0]?.displayName;
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <div className="flex items-center gap-2 px-2 pt-3 md:px-4 md:pt-6">
         <IconButton icon="close" label="Close" onClick={close} />
         <div className="flex-1" />

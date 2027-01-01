@@ -79,7 +79,7 @@ export function SettingsPage({ section }: { section?: SettingsSection }) {
   return (
     <>
       <SubHeader title={label} back="Settings" onBack={back} />
-      <div className="max-w-2xl px-4 pb-10 md:px-6">
+      <div className={cx("px-4 pb-10 md:px-6", !isWarm && "max-w-2xl")}>
         <SectionBody section={section} />
       </div>
     </>
@@ -90,7 +90,7 @@ function WideSettings({ section }: { section: SettingsSection }) {
   const navigate = useNavigate();
   const { me } = useRel();
   return (
-    <div className="flex gap-16 px-10 pt-10 pb-16">
+    <div className={cx("flex gap-16 pt-10 pb-16", isWarm ? "px-4 md:px-6" : "px-10")}>
       <nav className="w-64 shrink-0">
         <h1 className="mb-6 font-serif text-[64px] leading-none tracking-[-0.01em] text-on-surface">Settings</h1>
         <ul className="flex flex-col gap-0.5">
@@ -156,7 +156,7 @@ function SettingsList() {
   return (
     <>
       <SubHeader title="Settings" back="Us" onBack={back} />
-      <div className="max-w-2xl px-4 pb-10 md:px-6">
+      <div className={cx("px-4 pb-10 md:px-6", !isWarm && "max-w-2xl")}>
         <Eyebrow>You</Eyebrow>
         <Rows>
           <ValueRow label="Name, photo, email" value={me.user.displayName} to="/settings/you" />

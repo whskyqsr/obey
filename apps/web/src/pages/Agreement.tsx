@@ -1,4 +1,5 @@
 import { isWarm } from "../lib/design";
+import { cx } from "../components/ui";
 import { AgreementScreen } from "../screens/AgreementScreen";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -69,7 +70,7 @@ function LettersAgreementPage() {
         subtitle={current ? `Version ${current.number} is in force, agreed ${day(current.agreedAt!)}.` : proposal ? "Nothing agreed yet." : "Not written yet."}
         tools={(current || proposal) && <IconButton icon="history" label="Versions" onClick={() => setView({ kind: "versions" })} />}
       />
-      <div className="flex max-w-3xl flex-col gap-8 px-4 pb-12 md:px-6">
+      <div className={cx("flex flex-col gap-8 px-4 pb-12 md:px-6", !isWarm && "max-w-3xl")}>
         {proposal && <ProposalBanner v={proposal} current={current} onRead={() => setView({ kind: "review" })} onEdit={() => setEditing("edit")} />}
         {proposal && current && <WhatChanged v={proposal} onReadAll={() => setView({ kind: "review" })} />}
         {current && !proposal && drift.length > 0 && <DriftNote drift={drift} onPropose={readOnly ? undefined : () => setEditing("edit")} />}
@@ -360,7 +361,7 @@ function Review({ v, current, onBack, onEdit }: { v: AgreementVersion; current: 
 /** A page under Agreement: "‹ Agreement", a serif title and a line under it. */
 function SubPage({ back, onBack, title, subtitle, children }: { back: string; onBack(): void; title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <div className="flex max-w-3xl flex-col px-4 pt-3 pb-12 md:px-6 md:pt-6">
+    <div className={cx("flex flex-col px-4 pt-3 pb-12 md:px-6 md:pt-6", !isWarm && "max-w-3xl")}>
       <div className="-mx-2">
         <BackLink label={back} onClick={onBack} />
       </div>
@@ -590,7 +591,7 @@ function Editor({
       },
     );
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
+    <div className={cx("flex w-full flex-col", !isWarm && "mx-auto max-w-3xl")}>
       <div className="grid h-16 grid-cols-[1fr_auto_1fr] items-center px-4 md:px-6">
         <button type="button" onClick={onClose} className="justify-self-start text-body-large text-on-surface-variant">
           Cancel

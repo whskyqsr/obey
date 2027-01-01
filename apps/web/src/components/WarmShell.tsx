@@ -11,6 +11,7 @@ import { InviteSheet } from "../pages/Dynamic";
 import { SafeCallBanner, SafeWordSheet } from "./SafeCall";
 import { SwapDialog, swapPartner } from "./RoleSwap";
 import { Dialog, Icon, cx } from "./ui";
+import { pageWidth } from "../lib/design";
 
 /**
  * Round 3 ("Warm") app frame, behind the preview switch. Phones get a tab bar (Today, Calendar, +, Rewards, More);
@@ -277,7 +278,8 @@ export function WarmShell() {
         </nav>
 
         <main className={cx(place ? "pb-32" : "pb-10", "md:pb-10 md:pl-60")}>
-          <div className={cx("mx-auto", pathname === "/" ? "max-w-5xl xl:max-w-none" : pathname.startsWith("/notes") || pathname === "/journal" || pathname === "/rewards" || pathname === "/calendar" ? "max-w-5xl lg:max-w-none" : "max-w-5xl")}>
+          {/* The shell decides how wide a page runs (WARM.md "Page width"); pages never cap themselves. */}
+          <div className={pageWidth(pathname) === "wide" ? "max-w-none" : "max-w-3xl"}>
             {rel.endedAt && (
               <div className="mx-4 flex min-h-12 items-center gap-3 border-b border-outline-variant text-body-medium text-on-surface-variant md:mx-6">
                 <Icon name="inventory_2" size={20} className="shrink-0" />

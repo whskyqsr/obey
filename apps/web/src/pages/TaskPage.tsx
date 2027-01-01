@@ -13,7 +13,7 @@ import { SuggestionCard } from "../components/NeedsYou";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
 import { isWarm } from "../lib/design";
-import { TaskFigures, WeekChecks, taskEyebrow } from "../screens/TaskPageParts";
+import { TaskFigures, WarmComments, WeekChecks, taskEyebrow } from "../screens/TaskPageParts";
 
 function useTask(taskId: string) {
   const { rel } = useRel();
@@ -105,7 +105,7 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
         {menu.length > 0 && <OverflowMenu items={menu} />}
         {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
       </header>
-      <div className="flex max-w-3xl flex-col px-4 pb-10 md:px-6 lg:px-16">
+      <div className={cx("flex flex-col px-4 pb-10 md:px-6", !isWarm && "max-w-3xl lg:px-16")}>
         {isWarm ? (
           <>
             <p className="mt-4 text-meta font-semibold tracking-wide text-primary uppercase">
@@ -144,15 +144,30 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
         )}
         {query.isLoading && <Loading />}
         {query.data && !current.length && !task.pausedAt && !task.suggested && <p className="mt-4 text-body-large text-on-surface-variant">Nothing due in the next week.</p>}
-        <div className="mt-2 flex flex-col divide-y divide-outline-variant">
-          {current.map((o) => (
-            <OccurrenceCard key={o.id} o={o} plain linkTask={false} />
+        <div className={cx("mt-2 flex flex-col", !isWarm && "divide-y divide-outline-variant")}>
+          {current.map((o, i) => (
+            <OccurrenceCard
+              key={o.id}
+              o={o}
+              plain
+              linkTask={false}
+              afterDue={
+                // Round 3 (board 052): the week and the figures sit under the first due row, above its actions.
+                isWarm && i === 0 && !task.suggested ? (
+                  <>
+                    <WeekChecks taskId={task.id} />
+                    {s && <TaskFigures s={s} />}
+                  </>
+                ) : undefined
+              }
+            />
           ))}
         </div>
+        {isWarm && current[0] && !task.suggested && <WarmComments o={current[0]} />}
 
-        {!task.suggested && (isWarm ? <WeekChecks taskId={task.id} /> : <ThisWeek taskId={task.id} />)}
-
-        {s && !task.suggested && isWarm && <TaskFigures s={s} />}
+        {!task.suggested && !isWarm && <ThisWeek taskId={task.id} />}
+        {!task.suggested && isWarm && !current.length && <WeekChecks taskId={task.id} />}
+        {s && !task.suggested && isWarm && !current.length && <TaskFigures s={s} />}
         {s && !task.suggested && !isWarm && (
           <dl className="mt-8 grid grid-cols-3 gap-4">
             <Stat label="done" value={s.rate === null ? "–" : `${Math.round(s.rate * 100)}%`} sub={`${s.done} of ${s.done + s.missed}`} />
@@ -223,14 +238,14 @@ export function TaskHistoryPage({ taskId }: { taskId: string }) {
   const back = useBack(() => navigate({ to: "/tasks/$taskId", params: { taskId } }));
   if (gate) return gate;
   return (
-    <div className="flex flex-col px-4 pb-10 md:px-6 lg:px-16">
+    <div className={cx("flex flex-col px-4 pb-10 md:px-6", !isWarm && "lg:px-16")}>
       <header className="flex min-h-10 items-center gap-1 pt-3 md:pt-6">
         <div className="min-w-0 flex-1">
           <BackLink label={task!.title} onClick={back} />
         </div>
       </header>
-      <h1 className="mt-4 mb-4 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">History</h1>
-      <div className="max-w-3xl">
+      <h1 className={isWarm ? "mt-4 mb-4 font-serif text-page-title text-on-surface" : "mt-4 mb-4 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]"}>History</h1>
+      <div className={isWarm ? "-mx-4 md:-mx-6" : "max-w-3xl"}>
         <TaskHistory taskId={taskId} />
       </div>
     </div>
