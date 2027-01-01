@@ -30,9 +30,11 @@ tap Change
 shot sub-mood-change
 # Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
 user dom
-tapc with Kitten
-wait 1
-shot dom-dynamic
+tapl More
+scroll
+scroll
+tap Settings
+tap Your dynamic
 scroll
 scroll
 tap Mood check-ins
