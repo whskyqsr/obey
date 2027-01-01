@@ -238,7 +238,7 @@ fun UpcomingScreen(
                 if (view == CalendarView.Month) anchor.format(DateTimeFormatter.ofPattern("MMMM yyyy")) else range,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
             )
             if (!warm && (state as? Load.Ready)?.value?.events?.isNotEmpty() == true) {
                 PlanLegend(session?.relationship, session?.userId, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))

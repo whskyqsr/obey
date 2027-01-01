@@ -14,8 +14,9 @@ fun parseInstant(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
 fun Instant.local(): ZonedDateTime = atZone(ZoneId.systemDefault())
 
 private val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM")
-private val dateTimeFmt = DateTimeFormatter.ofPattern("EEE d MMM, ")
+// "Fri, Jan 1", as on the web and in the round 3 boards.
+private val dateFmt = DateTimeFormatter.ofPattern("EEE, MMM d")
+private val dateTimeFmt = DateTimeFormatter.ofPattern("EEE, MMM d, ")
 
 /** All-day tasks are due at 23:59:59 local time; show "all day" rather than 23:59. */
 private fun ZonedDateTime.timeLabel(): String =
@@ -26,7 +27,7 @@ fun formatClock(hhmm: String): String = java.time.LocalTime.parse(hhmm).format(t
 
 fun formatTime(iso: String): String = parseInstant(iso).local().timeLabel().replaceFirstChar { it.uppercase() }
 
-/** "Today 18:00", "Tomorrow 09:00", "Mon 3 Nov, 18:00". */
+/** "Today 18:00", "Tomorrow 09:00", "Mon, Nov 3, 6:00 PM". */
 fun formatDue(iso: String, today: LocalDate = LocalDate.now()): String {
     val z = parseInstant(iso).local()
     val d = z.toLocalDate()

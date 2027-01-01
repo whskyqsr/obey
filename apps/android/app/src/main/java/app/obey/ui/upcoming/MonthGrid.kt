@@ -124,10 +124,20 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, rel: R
                             }
                         }
                         if (app.obey.ui.theme.Design.warm) {
-                            Column(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                lanes.forEach { lane ->
+                            // A short plan (dinner, a call) is a dash centred under the day, in the first lane the long
+                                // plans leave free, so it lines up with them and doesn't make its week taller.
+                                val short = plans.firstOrNull { !it.isLong }
+                                var shortShown = false
+                                val dash: @Composable (app.obey.api.CalendarEvent) -> Unit = { e ->
+                                    Box(Modifier.fillMaxWidth().height(3.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.width(16.dp).height(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(app.obey.ui.plans.planTone(e, rel).dot))
+                                    }
+                                }
+                                Column(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    lanes.forEach { lane ->
                                     val e = lane.firstOrNull { it.covers(d) }
-                                    if (e == null) Spacer(Modifier.height(3.dp)) else {
+                                    if (e == null && short != null && !shortShown) { shortShown = true; dash(short) }
+                                    else if (e == null) Spacer(Modifier.height(3.dp)) else {
                                         val first = e.firstDay() >= d
                                         val last = e.lastDay() <= d
                                         val shape = androidx.compose.foundation.shape.RoundedCornerShape(
@@ -137,10 +147,7 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, rel: R
                                         Box(Modifier.fillMaxWidth().padding(start = if (first) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).height(3.dp).clip(shape).background(app.obey.ui.plans.planTone(e, rel).dot))
                                     }
                                 }
-                                // A short plan (dinner, a call): a dash under the day.
-                                plans.firstOrNull { !it.isLong }?.let { e ->
-                                    Box(Modifier.width(16.dp).height(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(app.obey.ui.plans.planTone(e, rel).dot))
-                                }
+                                    if (lanes.isEmpty() || (short != null && !shortShown)) { if (short != null) dash(short) else Spacer(Modifier.height(3.dp)) }
                             }
                         }
                     }
