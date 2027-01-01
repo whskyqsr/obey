@@ -224,4 +224,18 @@ describe("mood check-ins", () => {
     expect(asks(before)).toHaveLength(0);
     expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBeNull();
   });
+
+  it("the partner sees what's open for them, whether they've answered it, and when the next one is", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z"); // 8:00 in New York
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00", "21:00"], timezone: "America/New_York" });
+    const theirs = async () => ((await dom.get(`/relationships/${relId}/mood-checkins`)).body.settings as { userId: string; open: string | null; openAnswered: boolean; nextAt: string | null }[]).find((s) => s.userId === subId)!;
+    expect(await theirs()).toMatchObject({ open: null, openAnswered: false, nextAt: "2026-12-29T14:00:00.000Z" });
+    ctx.clock.now = new Date("2026-12-29T14:30:00Z"); // 9:30
+    expect(await theirs()).toMatchObject({ open: "09:00", openAnswered: false, nextAt: "2026-12-30T02:00:00.000Z" });
+    await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 4, energy: 2, timezone: "America/New_York" });
+    expect(await theirs()).toMatchObject({ open: "09:00", openAnswered: true });
+    ctx.clock.now = new Date("2026-12-30T03:00:00Z"); // 10 PM: the evening one, next is tomorrow morning
+    expect(await theirs()).toMatchObject({ open: "21:00", openAnswered: false, nextAt: "2026-12-30T14:00:00.000Z" });
+  });
 });

@@ -22,7 +22,7 @@ import { isWarm } from "../lib/design";
 import { Check, Tile } from "../components/kit";
 import { useOpenTaskForm } from "../lib/taskForm";
 import { SetupCard } from "../screens/SetupCard";
-import { MoodAskCard, MoodHeaderButton, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
+import { MoodAskCard, MoodHeaderButton, MoodNeedsYou, PartnerCard } from "../screens/MoodCheckinScreen";
 import { planTone } from "../lib/planColors";
 import { addDays, fmtDate, fmtTime, isAllDayDue, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
@@ -122,7 +122,10 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
   };
   // Desktop with nothing for the left column (board 127): the day's lists take both columns instead of leaving one empty.
   const quiet = wide && needs.count === 0 && !next;
-  const partnerNext = theirToday.filter((o) => o.status === "pending").sort((x, y) => x.dueAt.localeCompare(y.dueAt))[0];
+  // Their next task still to come; an overdue one only when nothing else is left.
+  const theirPending = theirToday.filter((o) => o.status === "pending").sort((x, y) => x.dueAt.localeCompare(y.dueAt));
+  const nowIso = new Date().toISOString();
+  const partnerNext = theirPending.find((o) => isAllDayDue(o.dueAt) || o.dueAt > nowIso) ?? theirPending[0];
 
   if (isWarm)
     return (
@@ -166,7 +169,15 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                   </div>
                 )}
                 {/* The partner's latest mood and energy, always near the top (Jake, Jan 1 2027). */}
-                <PartnerMoodCard />
+                <PartnerCard
+                  task={
+                    isDom && !solo && partner && occ.data
+                      ? partnerNext
+                        ? { title: partnerNext.title, at: isAllDayDue(partnerNext.dueAt) ? "Today" : fmtTime(partnerNext.dueAt) }
+                        : "none"
+                      : undefined
+                  }
+                />
                 {/* My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it. */}
                 <MoodAskCard />
                 {/* The setup list (boards 003–008) or "hasn't joined yet" (011). */}
@@ -181,23 +192,6 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                 <SceneCards />
                 {isDom && !rel.endedAt && <MoodNeedsYou />}
                 {isDom && !rel.endedAt && <TodayInbox />}
-                {quiet && isDom && !solo && partner && occ.data && !rel.endedAt && (
-                  <div className="px-5 pb-5 md:px-6">
-                    <Tile className="flex items-center gap-3 px-4 py-3.5">
-                      <Icon name="check_circle" size={22} className="text-primary" />
-                      <p className="min-w-0 flex-1 truncate text-row text-on-surface">
-                        <span className="font-semibold">Nothing needs you</span>
-                        {partnerNext && (
-                          <span className="text-outline">
-                            {" "}
-                            · {memberName(partner.userId)}&apos;s next is {partnerNext.title}
-                            {isAllDayDue(partnerNext.dueAt) ? "" : ` at ${fmtTime(partnerNext.dueAt)}`}.
-                          </span>
-                        )}
-                      </p>
-                    </Tile>
-                  </div>
-                )}
                 {next && <NextUp o={next} />}
                 {!isDom && !rel.endedAt && <TodayInbox />}
                 <KitPrompt />

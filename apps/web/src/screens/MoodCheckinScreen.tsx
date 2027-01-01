@@ -314,46 +314,82 @@ export function MoodAskCard() {
   return null;
 }
 
+/** "at 12:00 PM", "tomorrow at 9:00 AM" or "Mon at 9:00 AM", for the next check-in. */
+function nextWhen(iso: string) {
+  const at = new Date(iso);
+  const t = fmtClock(at.toTimeString().slice(0, 5));
+  const d = localDateOf(at);
+  if (d === today()) return `at ${t}`;
+  const tm = new Date();
+  tm.setDate(tm.getDate() + 1);
+  return d === localDateOf(tm) ? `tomorrow at ${t}` : `${fmtDate(d, { weekday: "short" })} at ${t}`;
+}
+
 /**
- * The partner's latest mood and energy, near the top of Today whatever the day (Jake, Jan 1 2027: "a quick little
- * insight to how she's feeling"). One line each, quieter when it's from before today; a line saying there's none yet
- * while check-ins are on. A low one that's waiting in my Needs you leaves its note to that card. Tapping opens the chart.
+ * The partner at a glance, near the top of Today (Jake, Jan 1 2027): their latest mood and energy as icons with labels,
+ * then, for a Dominant, their next task, in one card that replaced the mood line and "Nothing needs you". Before today's
+ * answer it says when they're asked next, or that one is open and not answered yet. A low one that's waiting in my
+ * Needs you leaves its note to that card. The mood opens the chart.
  */
-export function PartnerMoodCard() {
+export function PartnerCard({ task }: { task?: { title: string; at: string } | "none" }) {
   const { rel, me, isDom, memberName } = useRel();
   const navigate = useNavigate();
   const q = useMoodCheckins(rel.id, 30);
-  if (!q.data || rel.endedAt) return null;
-  const people = rel.members.filter(
-    (m) => m.userId !== me.user.id && (q.data.settings.some((s) => s.userId === m.userId) || q.data.recent.some((a) => a.userId === m.userId)),
-  );
-  if (!people.length) return null;
+  if (rel.endedAt) return null;
+  const data = q.data;
+  const people = data
+    ? rel.members.filter((m) => m.userId !== me.user.id && (data.settings.some((s) => s.userId === m.userId) || data.recent.some((a) => a.userId === m.userId)))
+    : [];
+  if (!people.length && !task) return null;
   const open = () => void navigate({ to: "/mood" });
+  const moods = people.map((m, i) => {
+    const latest = data!.recent.find((a) => a.userId === m.userId);
+    const setting = data!.settings.find((s) => s.userId === m.userId);
+    const who = memberName(m.userId);
+    const answeredToday = latest && localDateOf(new Date(latest.createdAt)) === today();
+    if (latest && (answeredToday || !setting))
+      return (
+        <MoodLine
+          key={m.userId}
+          divided={i > 0}
+          answer={latest}
+          who={who}
+          quiet={!answeredToday}
+          hideNote={isDom && latest.mood <= 2 && !latest.seen}
+          onClick={open}
+        />
+      );
+    const waiting = setting?.open && !setting.openAnswered;
+    const title = waiting ? "No answer yet" : "Not checked in yet";
+    const sub = waiting
+      ? [`Asked at ${fmtClock(setting.open!)}`, setting.nextAt && `next ${nextWhen(setting.nextAt)}`].filter(Boolean).join(" · ")
+      : setting?.nextAt
+        ? `Next check-in ${nextWhen(setting.nextAt)}`
+        : "";
+    return (
+      <button key={m.userId} type="button" onClick={open} aria-label={`${who}: ${title}`} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
+        <span className="flex w-[100px] shrink-0 justify-center">
+          <Icon name="sentiment_neutral" size={28} className="text-outline" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-row text-on-surface">{people.length > 1 ? `${who}: ${title.toLowerCase()}` : title}</span>
+          {sub && <span className="block text-row-sub text-outline">{sub}</span>}
+        </span>
+        <Icon name="chevron_right" size={20} className="shrink-0 text-outline" />
+      </button>
+    );
+  });
   return (
     <div className="mx-4 mb-6 md:mx-6">
       <Tile>
-        {people.map((m, i) => {
-          const latest = q.data.recent.find((a) => a.userId === m.userId);
-          if (!latest)
-            return (
-              <button key={m.userId} type="button" onClick={open} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
-                <Icon name="sentiment_neutral" size={22} className="shrink-0 text-outline" />
-                <span className="min-w-0 flex-1 truncate text-row text-on-surface-variant">No check-ins from {m.displayName} yet</span>
-              </button>
-            );
-          const inNeedsYou = isDom && latest.mood <= 2 && !latest.seen;
-          return (
-            <MoodLine
-              key={m.userId}
-              divided={i > 0}
-              answer={latest}
-              who={memberName(m.userId)}
-              quiet={localDateOf(new Date(latest.createdAt)) !== today()}
-              hideNote={inNeedsYou}
-              onClick={open}
-            />
-          );
-        })}
+        {moods}
+        {task && (
+          <div className={cx("flex items-center gap-3 px-4 py-3", moods.length > 0 && "border-t border-outline-variant")}>
+            <span className="w-[92px] shrink-0 text-row-sub text-outline">Next task</span>
+            <span className="min-w-0 flex-1 truncate text-row text-on-surface">{task === "none" ? "Nothing left today" : task.title}</span>
+            <span className="shrink-0 text-row-sub text-outline">{task === "none" ? "All done" : task.at}</span>
+          </div>
+        )}
       </Tile>
     </div>
   );

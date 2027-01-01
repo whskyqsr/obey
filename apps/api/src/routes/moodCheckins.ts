@@ -95,6 +95,23 @@ export function earlySlot(s: Pick<Row, "times" | "days" | "timezone"> & { skip?:
   return null;
 }
 
+/** When the next check-in after [now] is asked, within a week; times in `skip` aren't asked. */
+export function nextSlotAt(s: Pick<Row, "times" | "days" | "timezone"> & { skip?: string[] | null }, now: Date): Date | null {
+  const here = DateTime.fromJSDate(now).setZone(safeZone(s.timezone));
+  const times = [...new Set(s.times)].sort();
+  for (let d = 0; d <= 7; d++) {
+    const day = here.plus({ days: d });
+    if (s.days && !s.days.includes(day.weekday % 7)) continue;
+    const date = day.toFormat("yyyy-MM-dd");
+    for (const t of times) {
+      const at = day.set({ hour: Number(t.slice(0, 2)), minute: Number(t.slice(3, 5)), second: 0, millisecond: 0 });
+      if (at <= here || s.skip?.includes(`${date} ${t}`)) continue;
+      return at.toJSDate();
+    }
+  }
+  return null;
+}
+
 const settingDto = (r: Row): MoodCheckinSetting => ({
   userId: r.userId,
   on: true,
@@ -105,6 +122,9 @@ const settingDto = (r: Row): MoodCheckinSetting => ({
   timezone: r.timezone,
   // Whose clock the times follow: theirs once their own app has reported it, else the Dominant's who set it up.
   zoneOf: r.ownZone ? r.userId : (r.setBy ?? r.userId),
+  open: null,
+  openAnswered: false,
+  nextAt: null,
 });
 
 /** A valid IANA zone, or null. */
@@ -173,7 +193,18 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       .select({ alerts: memberships.moodAlerts })
       .from(memberships)
       .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
-    return { settings: settings.map(settingDto), alerts: me?.alerts ?? "all", due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
+    const now = deps.now();
+    const withAsks = settings.map((s): MoodCheckinSetting => {
+      const open = dueSlot(s, now);
+      const next = nextSlotAt(s, now);
+      return {
+        ...settingDto(s),
+        open: open?.slot ?? null,
+        openAnswered: !!open && recent.some((a) => a.userId === s.userId && a.date === open.date && a.slot === open.slot),
+        nextAt: next?.toISOString() ?? null,
+      };
+    });
+    return { settings: withAsks, alerts: me?.alerts ?? "all", due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
   });
 
   /** Turning it on or off for someone: themselves, or a Dominant for their submissive. */
@@ -197,7 +228,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const input = moodCheckinSettingInput.parse(req.body);
     if (!input.on) {
       await db.delete(moodCheckinSettings).where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, userId)));
-      return { userId, on: false, times: [], days: null, energy: true, setBy: null, timezone: null, zoneOf: null };
+      return { userId, on: false, times: [], days: null, energy: true, setBy: null, timezone: null, zoneOf: null, open: null, openAnswered: false, nextAt: null };
     }
     const times = [...new Set(input.times)].sort();
     // A time that has already passed today doesn't fire on saving.
