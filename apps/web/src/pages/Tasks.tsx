@@ -10,6 +10,7 @@ import { Button, Chip, Diamond, Empty, ErrorBox, Fab, Icon, IconButton, Loading,
 import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { fmtClock, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 import { isWarm } from "../lib/design";
 import { AllTasksScreen } from "../screens/AllTasksScreen";
 
@@ -23,6 +24,7 @@ function LettersTasksPage() {
   const { rel, isDom, memberName, me, addsTasks } = useRel();
   const tasks = useTasks(rel.id);
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const [q, setQ] = useState("");
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<Filter>(null);
@@ -102,7 +104,7 @@ function LettersTasksPage() {
       </ul>
       {completing && !isRitual(completing) && <CompleteDialog o={completing} open onClose={() => setCompleting(null)} />}
       {completing && isRitual(completing) && <RitualDialog o={completing} open onClose={() => setCompleting(null)} />}
-      {addsTasks && <Fab icon="add" label={isDom || rel.subTasks === "on" ? "New task" : "Suggest a task"} onClick={() => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } })} />}
+      {addsTasks && <Fab icon="add" label={isDom || rel.subTasks === "on" ? "New task" : "Suggest a task"} onClick={() => openTaskForm()} />}
     </>
   );
 }

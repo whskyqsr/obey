@@ -16,6 +16,7 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { ROLE_LABEL, canEditTask, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { isWarm } from "../lib/design";
+import { Panel, PrimaryButton } from "../components/kit";
 import { Icon } from "../components/ui";
 
 interface Form {
@@ -213,7 +214,8 @@ const dueDaysLabel = (d: number) => (d === 0 ? "Same day" : d === 1 ? "Next day"
 
 const num = (v: string) => (v === "" ? NaN : Number(v));
 
-export function TaskEditorPage({ taskId, start }: { taskId: string; start?: string }) {
+/** `drawer` (round 3 desktop, board 123): the form sits in a right-side drawer over the page it opened from. */
+export function TaskEditorPage({ taskId, start, drawer }: { taskId: string; start?: string; drawer?: { onClose(): void } }) {
   const state = useRel();
   const { rel, isDom, me, addsTasks } = state;
   const tasks = useTasks(rel.id);
@@ -225,7 +227,7 @@ export function TaskEditorPage({ taskId, start }: { taskId: string; start?: stri
   // A submissive only ever adds tasks for themselves.
   const defaultAssignee = isDom ? (rel.members.find((m) => m.role === "submissive" && m.userId !== me.user.id)?.userId ?? me.user.id) : me.user.id;
   const readOnly = task ? !canEditTask(state, task) : !addsTasks;
-  return <Editor key={taskId} task={task} readOnly={readOnly} defaultAssignee={defaultAssignee} start={start} />;
+  return <Editor key={taskId} task={task} readOnly={readOnly} defaultAssignee={defaultAssignee} start={start} drawer={drawer} />;
 }
 
 /** "America/New_York" → "New York". */
@@ -271,7 +273,19 @@ const TIMES = ["20:00", "21:00", "22:00"];
 const drafts = new Map<string, Form>();
 
 /** The editor (mockups 04, 52, 53 and desktop 14): the task as one sentence with tappable parts, then what else it asks. */
-function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readOnly: boolean; defaultAssignee: string; start?: string }) {
+function Editor({
+  task,
+  readOnly,
+  defaultAssignee,
+  start,
+  drawer,
+}: {
+  task?: Task;
+  readOnly: boolean;
+  defaultAssignee: string;
+  start?: string;
+  drawer?: { onClose(): void };
+}) {
   const { rel, features: allFeatures, memberName, solo, me, isDom } = useRel();
   // What a submissive adds for themselves is just the task: points, what happens if it's missed and rewards stay a Dominant's.
   const own = !isDom;
@@ -312,7 +326,8 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
   const goBack = useBack(() => (task ? navigate({ to: "/tasks/$taskId", params: { taskId: task.id } }) : navigate({ to: "/" })));
   const back = () => {
     dropDraft();
-    goBack();
+    if (drawer) drawer.onClose();
+    else goBack();
   };
 
   function submit(e?: React.FormEvent) {
@@ -328,7 +343,7 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
             return decide.mutate({ id: saved.id, approve: true }, { onSuccess: () => (snack("Approved"), back()), onError: (err) => snack(errorMessage(err)) });
           snack(task ? "Task saved" : asking ? "Suggested" : "Task created");
           dropDraft();
-          if (task) back();
+          if (task || drawer) back();
           else navigate({ to: "/tasks/$taskId", params: { taskId: saved.id }, replace: true });
         },
         onError: (err) => snack(errorMessage(err)),
@@ -891,6 +906,29 @@ function Editor({ task, readOnly, defaultAssignee, start }: { task?: Task; readO
       {giveLabel}
     </Button>
   );
+
+  if (drawer)
+    return (
+      <Panel
+        open
+        onClose={back}
+        title={heading}
+        footer={
+          !readOnly && (
+            <PrimaryButton busy={save.isPending || decide.isPending} disabled={!canSave} onClick={() => submit()}>
+              {giveLabel}
+            </PrimaryButton>
+          )
+        }
+      >
+        <form onSubmit={submit}>
+          <fieldset disabled={readOnly} className="contents">
+            {main}
+          </fieldset>
+        </form>
+        <HowOften open={howOften} onClose={() => setHowOften(false)} picker={form.picker} onChange={(picker) => set({ picker, quick: null })} />
+      </Panel>
+    );
 
   if (wide)
     return (

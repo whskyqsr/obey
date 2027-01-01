@@ -5,6 +5,7 @@ import { errorMessage } from "../api/client";
 import type { LedgerEntry, Occurrence, Task } from "../api/types";
 import { ago, fmtClock, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 import type { SceneCheckFor } from "../lib/today";
 import { SceneComments } from "../pages/Scenes";
 import { ReplyDialog } from "./Comments";
@@ -188,6 +189,7 @@ export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolea
   const { rel, memberName } = useRel();
   const snack = useSnackbar();
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const decide = useDecideSuggestion(rel.id);
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
@@ -221,7 +223,7 @@ export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolea
         <Button busy={decide.isPending && !declining} onClick={() => answer(true)}>
           Approve
         </Button>
-        <Button variant="outlined" disabled={decide.isPending} onClick={() => navigate({ to: "/tasks/$taskId/edit", params: { taskId: t.id } })}>
+        <Button variant="outlined" disabled={decide.isPending} onClick={() => openTaskForm({ id: t.id })}>
           Change
         </Button>
         <Button variant="text" className="-mr-2 ml-auto px-2!" disabled={decide.isPending} onClick={() => setDeclining(true)}>

@@ -11,6 +11,7 @@ import { ErrorBox, Icon, IconButton, Loading, PageHeader, useSnackbar } from "..
 import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { fmtClock, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 
 type Filter = "all" | "daily" | "weekly" | "once" | "paused" | "mine";
 
@@ -155,6 +156,7 @@ function TodayBox({ t, occurrences, mine, onComplete }: { t: Task; occurrences: 
 function KitReview({ drafts }: { drafts: Task[] }) {
   const { rel, memberName } = useRel();
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const snack = useSnackbar();
   const send = useSendDrafts(rel.id);
   const remove = useDeleteTask(rel.id);
@@ -169,7 +171,7 @@ function KitReview({ drafts }: { drafts: Task[] }) {
             sub={`${t.summary}${t.dueTime ? ` ${fmtClock(t.dueTime)}` : ""}`}
             trailing={
               <>
-                <IconButton icon="edit" label={`Edit “${t.title}”`} onClick={() => void navigate({ to: "/tasks/$taskId/edit", params: { taskId: t.id } })} />
+                <IconButton icon="edit" label={`Edit “${t.title}”`} onClick={() => openTaskForm({ id: t.id })} />
                 <IconButton
                   icon="delete"
                   label={`Drop “${t.title}”`}

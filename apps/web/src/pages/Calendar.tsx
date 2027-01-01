@@ -16,6 +16,7 @@ import { ViewToggle } from "../components/kit";
 import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, fmtTime, localDateOf, monthGrid, startOfWeek, today } from "../lib/dates";
 import { storage } from "../lib/storage";
 import { useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 import { planLegend, planTone } from "../lib/planColors";
 import type { WeekStart } from "../api/types";
 
@@ -29,6 +30,7 @@ export function CalendarPage() {
   const { rel, isDom, me, addsTasks } = useRel();
   const weekStart = me.user.weekStart ?? "sun";
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const [view, setViewState] = useState<View>(() => (storage.get("obey.calendar.view") === "month" ? "month" : "week"));
   const setView = (v: View) => {
     storage.set("obey.calendar.view", v);
@@ -425,7 +427,7 @@ export function CalendarPage() {
                 {
                   label: isDom || rel.subTasks === "on" ? "Task" : "Suggest a task",
                   icon: "check_box",
-                  onClick: () => void navigate({ to: "/tasks/$taskId", params: { taskId: "new" }, search: { start: newTaskDay } }),
+                  onClick: () => openTaskForm({ start: newTaskDay }),
                 },
                 { label: "Plan", icon: "event", onClick: () => setPlan(null) },
               ]

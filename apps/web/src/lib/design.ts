@@ -63,3 +63,16 @@ const WIDE = [/^\/$/, /^\/calendar/, /^\/notes/, /^\/journal/, /^\/rewards/, /^\
 export function pageWidth(pathname: string): PageWidth {
   return WIDE.some((r) => r.test(pathname)) ? "wide" : "standard";
 }
+
+/**
+ * Round 3 desktop (board 123): the task form opens as a right-side drawer over the page it was opened from, instead
+ * of a page of its own. It rides in the URL as `?form=task` (new) or `?form=task:<id>` (edit), so Back closes it and
+ * keeps the page under it.
+ */
+export const FORM_PARAM = "form";
+export function taskFormOf(search: Record<string, unknown>): { id: string; start?: string } | null {
+  const v = search[FORM_PARAM];
+  if (typeof v !== "string" || !v.startsWith("task")) return null;
+  const id = v.slice(5) || "new";
+  return { id, start: typeof search.formStart === "string" ? search.formStart : undefined };
+}

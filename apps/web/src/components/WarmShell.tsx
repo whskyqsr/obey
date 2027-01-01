@@ -11,7 +11,10 @@ import { InviteSheet } from "../pages/Dynamic";
 import { SafeCallBanner, SafeWordSheet } from "./SafeCall";
 import { SwapDialog, swapPartner } from "./RoleSwap";
 import { Dialog, Icon, cx } from "./ui";
-import { pageWidth } from "../lib/design";
+import { pageWidth, taskFormOf } from "../lib/design";
+import { useCloseTaskForm, useOpenTaskForm } from "../lib/taskForm";
+import { useMediaQuery } from "../lib/useMediaQuery";
+import { TaskEditorPage } from "../pages/TaskEditor";
 
 /**
  * Round 3 ("Warm") app frame, behind the preview switch. Phones get a tab bar (Today, Calendar, +, Rewards, More);
@@ -134,8 +137,10 @@ function NewSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const { rel, me, self } = useRel();
   const [extra, setExtra] = useState<"swap" | "invite" | null>(null);
   const canSwap = !rel.endedAt && !rel.roleSwap && self?.role !== "switch" && !!swapPartner(rel, me.user.id);
+  const openTaskForm = useOpenTaskForm();
   const go = (to: NewType["go"]) => {
     onClose();
+    if (to.params?.taskId === "new") return openTaskForm();
     void navigate(to as never);
   };
   const tile = "state-layer flex items-center gap-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-3.5 text-left text-[15px] font-medium text-on-surface outline-none";
@@ -301,6 +306,7 @@ export function WarmShell() {
             <Outlet />
           </div>
         </main>
+        <TaskFormDrawer />
 
         {/* Phone tab bar: Today, Calendar, +, Rewards, More */}
         <nav
@@ -333,4 +339,14 @@ export function WarmShell() {
       </div>
     </MenuContext.Provider>
   );
+}
+
+/** Board 123: on desktop the task form is a right-side drawer over the page it was opened from (see lib/taskForm.ts). */
+function TaskFormDrawer() {
+  const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const close = useCloseTaskForm();
+  const form = taskFormOf(search);
+  if (!form || !wide) return null;
+  return <TaskEditorPage key={form.id} taskId={form.id} start={form.start} drawer={{ onClose: close }} />;
 }
