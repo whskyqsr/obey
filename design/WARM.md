@@ -105,6 +105,16 @@ font sizes (`text-[13px]`, `13.sp`: use the kit type roles `text-page-title`, `t
 (use `rounded-md/lg/xl/2xl` or `MaterialTheme.shapes`), and home-made overlays, dialogs, cards, buttons and fields.
 If the kit is missing something, ask the build thread to add it rather than drawing your own.
 
+### Old parts
+
+The old design's shared parts fail in those files too: `OccurrenceRow`, `CountRing`, `ListItem`, `Diamond`,
+`DiamondCheckbox`, `TonalButton`, `PillRow` and `LettersChip` on Android; `TaskRow`, `RowGroup`, `RowLink`, `Diamond`,
+`ListItem`, `PillRow` and `Chip` on web. Use `ListRow`, `Check`, `Rows`/`rowSlice` and `Panel` instead. An old part
+that older screens still draw in round 3 hands over to its round 3 twin while the preview is on, and the check fails
+if the hand-over goes: Android `OccurrenceRow` → `ui/today/WarmOccurrenceRow.kt` (board 012: `ListRow` + `Check`, the
+5/8 box and +1; `dense` for the calendar's open day, board 056). Web `TaskRow` and `CountRing` still draw round 3
+themselves under `isWarm` (56px rows, the time line, the 5/8 box, +1).
+
 ### Spacing, words and icons (Warm and Classic)
 
 - Page side padding 16px on phone web / 20dp on Android (the kit's `Group`, `Rows`, `PageGutter`), 24px desktop. 24 between groups, 8 between a group title and its card.

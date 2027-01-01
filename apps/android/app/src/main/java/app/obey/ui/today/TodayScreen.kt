@@ -1,5 +1,7 @@
 package app.obey.ui.today
 
+import app.obey.ui.kit.rowSlice
+
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import app.obey.ui.comments.CommentsSheet
@@ -638,7 +640,7 @@ fun TodayScreen(
                         return
                     }
                     itemsIndexed(list, key = { _, o -> prefix + o.id }) { i, o ->
-                        androidx.compose.foundation.layout.Box(Modifier.cardSlice(i == 0, i == list.lastIndex, cardFill, cardLine)) { row(o)() }
+                        androidx.compose.foundation.layout.Box(Modifier.rowSlice(i == 0, i == list.lastIndex)) { row(o)() }
                     }
                 }
                 val finished = { o: Occurrence -> o.status == OccurrenceStatus.Completed || o.status == OccurrenceStatus.Submitted || o.status == OccurrenceStatus.Excused }

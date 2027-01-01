@@ -54,9 +54,9 @@ export function pageWidth(pathname: string): PageWidth {
  * keeps the page under it.
  */
 export const FORM_PARAM = "form";
-export function taskFormOf(search: Record<string, unknown>): { id: string; start?: string } | null {
+export function taskFormOf(search: Record<string, unknown>): { id: string; start?: string; fromNew?: boolean } | null {
   const v = search[FORM_PARAM];
   if (typeof v !== "string" || !v.startsWith("task")) return null;
   const id = v.slice(5) || "new";
-  return { id, start: typeof search.formStart === "string" ? search.formStart : undefined };
+  return { id, start: typeof search.formStart === "string" ? search.formStart : undefined, fromNew: !!search.formNew };
 }

@@ -212,13 +212,13 @@ private fun WarmOwedRow(
         sub = sub,
         dim = excused,
         lead = {
-            app.obey.ui.common.Diamond(
-                when (o.status) {
-                    OccurrenceStatus.Excused -> app.obey.ui.common.DiamondState.Off
-                    OccurrenceStatus.Submitted -> app.obey.ui.common.DiamondState.Waiting
-                    else -> app.obey.ui.common.DiamondState.Owed
+            app.obey.ui.kit.Check(
+                on = o.status == OccurrenceStatus.Submitted,
+                tone = when (o.status) {
+                    OccurrenceStatus.Excused -> app.obey.ui.kit.CheckTone.Off
+                    OccurrenceStatus.Submitted -> app.obey.ui.kit.CheckTone.Accent
+                    else -> app.obey.ui.kit.CheckTone.Missed
                 },
-                size = 16.dp,
             )
         },
         trailing = if (canDo || canExcuse) ({

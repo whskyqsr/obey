@@ -166,6 +166,24 @@ class TaskEditorViewModel @Inject constructor(
     private val _form = MutableStateFlow(TaskForm())
     val form: StateFlow<TaskForm> = _form.asStateFlow()
 
+    /** Opened from round 3's + grid, so the panel offers "‹ New" back to it (board 046). */
+    val fromNew: Boolean = route.fromNew
+
+    /**
+     * In round 3 the form is a panel, and however it closes (Back, a swipe down, the scrim, ×) what was typed is kept
+     * here and comes back the next time, as on the web. Only saving or "Start over" drops it. Kept for this run only.
+     */
+    private val draftKey: String? = if (app.obey.ui.theme.Design.warm) route.taskId ?: "new" else null
+    private var fresh: TaskForm? = null
+    private val _restored = MutableStateFlow(false)
+    val restored: StateFlow<Boolean> = _restored.asStateFlow()
+
+    fun startOver() {
+        draftKey?.let { drafts.remove(it) }
+        fresh?.let { _form.value = it }
+        _restored.value = false
+    }
+
     private val _done = Channel<Unit>(Channel.CONFLATED)
     val done = _done.receiveAsFlow()
 
@@ -202,6 +220,8 @@ class TaskEditorViewModel @Inject constructor(
                 )
             }
         }
+        fresh = _form.value
+        draftKey?.let { k -> drafts[k]?.let { _form.value = it; _restored.value = true } }
         EditorData(members, consequences.await(), task)
     }
 
@@ -242,7 +262,10 @@ class TaskEditorViewModel @Inject constructor(
         reminderText = t.reminderText.orEmpty(),
     )
 
-    fun update(change: (TaskForm) -> TaskForm) = _form.update(change)
+    fun update(change: (TaskForm) -> TaskForm) {
+        _form.update(change)
+        draftKey?.let { drafts[it] = _form.value }
+    }
 
     fun save() {
         // A quick deadline counts from when it's saved, not from when the chip was tapped.
@@ -287,7 +310,12 @@ class TaskEditorViewModel @Inject constructor(
             if (original == null) api.createTask(sessions.requireRelationshipId(), input)
             else api.updateTask(original.id, input)
             if (approving(original)) api.decideSuggestion(original!!.id, app.obey.api.DecideSuggestionInput(approve = true))
+            draftKey?.let { drafts.remove(it) }
             _done.trySend(Unit)
         }
+    }
+
+    private companion object {
+        val drafts = mutableMapOf<String, TaskForm>()
     }
 }
