@@ -376,25 +376,13 @@ private fun quietSpan(start: String, end: String): String {
     return "${f(start)}–${f(end)}"
 }
 
-/**
- * The version line. Seven taps show the switch for the round 3 redesign preview (app.obey.ui.theme.Design), which
- * stays visible while it's on so it can be turned off again.
- */
+/** The version line. */
 @Composable
 private fun DesignPreview() {
-    val activity = androidx.activity.compose.LocalActivity.current ?: return
-    var taps by remember { mutableStateOf(0) }
-    val warm = app.obey.ui.theme.Design.warm
-    if (warm || taps >= 7) {
-        ListItem(
-            headlineContent = { Text("New design") },
-            trailingContent = { androidx.compose.material3.Switch(checked = warm, onCheckedChange = { app.obey.ui.theme.Design.set(activity, it) }) },
-        )
-    }
     Text(
         "Fealty ${app.obey.BuildConfig.VERSION_NAME} (${app.obey.BuildConfig.VERSION_CODE})",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) { taps++ }.padding(16.dp),
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
     )
 }

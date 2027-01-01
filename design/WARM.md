@@ -1,9 +1,9 @@
-# Round 3 redesign ("Warm"): build plan and status
+# Round 3 redesign ("Warm"): rules and status
 
-The round 3 redesign (Dec 2026) is being built behind a preview switch, so the live app never shows a mix of the two looks.
-When every row below is done on web and Android, and Jake has approved it, one PR makes Warm the default, deletes the
-Letters code, and replaces `DESIGN.md` and `scripts/design-check.mjs` with Warm's rules. Until then `DESIGN.md` still
-governs the live (Letters) design.
+Round 3 (Dec 2026) is the app's design. It was built behind a preview switch and became the default in the
+switch-over PR (Jan 2027). This file is binding for every screen; `DESIGN.md` still holds the Letters rules, which now
+apply only to the Classic look's colours, fonts, icons and navigation (below). The old Letters page layouts are dead
+code behind `isWarm` / `Design.warm` (always true) and are being deleted in follow-up PRs with no visible change.
 
 ## The spec
 
@@ -16,8 +16,8 @@ governs the live (Letters) design.
 
 ## Turning it on
 
-- Web: open any page with `?design=new` (`?design=old` turns it off). Settings > Look has a switch while it's on.
-- Android: Settings > You, tap the version line at the bottom seven times, then turn on "New design". It stays shown while on.
+It is always on. The old preview switches (`?design=new`, the seven taps on Android's version line) are gone; the web
+clears the old `fealty.design` flag on load.
 
 ## Classic option (Jake, 2026-12-31)
 
@@ -163,7 +163,7 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (a page on phones, a right drawer on desktop via `lib/taskForm.ts`, board 123); plan form is a Panel (`screens/PlanEditorScreen.tsx`: name, who / day / time / repeats chips, pickers under them); the clash sheet (050: all-at-once choice or one each, Keep / Move / Skip per task) and the plan view are Panels | type grid; task form as title + chips; plan form is a kit Panel (in `plans/Plans.kt`, under `Design.warm`); clash sheet is a Panel (board 050); the plan view is still a Letters dialog |
 | All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures, due row, actions and comments (`screens/TaskPageParts.tsx`); history (`screens/TaskHistoryList.tsx`); the fix-an-entry dialog is still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures, due row, actions and comments (`tasks/WarmTaskDetail.kt`; count and place tasks keep the shared row); history (`WarmHistoryRows`); the fix-an-entry dialog is still Letters |
 | Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done as "Wide today, fitted" (picked Dec 31; `screens/WarmWeekDesk.tsx`) | week and month marks done; month plan lines run unbroken, one lane per long plan (up to 3), a dash for a short one, as on web; month overview still Letters rows |
-| Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor and Adjust (board 066: − and + in fives) are Panels (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit; editor, Adjust (board 066) and spend-to-get-out are Panels |
+| Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor and Adjust (board 066: − and + in fives) are Panels (board 065's "Ask me first" is decided against: Jake, Jan 1 2027, the points are the submissive's to spend as they want) | done on the kit; editor, Adjust (board 066) and spend-to-get-out are Panels |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit; editor and assign are Panels |
 | More | 070–071 | build | done | done |
 | Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | done |

@@ -1,30 +1,18 @@
 import { storage } from "./storage";
 
 /**
- * Which look the app wears. "letters" is the live design; "warm" is the round 3 redesign (Dec 2026), built screen by
- * screen behind this switch so nobody sees a half-finished mix. A link with `?design=new` turns it on for this browser,
- * `?design=old` turns it off. Switching reloads, so this is read once, before the first render.
+ * Round 3 (Dec 2026) is the app's design. It was built behind a preview switch; since the switch-over every page uses
+ * its layouts, and `isWarm` stays only so the pages that branched on it keep compiling until the old layouts are
+ * deleted. What people still choose is the look around those pages (`look` below).
  */
-export type Design = "letters" | "warm";
+export type Design = "warm";
+export const design: Design = "warm";
 
-const KEY = "fealty.design";
+/** Always true now: round 3's page layouts. */
+export const isWarm = true;
 
-function initial(): Design {
-  if (typeof window === "undefined") return "letters";
-  const url = new URL(window.location.href);
-  const asked = url.searchParams.get("design");
-  if (asked === "new" || asked === "old") {
-    storage.set(KEY, asked === "new" ? "warm" : null);
-    url.searchParams.delete("design");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  }
-  return storage.get(KEY) === "warm" ? "warm" : "letters";
-}
-
-export const design: Design = initial();
-
-/** True while the round 3 redesign is switched on: its page layouts, whichever look they wear. */
-export const isWarm = design === "warm";
+// The old preview flag, cleared so nothing stale lingers in this browser.
+if (typeof window !== "undefined") storage.set("fealty.design", null);
 
 /**
  * The look the round 3 pages wear, chosen per person in Settings > Theme: "warm" (round 3's colours, fonts, checkboxes
@@ -36,7 +24,7 @@ export type Look = "warm" | "classic";
 const LOOK_KEY = "fealty.look";
 export const look: Look = storage.get(LOOK_KEY) === "classic" ? "classic" : "warm";
 
-/** Round 3 pages in round 3's own look. False in Classic, and with the preview off. */
+/** Round 3 pages in round 3's own look. False in Classic. */
 export const warmLook = isWarm && look === "warm";
 
 export function setLook(next: Look): void {
@@ -44,10 +32,6 @@ export function setLook(next: Look): void {
   window.location.reload();
 }
 
-export function setDesign(next: Design): void {
-  storage.set(KEY, next === "warm" ? "warm" : null);
-  window.location.reload();
-}
 
 if (typeof document !== "undefined") document.documentElement.dataset.design = warmLook ? "warm" : "letters";
 
