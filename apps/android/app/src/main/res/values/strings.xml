@@ -16,4 +16,6 @@
     <string name="widget_deadline_description">A countdown to the next thing due</string>
     <string name="widget_points">Points</string>
     <string name="widget_points_description">Points and the next reward</string>
+    <string name="widget_quick">Quick</string>
+    <string name="widget_quick_description">Done next, and Safe call</string>
 </resources>

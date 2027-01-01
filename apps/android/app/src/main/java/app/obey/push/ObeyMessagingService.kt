@@ -1,5 +1,6 @@
 package app.obey.push
 
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -107,7 +108,11 @@ class ObeyMessagingService : FirebaseMessagingService() {
                 }
                 // Round 3 (board 119): buttons that do the job without opening the app, while the preview is on.
                 app.obey.ui.theme.Design.load(this@ObeyMessagingService)
-                if (app.obey.ui.theme.Design.warm) PushActions.add(this@ObeyMessagingService, this, message.data, tag, notifId, pending)
+                if (app.obey.ui.theme.Design.warm) {
+                    val locked = runCatching { kotlinx.coroutines.runBlocking { settings.appLock.first() } }.getOrDefault(true)
+                    val discreet = appIcons.current() != app.obey.data.AppIcon.Default
+                    PushActions.add(this@ObeyMessagingService, this, message.data, tag, notifId, pending, discreet, locked)
+                }
             }
             .build()
         val manager = NotificationManagerCompat.from(this)

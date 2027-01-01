@@ -233,12 +233,14 @@ object Widgets {
             TodayWidget().updateAll(context)
             DeadlineWidget().updateAll(context)
             PointsWidget().updateAll(context)
+            QuickWidget().updateAll(context)
         }
     }
 
     private suspend fun hasAny(context: Context): Boolean = runCatching {
         val m = GlanceAppWidgetManager(context)
-        m.getGlanceIds(TodayWidget::class.java).isNotEmpty() || m.getGlanceIds(DeadlineWidget::class.java).isNotEmpty() || m.getGlanceIds(PointsWidget::class.java).isNotEmpty()
+        m.getGlanceIds(TodayWidget::class.java).isNotEmpty() || m.getGlanceIds(DeadlineWidget::class.java).isNotEmpty() || m.getGlanceIds(PointsWidget::class.java).isNotEmpty() ||
+            m.getGlanceIds(QuickWidget::class.java).isNotEmpty()
     }.getOrDefault(false)
 
     /**

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.obey.api.CompleteOccurrenceInput
@@ -37,17 +38,34 @@ object PushActions {
     internal const val EXTRA_TAG = "tag"
     internal const val EXTRA_NOTIF = "notif"
 
-    /** Adds the buttons this push offers. [open] is the notification's own tap, for a button that needs the app. */
-    fun add(context: Context, builder: NotificationCompat.Builder, data: Map<String, String>, tag: String?, id: Int, open: PendingIntent) {
+    /** What the buttons say in discreet mode: nothing a glance over a shoulder could read. */
+    private val NEUTRAL = mapOf("done" to "Done", "more" to "Later", "approve" to "OK", "home" to "Done", "allow" to "Yes", "keep" to "No")
+
+    /**
+     * Adds the buttons this push offers. [open] is the notification's own tap, for a button that needs the app.
+     * With app lock on there are none: a button would act without the lock. In [discreet] mode (a disguised icon) the
+     * labels say nothing about what they do. Each button asks to unlock the phone first (Android 12+); older phones
+     * can't, so there the button opens the app, which is behind the lock screen anyway.
+     */
+    fun add(context: Context, builder: NotificationCompat.Builder, data: Map<String, String>, tag: String?, id: Int, open: PendingIntent, discreet: Boolean, appLock: Boolean) {
+        if (appLock) return
         val occ = data["occurrenceId"]
-        fun button(label: String, what: String, target: String) {
+        fun plain(label: String, pending: PendingIntent) = builder.addAction(
+            NotificationCompat.Action.Builder(0, label, pending).apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true) }.build(),
+        )
+        fun button(words: String, what: String, target: String) {
+            val label = if (discreet) NEUTRAL[what] ?: "Open" else words
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                plain(label, open)
+                return
+            }
             val intent = Intent(context, PushActionReceiver::class.java).setAction(ACTION)
                 .putExtra(EXTRA_DO, what)
                 .putExtra(EXTRA_ID, target)
                 .putExtra(EXTRA_TAG, tag)
                 .putExtra(EXTRA_NOTIF, id)
             val code = "$what:$target".hashCode()
-            builder.addAction(0, label, PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            plain(label, PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
         when (data["type"]) {
             "reminder" -> if (occ != null && data["quick"] == "1") {
@@ -56,7 +74,7 @@ object PushActions {
             }
             "occurrence_submitted" -> if (occ != null) {
                 button("Approve", "approve", occ)
-                builder.addAction(0, "Send back", open)
+                plain(if (discreet) "Open" else "Send back", open)
             }
             "curfew" -> if (occ != null && data["ask"] == "home") button("I'm home", "home", occ)
             "reschedule_requested" -> data["requestId"]?.let { r ->
