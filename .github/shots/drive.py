@@ -94,7 +94,7 @@ def sign_in(who):
     adb("push", "/tmp/design.xml", "/data/local/tmp/design.xml")
     print(sh(f"cat /data/local/tmp/design.xml | run-as {PKG} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/design.xml && ls -l shared_prefs' 2>&1"))
     launch()
-    tap("Dev user id (UUID)", exact=False)
+    tap("Dev user id", exact=False)
     sh(f"input text {USERS[who]}")
     sh("input keyevent KEYCODE_BACK")
     time.sleep(1)

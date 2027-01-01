@@ -41,7 +41,7 @@ back
 tap Monthly review
 shot sub-review
 back
-back
+tapl More
 tap Settings
 shot sub-settings
 scroll
