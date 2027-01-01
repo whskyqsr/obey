@@ -48,7 +48,7 @@ class RulesViewModel @Inject constructor(
     val broken: StateFlow<Int?> = _broken.asStateFlow()
 
     fun refresh(withProtocols: Boolean = true) {
-        if (app.obey.ui.theme.Design.warm) viewModelScope.launch {
+        viewModelScope.launch {
             val month = java.time.LocalDate.now().toString().take(7)
             runCatching { api.ruleLog(sessions.requireRelationshipId()) }.onSuccess { log -> _broken.value = log.count { it.occurredOn.startsWith(month) } }
         }

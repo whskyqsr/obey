@@ -1,16 +1,12 @@
 package app.obey.ui.plans
 
-import androidx.compose.ui.unit.sp
 import app.obey.ui.common.Sheet
 import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxSize
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,8 +32,6 @@ import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import app.obey.ui.common.LettersField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -500,7 +494,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
     }
     val closeEditor: () -> Unit = { if (current == null) onDismiss() else editing = false }
     // Round 3 (board 049): a slide-up panel with the name, then chips for who, the day, the time and whether it repeats.
-    if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel(
+    app.obey.ui.kit.Panel(
         title = if (current == null) "New plan" else "Edit plan",
         onDismiss = closeEditor,
         footer = {
@@ -551,92 +545,6 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
             app.obey.ui.kit.Chips(draft.following, listOf(false to "This one", true to "This and later ones"), { draft = draft.copy(following = it) })
         }
         app.obey.ui.kit.Field("Note") { app.obey.ui.kit.TextInput(draft.note, { draft = draft.copy(note = it.take(2000)) }, label = "Note", lines = 2) }
-    } else app.obey.ui.common.FullScreenDialog(
-        onDismissRequest = { if (current == null) onDismiss() else editing = false },
-    ) {
-        androidx.compose.material3.Scaffold(
-            containerColor = c.surface,
-            topBar = {
-                androidx.compose.material3.CenterAlignedTopAppBar(
-                    title = { Text(if (current == null) "New plan" else "Edit plan", style = MaterialTheme.typography.titleMedium) },
-                    navigationIcon = { TextButton(onClick = { if (current == null) onDismiss() else editing = false }) { Text("Cancel", color = c.onSurfaceVariant) } },
-                    colors = androidx.compose.material3.TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = c.surface),
-                )
-            },
-            bottomBar = {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (n != null) {
-                        OutlinedButton(
-                            onClick = { endedAt = n.dueAt; draft = draft.copy(end = parseInstant(n.dueAt).local().toLocalDateTime()) },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            shape = MaterialTheme.shapes.small,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
-                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                        ) { Text("End at ${shortTime(n.dueAt)}", maxLines = 1) }
-                    }
-                    Button(
-                        enabled = draft.valid && !busy,
-                        modifier = Modifier.weight(1.3f).height(48.dp),
-                        onClick = savePlan,
-                    ) { Text(if (willAsk || asksPause) "Save and ask $askWho" else "Save", maxLines = 1) }
-                }
-            },
-        ) { padding ->
-            Column(
-                Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                PlanSentence(draft, onTitle = { draft = draft.copy(title = it.take(80)) }, onPick = { picking = it })
-                when {
-                    !onCurfew || draft.allDay -> {}
-                    pending != null -> WaitingOn(askWho, pending)
-                    n != null -> {
-                        CurfewNotice(n, draft.end.atZone(zone).toInstant(), canAsk, askWho)
-                        if (canAsk) LettersField(askReason, { askReason = it.take(280) }, label = { Text("Why, for $askWho (optional)") }, modifier = Modifier.fillMaxWidth())
-                    }
-                    endedAt?.let { parseInstant(it).local().toLocalDateTime() == draft.end } == true -> EndsAtCurfew(endedAt!!)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    app.obey.ui.common.Eyebrow("Also")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (partner != null) app.obey.ui.common.LettersChip("With $partner", draft.withPartner, { draft = draft.copy(withPartner = !draft.withPartner) }, check = true)
-                        app.obey.ui.common.LettersChip(
-                            "All day",
-                            draft.allDay,
-                            {
-                                val d = draft.start.toLocalDate()
-                                draft = if (draft.allDay) draft.copy(allDay = false) else draft.copy(allDay = true, startDay = d, endDay = if (draft.endDay.isBefore(d)) d else draft.endDay)
-                            },
-                            check = true,
-                        )
-                        if (current == null) app.obey.ui.common.LettersChip(
-                            if (draft.every != null && draft.until != null) repeatLine(draft.every!!, draft.until!!) else "Repeats",
-                            draft.every != null,
-                            { choosingRepeat = true },
-                            check = true,
-                        )
-                        // Plans no longer skip everything at once (Jake, 2026-12-21: each task is kept, moved or skipped from
-                        // the plan's list); one made that way can still be switched off.
-                        if (draft.pause) app.obey.ui.common.LettersChip("Skip tasks during it", draft.pause, { draft = draft.copy(pause = !draft.pause) }, check = true)
-                    }
-                }
-                if (current?.seriesId != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        app.obey.ui.common.Eyebrow("Change")
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            app.obey.ui.common.LettersChip("This one", !draft.following, { draft = draft.copy(following = false) })
-                            app.obey.ui.common.LettersChip("This and later ones", draft.following, { draft = draft.copy(following = true) })
-                        }
-                    }
-                }
-                LettersField(
-                    value = draft.note,
-                    onValueChange = { draft = draft.copy(note = it.take(2000)) },
-                    label = { Text("Note (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
     }
 
     if (choosingRepeat) {
@@ -816,76 +724,6 @@ private fun dayWord(d: LocalDate): String {
         d == today.plusDays(1) -> "tomorrow"
         d.isAfter(today) && d.isBefore(today.plusDays(7)) -> d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))
         else -> formatDate(d)
-    }
-}
-
-/**
- * The plan as one sentence with tappable parts (mockup 14): "I'll be at ___ on ___ from ___ to ___." The title is typed
- * in place; the day and times open the pickers.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlanSentence(draft: Draft, onTitle: (String) -> Unit, onPick: (String) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 44.sp, color = c.onSurface)
-    val underline = Modifier.drawBehind {
-        val y = size.height - 2.dp.toPx()
-        drawRect(c.primary, topLeft = androidx.compose.ui.geometry.Offset(0f, y), size = androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()))
-    }
-    @Composable
-    fun word(t: String) = Text(t, style = style)
-    @Composable
-    fun slot(t: String, key: String) = Text(t, style = style, modifier = underline.clickable { onPick(key) })
-    val zone = ZoneId.systemDefault()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        // "Me: Dinner, Tue from 7 to 9 PM", the task editor's shape, so any plan name reads right.
-        word(if (draft.withPartner) "Us:" else "Me:")
-        // The comma sits right against the title, so it reads "Dinner," not "Dinner ,".
-        Row {
-        Box(underline) {
-            // The field is as wide as what's typed, like the web's.
-            Text(draft.title.ifEmpty { "what" }, style = style.copy(color = androidx.compose.ui.graphics.Color.Transparent), modifier = Modifier.padding(end = 4.dp))
-            androidx.compose.foundation.text.BasicTextField(
-                value = draft.title,
-                onValueChange = onTitle,
-                textStyle = style,
-                singleLine = true,
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
-                modifier = Modifier.matchParentSize(),
-                decorationBox = { inner ->
-                    Box {
-                        if (draft.title.isEmpty()) Text("what", style = style.copy(color = c.onSurfaceVariant.copy(alpha = 0.5f)))
-                        inner()
-                    }
-                },
-            )
-        }
-        Text(",", style = style)
-        }
-        if (draft.allDay) {
-            if (draft.startDay == draft.endDay) {
-                if (draft.startDay.isAfter(LocalDate.now().plusDays(1))) word("on")
-                slot(dayWord(draft.startDay) + ",", "startDay")
-                word("all")
-                word("day.")
-            } else {
-                word("from")
-                slot(dayWord(draft.startDay), "startDay")
-                word("to")
-                slot(dayWord(draft.endDay) + ".", "endDay")
-            }
-        } else {
-            val d = draft.start.toLocalDate()
-            if (d.isAfter(LocalDate.now().plusDays(1))) word("on")
-            slot(dayWord(d), "startDate")
-            word("from")
-            val a = formatTime(draft.start.atZone(zone).iso())
-            val b = formatTime(draft.end.atZone(zone).iso())
-            slot(if (a.takeLast(2) == b.takeLast(2)) shortTime(draft.start.atZone(zone).iso()) else a, "startTime")
-            word("to")
-            slot(b + if (draft.end.toLocalDate().isAfter(d)) "" else ".", "endTime")
-            if (draft.end.toLocalDate().isAfter(d)) word("the next day.")
-        }
     }
 }
 

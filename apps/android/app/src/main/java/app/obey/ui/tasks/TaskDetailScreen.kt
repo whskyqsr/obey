@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -27,20 +25,15 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.AlertDialog
-import app.obey.ui.common.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import app.obey.ui.common.LettersField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -94,7 +87,6 @@ import app.obey.ui.today.OccurrenceActions
 import app.obey.ui.today.OccurrenceRow
 import app.obey.ui.today.RescheduleSheet
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -318,18 +310,7 @@ fun TaskDetailScreen(
                         if (task.pausedAt != null) "paused" else null,
                         if (task.suggested) "suggested" else null,
                     )
-                    if (app.obey.ui.theme.Design.warm) {
-                        WarmTaskTitle(task, session, features.points)
-                    } else {
-                    Text(
-                        eyebrow.joinToString(" · ").uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                    Text(task.title, style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    }
+                    WarmTaskTitle(task, session, features.points)
                     if (task.suggested) {
                         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                             if (canManage) {
@@ -373,7 +354,7 @@ fun TaskDetailScreen(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                    val warmFirst = current.firstOrNull()?.takeIf { app.obey.ui.theme.Design.warm && !task.suggested && !it.isCounted && !it.isPlaced }
+                    val warmFirst = current.firstOrNull()?.takeIf { !task.suggested && !it.isCounted && !it.isPlaced }
                     current.forEachIndexed { i, o ->
                         val mine = o.assigneeId == session?.userId
                         // Round 3 (board 052): a tick box and "Due tonight, 9:00 PM", then the week and the figures, then the actions.
@@ -429,7 +410,7 @@ fun TaskDetailScreen(
                     }
 
                     if (warmFirst != null) WarmComments(warmFirst)
-                    if (app.obey.ui.theme.Design.warm && !task.suggested && warmFirst == null) {
+                    if (!task.suggested && warmFirst == null) {
                         WarmWeekChecks(week, sessions = session)
                         stats?.let { WarmTaskFigures(it) }
                     }
@@ -552,7 +533,7 @@ fun TaskHistoryScreen(onBack: () -> Unit, vm: TaskHistoryViewModel = hiltViewMod
             is Load.Ready -> Column(
                 Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
-                Text("History", style = if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displayMedium, modifier = Modifier.padding(bottom = if (app.obey.ui.theme.Design.warm) 16.dp else 8.dp))
+                Text("History", style = app.obey.ui.kit.KitType.pageTitle, modifier = Modifier.padding(bottom = 16.dp))
                 TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null, if (vm.canManage) vm::unskip else null)
                 Spacer(Modifier.height(32.dp))
             }

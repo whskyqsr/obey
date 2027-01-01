@@ -30,7 +30,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,7 +61,6 @@ import app.obey.api.Protocol
 import app.obey.api.ProtocolInput
 import app.obey.api.Rule
 import app.obey.api.RuleLogEntry
-import app.obey.ui.common.BackLink
 import app.obey.ui.rules.roman
 import app.obey.data.SessionRepository
 import app.obey.ui.ProtocolEditorRoute
@@ -207,11 +205,9 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    if (app.obey.ui.theme.Design.warm) IconButton(onClick = ::back) {
+                    IconButton(onClick = ::back) {
                         if (reading) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") else Icon(Icons.Outlined.Close, "Cancel")
                     }
-                    else if (reading) BackLink("Protocols", ::back)
-                    else TextButton(onClick = ::back) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 },
                 actions = {
                     if (vm.canManage && load is Load.Ready) {
@@ -230,8 +226,7 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                                 vm.save(ProtocolInput(title.text.trim(), body.text, link)) { dirty = false; reading = true }
                             }
                             val canSave = !busy && title.text.isNotBlank() && (dirty || vm.protocol == null)
-                            if (app.obey.ui.theme.Design.warm) Box(Modifier.padding(end = 12.dp)) { app.obey.ui.kit.RowButton("Save", save, enabled = canSave) }
-                            else TextButton(onClick = save, enabled = canSave) { Text("Save") }
+                            Box(Modifier.padding(end = 12.dp)) { app.obey.ui.kit.RowButton("Save", save, enabled = canSave) }
                         }
                     }
                 },
@@ -248,7 +243,7 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     val titleStyle = MaterialTheme.typography.headlineLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-                    if (reading && app.obey.ui.theme.Design.warm) {
+                    if (reading) {
                         // Round 3 (board 074): the rule it spells out as a small accent eyebrow, the title, the text,
                         // then this month's broken entries in a card.
                         if (ruleIndex >= 0) Text("SPELLS OUT RULE ${ruleIndex + 1}", style = app.obey.ui.kit.KitType.meta, color = MaterialTheme.colorScheme.primary)
@@ -318,7 +313,7 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                                 }
                             },
                         )
-                        if (rules.isNotEmpty() && app.obey.ui.theme.Design.warm) {
+                        if (rules.isNotEmpty()) {
                             app.obey.ui.kit.Field("Spells out") {
                                 app.obey.ui.kit.SelectBox(if (ruleIndex >= 0) "${ruleIndex + 1}. ${rules[ruleIndex].title}" else "No rule", { ruleMenu = true }, "Spells out")
                             }
@@ -367,9 +362,9 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
         }
     }
 
-    if (confirmDelete && app.obey.ui.theme.Design.warm) {
+    if (confirmDelete) {
         app.obey.ui.kit.Confirm("Delete this protocol?", "Delete", onConfirm = { confirmDelete = false; vm.delete() }, onDismiss = { confirmDelete = false }, body = "This can't be undone.", danger = true)
-    } else if (confirmDiscard && app.obey.ui.theme.Design.warm) {
+    } else if (confirmDiscard) {
         app.obey.ui.kit.Confirm("Discard unsaved changes?", "Discard", onConfirm = { confirmDiscard = false; leaveEditing() }, onDismiss = { confirmDiscard = false })
     } else if (confirmDelete) {
         AlertDialog(

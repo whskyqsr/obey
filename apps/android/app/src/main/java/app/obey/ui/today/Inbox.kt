@@ -3,7 +3,6 @@ package app.obey.ui.today
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,15 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,12 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.obey.api.LibraryChange
-import app.obey.ui.common.SectionHeader
 
 enum class InboxTone { Primary, Secondary, Tertiary, Error, Neutral }
 
@@ -84,20 +76,18 @@ fun TodayInbox(heading: String, groups: List<InboxGroup>, busy: Boolean) {
 /** A Dominant's decisions at the top of Today (mockup 03): a card each, with its buttons showing. */
 @Composable
 fun NeedsYouCards(groups: List<InboxGroup>, busy: Boolean) {
-    Column(Modifier.padding(horizontal = if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.PageGutter else 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (app.obey.ui.theme.Design.warm) {
-            // Room above, so the heading doesn't sit against the card before it (board 029).
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                Text("Needs you", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("${groups.sumOf { it.count }}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Column(Modifier.padding(horizontal = app.obey.ui.kit.PageGutter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Room above, so the heading doesn't sit against the card before it (board 029).
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Text("Needs you", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text("${groups.sumOf { it.count }}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         groups.forEach { g ->
             if (g.cards != null) {
                 g.cards.forEachIndexed { i, (k, card) ->
                     key(g.key, k) {
                         val f = g.from?.getOrNull(i)
-                        if (app.obey.ui.theme.Design.warm && f != null) {
+                        if (f != null) {
                             app.obey.ui.kit.NeedsCard(
                                 avatar = { app.obey.ui.common.Avatar(f.userId, f.name, null, { _, _ -> null }, size = 28.dp) },
                                 name = f.name,

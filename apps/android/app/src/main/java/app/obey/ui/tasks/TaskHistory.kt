@@ -16,8 +16,6 @@ import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import app.obey.ui.common.ChoiceChip
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import app.obey.ui.common.LettersField
@@ -43,11 +41,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Icon
-import app.obey.ui.common.SectionHeader
 import app.obey.ui.common.formatDate
 import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.parseInstant
-import app.obey.ui.common.signed
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -94,33 +90,7 @@ fun TaskHistorySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    if (app.obey.ui.theme.Design.warm) WarmHistoryRows(history, showPoints, onOpen = if (onEdit != null) ({ editing = it }) else null)
-    else history.forEach { h ->
-        ListItem(
-            modifier = if (onEdit != null) Modifier.clickable { editing = h } else Modifier,
-            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            headlineContent = { Text(formatDate(LocalDate.parse(h.originalDate))) },
-            supportingContent = {
-                Text(
-                    h.label + (h.completedAt?.let { " · ${formatDateTime(it)}" } ?: if (h.status == OccurrenceStatus.Pending) " · due ${formatDateTime(h.dueAt)}" else "") +
-                        (h.syncedAt?.let { " · offline, synced ${formatDateTime(it)}" } ?: "") +
-                        if (h.editedBy != null) " · edited" else "",
-                )
-            },
-            trailingContent = {
-                // A note reads as the partner's words; otherwise the points it moved.
-                val right = h.noteMd?.takeIf { it.isNotBlank() }?.let { "\u201C$it\u201D" } ?: h.pointsDelta.takeIf { it != 0 && showPoints }?.let(::signed)
-                if (right != null) Text(
-                    right,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = if (h.noteMd.isNullOrBlank()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyLarge.copy(fontFamily = app.obey.ui.theme.InstrumentSerif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 160.dp),
-                )
-            },
-        )
-    }
+    WarmHistoryRows(history, showPoints, onOpen = if (onEdit != null) ({ editing = it }) else null)
     editing?.let { h ->
         // A skipped due date still to come comes back as it was; a past one is put right like any other.
         if (h.status == OccurrenceStatus.Cancelled && parseInstant(h.dueAt).isAfter(Instant.now())) {

@@ -24,10 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.obey.api.Occurrence
-import app.obey.ui.common.formatDateTime
-import app.obey.ui.common.formatTime
-import app.obey.ui.common.local
-import app.obey.ui.common.parseInstant
 import app.obey.ui.common.moodLabel
 import app.obey.ui.proof.ProofPhotos
 
@@ -49,14 +45,10 @@ fun ReviewCard(o: Occurrence, who: String, busy: Boolean, onApprove: () -> Unit,
     Column(Modifier.fillMaxWidth().padding(vertical = if (padded) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             buildAnnotatedString {
-                append(if (app.obey.ui.theme.Design.warm) "Finished " else "$who finished ")
+                append("Finished ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(o.title) }
                 if (sent.isNotEmpty()) append(" and sent ${sent.joinToString(" and ")}")
                 append(".")
-                // Only worth saying when it wasn't today; the mockup's card is just the sentence.
-                o.completedAt?.takeIf { !app.obey.ui.theme.Design.warm && parseInstant(it).local().toLocalDate() != java.time.LocalDate.now() }?.let { at ->
-                    withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${formatDateTime(at)}") }
-                }
             },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.clickable(onClick = onOpen),
@@ -75,23 +67,6 @@ fun ReviewCard(o: Occurrence, who: String, busy: Boolean, onApprove: () -> Unit,
     }
 }
 
-/** When a missed task was due, in words: "at 9:00 PM", "yesterday at 9:00 PM", "Sat 21 Nov at 9:00 PM", or "yesterday". */
-private fun missedWhen(o: Occurrence): String {
-    val due = parseInstant(o.dueAt).local()
-    val today = java.time.LocalDate.now()
-    val day = when (due.toLocalDate()) {
-        today -> null
-        today.minusDays(1) -> "yesterday"
-        else -> due.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d"))
-    }
-    val allDay = due.hour == 23 && due.minute == 59
-    return when {
-        allDay -> day ?: "today"
-        day == null -> "at ${formatTime(o.dueAt)}"
-        else -> "$day at ${formatTime(o.dueAt)}"
-    }
-}
-
 /**
  * A Dominant's call on a miss, as a sentence: "Kitten missed Hydration yesterday at 10 PM. That costs no phone at dinner."
  * Keep it missed (the consequence stands), excuse it (no penalty, streak intact), mark it done (it was, just never
@@ -102,9 +77,9 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             buildAnnotatedString {
-                append(if (app.obey.ui.theme.Design.warm) "Missed " else "$who missed ")
+                append("Missed ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(o.title) }
-                append(if (app.obey.ui.theme.Design.warm) "." else " ${missedWhen(o)}.")
+                append(".")
                 o.missConsequence?.takeIf { !app.obey.ui.theme.Design.warm }?.let { c ->
                     append(" That costs ")
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(c) }
@@ -115,14 +90,11 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
             modifier = Modifier.clickable(onClick = onOpen),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onKeep, enabled = !busy) { Text(if (app.obey.ui.theme.Design.warm) "Keep it" else "Keep as missed") }
+            Button(onClick = onKeep, enabled = !busy) { Text("Keep it") }
             OutlinedButton(onClick = onExcuse, enabled = !busy) { Text("Excuse") }
-            if (app.obey.ui.theme.Design.warm) OutlinedButton(onClick = onMarkDone, enabled = !busy) { Text("Mark done") }
+            OutlinedButton(onClick = onMarkDone, enabled = !busy) { Text("Mark done") }
         }
-        if (!app.obey.ui.theme.Design.warm || onDropConsequence != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (!app.obey.ui.theme.Design.warm) TextButton(onClick = onMarkDone, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                Text("Mark done")
-            }
+        if (onDropConsequence != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             if (onDropConsequence != null) {
                 TextButton(onClick = onDropConsequence, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text("Drop the consequence only")
@@ -149,7 +121,6 @@ fun SuggestionCard(
     onPage: Boolean = false,
     padded: Boolean = true,
 ) {
-    val c = MaterialTheme.colorScheme
     var declining by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = if (padded) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (onPage) {
@@ -161,10 +132,9 @@ fun SuggestionCard(
             val often = t.summary.replaceFirstChar { it.lowercase() } + (t.dueTime?.let { " by ${app.obey.ui.common.formatClock(it)}" } ?: "")
             Text(
                 buildAnnotatedString {
-                    append(if (app.obey.ui.theme.Design.warm) "Suggested " else "$who suggested ")
+                    append("Suggested ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(t.title) }
                     append(", $often.")
-                    if (!app.obey.ui.theme.Design.warm) withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${app.obey.ui.common.ago(t.createdAt)}") }
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.clickable(onClick = onOpen),

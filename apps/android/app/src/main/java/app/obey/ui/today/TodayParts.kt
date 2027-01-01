@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,11 +31,8 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.MoreTime
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -148,7 +144,7 @@ fun SwipeableRow(start: SwipeAction?, end: SwipeAction?, content: @Composable ()
             }
         }
         // Round 3 rows sit in a white card, so the row's own fill is the card's.
-        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(if (app.obey.ui.theme.Design.warm) colors.surfaceContainerLowest else colors.surface)) { content() }
+        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(colors.surfaceContainerLowest)) { content() }
     }
 }
 

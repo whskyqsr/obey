@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -32,7 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.obey.ui.common.Diamond
 import app.obey.ui.common.DiamondState
 import app.obey.ui.today.diamondState
 import app.obey.api.Occurrence
@@ -90,9 +88,9 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, rel: R
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Column(
                             Modifier
-                                .size(48.dp, if (app.obey.ui.theme.Design.warm) 42.dp else 52.dp)
+                                .size(48.dp, 42.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (on) (if (app.obey.ui.theme.Design.warm) colors.primary else colors.onSurface) else Color.Transparent)
+                                .background(if (on) (colors.primary) else Color.Transparent)
                                 .clickable { onSelect(d) }
                                 .semantics(mergeDescendants = true) {
                                     contentDescription = label
@@ -105,50 +103,40 @@ fun MonthGrid(data: CalendarData, selected: LocalDate?, today: LocalDate, rel: R
                                 "${d.dayOfMonth}",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
                                 color = when {
-                                    on && app.obey.ui.theme.Design.warm -> colors.onPrimary
-                                    on -> colors.surface
+                                    on -> colors.onPrimary
                                     d == today -> colors.primary
                                     else -> colors.onSurface
                                 },
                             )
-                            if (app.obey.ui.theme.Design.warm) {
-                                // Round 3 (board 058): a red dot only for a missed day; plan lines sit under the cell.
-                                Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (monthState(items, now) == app.obey.ui.common.DiamondState.Owed) Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) colors.onPrimary else colors.error))
-                                }
-                            } else Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                monthState(items, now)?.let { st ->
-                                    if (on) Box(Modifier.size(5.dp).rotate(45f).background(colors.surface)) else Diamond(st, size = 6.dp)
-                                }
-                                if (plans.isNotEmpty()) Box(Modifier.width(12.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (on) colors.surface else colors.primary))
+                            // Round 3 (board 058): a red dot only for a missed day; plan lines sit under the cell.
+                            Row(Modifier.height(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (monthState(items, now) == app.obey.ui.common.DiamondState.Owed) Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) colors.onPrimary else colors.error))
                             }
                         }
-                        if (app.obey.ui.theme.Design.warm) {
-                            // A short plan (dinner, a call) is a dash centred under the day, in the first lane the long
-                                // plans leave free, so it lines up with them and doesn't make its week taller.
-                                val short = plans.firstOrNull { !it.isLong }
-                                var shortShown = false
-                                val dash: @Composable (app.obey.api.CalendarEvent) -> Unit = { e ->
-                                    Box(Modifier.fillMaxWidth().height(3.dp), contentAlignment = Alignment.Center) {
-                                        Box(Modifier.width(16.dp).height(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(app.obey.ui.plans.planTone(e, rel).dot))
-                                    }
+                        // A short plan (dinner, a call) is a dash centred under the day, in the first lane the long
+                            // plans leave free, so it lines up with them and doesn't make its week taller.
+                            val short = plans.firstOrNull { !it.isLong }
+                            var shortShown = false
+                            val dash: @Composable (app.obey.api.CalendarEvent) -> Unit = { e ->
+                                Box(Modifier.fillMaxWidth().height(3.dp), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.width(16.dp).height(3.dp).clip(androidx.compose.foundation.shape.CircleShape).background(app.obey.ui.plans.planTone(e, rel).dot))
                                 }
-                                Column(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    lanes.forEach { lane ->
-                                    val e = lane.firstOrNull { it.covers(d) }
-                                    if (e == null && short != null && !shortShown) { shortShown = true; dash(short) }
-                                    else if (e == null) Spacer(Modifier.height(3.dp)) else {
-                                        val first = e.firstDay() >= d
-                                        val last = e.lastDay() <= d
-                                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(
-                                            topStartPercent = if (first) 50 else 0, bottomStartPercent = if (first) 50 else 0,
-                                            topEndPercent = if (last) 50 else 0, bottomEndPercent = if (last) 50 else 0,
-                                        )
-                                        Box(Modifier.fillMaxWidth().padding(start = if (first) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).height(3.dp).clip(shape).background(app.obey.ui.plans.planTone(e, rel).dot))
-                                    }
-                                }
-                                    if (lanes.isEmpty() || (short != null && !shortShown)) { if (short != null) dash(short) else Spacer(Modifier.height(3.dp)) }
                             }
+                            Column(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                lanes.forEach { lane ->
+                                val e = lane.firstOrNull { it.covers(d) }
+                                if (e == null && short != null && !shortShown) { shortShown = true; dash(short) }
+                                else if (e == null) Spacer(Modifier.height(3.dp)) else {
+                                    val first = e.firstDay() >= d
+                                    val last = e.lastDay() <= d
+                                    val shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                                        topStartPercent = if (first) 50 else 0, bottomStartPercent = if (first) 50 else 0,
+                                        topEndPercent = if (last) 50 else 0, bottomEndPercent = if (last) 50 else 0,
+                                    )
+                                    Box(Modifier.fillMaxWidth().padding(start = if (first) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).height(3.dp).clip(shape).background(app.obey.ui.plans.planTone(e, rel).dot))
+                                }
+                            }
+                                if (lanes.isEmpty() || (short != null && !shortShown)) { if (short != null) dash(short) else Spacer(Modifier.height(3.dp)) }
                         }
                     }
                     }

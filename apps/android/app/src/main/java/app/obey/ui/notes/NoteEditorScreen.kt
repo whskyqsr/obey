@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
@@ -18,14 +17,12 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.sp
 import app.obey.ui.common.dayWord
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -198,7 +195,7 @@ fun NoteEditorScreen(
                         .widthIn(max = 720.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    val titleStyle = (if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.headlineSmall).copy(color = MaterialTheme.colorScheme.onSurface)
+                    val titleStyle = (app.obey.ui.kit.KitType.pageTitle).copy(color = MaterialTheme.colorScheme.onSurface)
                     if (showPreview) {
                         Text(draft.title.ifBlank { "Untitled" }, style = titleStyle)
                         if (revisionCount > 0) {
@@ -238,12 +235,7 @@ fun NoteEditorScreen(
                                     it.copy(visibility = if (it.visibility == NoteVisibility.Private) NoteVisibility.Shared else NoteVisibility.Private)
                                 }
                             }
-                            if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.ToggleChip(if (draft.visibility == NoteVisibility.Private) "Private" else "Shared", draft.visibility == NoteVisibility.Private, flip, icon = Icons.Outlined.Lock)
-                            else ChoiceChip(
-                                selected = draft.visibility == NoteVisibility.Private,
-                                onClick = flip,
-                                label = { Text(if (draft.visibility == NoteVisibility.Private) "Private" else "Shared with partner") },
-                            )
+                            app.obey.ui.kit.ToggleChip(if (draft.visibility == NoteVisibility.Private) "Private" else "Shared", draft.visibility == NoteVisibility.Private, flip, icon = Icons.Outlined.Lock)
                             val sub = vm.subName
                             if (sub != null && draft.kind == NoteKind.Note && draft.visibility == NoteVisibility.Shared) {
                                 ChoiceChip(
@@ -255,14 +247,8 @@ fun NoteEditorScreen(
                         }
                         if (draft.kind == NoteKind.Journal) {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (app.obey.ui.theme.Design.warm) moods.forEach { (n, label) ->
+                                moods.forEach { (n, label) ->
                                     app.obey.ui.kit.ToggleChip(label, draft.mood == n, { vm.update { it.copy(mood = if (it.mood == n) null else n) } })
-                                } else moods.forEach { (n, label) ->
-                                    ChoiceChip(
-                                        selected = draft.mood == n,
-                                        onClick = { vm.update { it.copy(mood = if (it.mood == n) null else n) } },
-                                        label = { Text(label) },
-                                    )
                                 }
                             }
                         }
@@ -390,11 +376,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    if (app.obey.ui.theme.Design.warm) IconButton(onClick = vm::leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-                    else TextButton(onClick = vm::leave, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null)
-                        Text("Notes", style = MaterialTheme.typography.bodyLarge)
-                    }
+                    IconButton(onClick = vm::leave) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 },
                 actions = {
                     if (revisionCount > 0) IconButton(onClick = { vm.loadRevisions(); history = true }) { Icon(Icons.Outlined.History, "Edit history") }
@@ -452,7 +434,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                         .widthIn(max = 720.dp),
                 ) {
                     // Round 3: shared or private and the tags as a small accent eyebrow; tags change from the menu.
-                    if (app.obey.ui.theme.Design.warm) Text(
+                    Text(
                         (listOf(if (draft.visibility == NoteVisibility.Private) "Private" else "Shared") + tags).joinToString(" · ").uppercase(),
                         style = app.obey.ui.kit.KitType.meta,
                         color = MaterialTheme.colorScheme.primary,
@@ -517,7 +499,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                         }
                     }
 
-                    val titleStyle = (if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 48.sp)).copy(color = MaterialTheme.colorScheme.onSurface)
+                    val titleStyle = (app.obey.ui.kit.KitType.pageTitle).copy(color = MaterialTheme.colorScheme.onSurface)
                     BasicTextField(
                         value = title,
                         onValueChange = { v ->
@@ -532,7 +514,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                         readOnly = !canEdit,
                         textStyle = titleStyle,
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth().padding(top = if (app.obey.ui.theme.Design.warm) 4.dp else 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         decorationBox = { inner ->
                             Box {
                                 if (title.text.isEmpty()) Text("Title", style = titleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
@@ -542,7 +524,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                     )
                     val other = vm.subMember
                     val meta = listOfNotNull(
-                        if (app.obey.ui.theme.Design.warm) null else if (draft.visibility == NoteVisibility.Private) "Private" else "Shared",
+                        null,
                         if (vm.isAuthor && other != null && draft.visibility == NoteVisibility.Shared && draft.subCanEdit) "$other can edit" else null,
                         if (!vm.isAuthor) (if (canEdit) "you can edit this" else "read only") else null,
                         when (saveState) {
@@ -559,7 +541,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                         MarkdownField(
                             value = body,
                             onChange = ::setBody,
-                            textStyle = if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.row else LettersBody,
+                            textStyle = app.obey.ui.kit.KitType.row,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(bodyFocus),
                         )
                     } else {

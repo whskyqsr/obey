@@ -173,7 +173,7 @@ class TaskEditorViewModel @Inject constructor(
      * In round 3 the form is a panel, and however it closes (Back, a swipe down, the scrim, ×) what was typed is kept
      * here and comes back the next time, as on the web. Only saving or "Start over" drops it. Kept for this run only.
      */
-    private val draftKey: String? = if (app.obey.ui.theme.Design.warm) route.taskId ?: "new" else null
+    private val draftKey: String? = route.taskId ?: "new"
     private var fresh: TaskForm? = null
     private val _restored = MutableStateFlow(false)
     val restored: StateFlow<Boolean> = _restored.asStateFlow()

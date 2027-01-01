@@ -52,9 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obey.api.Consequence
-import app.obey.api.ConsequenceInput
 import app.obey.api.Reward
-import app.obey.api.RewardInput
 import app.obey.ui.common.EmptyBox
 import app.obey.ui.common.ErrorBox
 import app.obey.ui.common.Load
@@ -63,9 +61,7 @@ import app.obey.ui.common.MessageEffect
 import app.obey.ui.common.SectionHeader
 import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.signed
-import app.obey.ui.tasks.LabeledSwitch
 import app.obey.ui.tasks.NumberField
-import app.obey.ui.tasks.Stepper
 
 private data class Editing<T>(val item: T?)
 
@@ -290,13 +286,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
     }
     editReward?.let { editing ->
         val existing = editing.item
-        if (app.obey.ui.theme.Design.warm) RewardEditorPanel(
-            existing,
-            features.chastity,
-            onDismiss = { editReward = null },
-            onSave = { vm.saveReward(existing, it); editReward = null },
-            onDelete = existing?.let { r -> { vm.deleteReward(r); editReward = null } },
-        ) else RewardDialog(
+        RewardEditorPanel(
             existing,
             features.chastity,
             onDismiss = { editReward = null },
@@ -313,13 +303,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
     }
     editConsequence?.let { editing ->
         val existing = editing.item
-        if (app.obey.ui.theme.Design.warm) ConsequenceEditorPanel(
-            existing,
-            features.chastity,
-            onDismiss = { editConsequence = null },
-            onSave = { vm.saveConsequence(existing, it); editConsequence = null },
-            onDelete = existing?.let { c -> { vm.deleteConsequence(c); editConsequence = null } },
-        ) else ConsequenceDialog(
+        ConsequenceEditorPanel(
             existing,
             features.chastity,
             onDismiss = { editConsequence = null },
@@ -384,7 +368,7 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
             confirmButton = { Button(onClick = { history = false }) { Text("Close") } },
         )
     }
-    if (adjusting && app.obey.ui.theme.Design.warm) {
+    if (adjusting) {
         val me = session?.me?.user?.id
         WarmAdjust(
             members = session?.relationship?.members.orEmpty().map { it.userId to it.displayName },
@@ -399,40 +383,6 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
             onSave = { user, delta, note -> vm.adjust(user, delta, note); adjusting = false },
         )
     }
-}
-
-@Composable
-private fun RewardDialog(existing: Reward?, chastity: Boolean, onDismiss: () -> Unit, onSave: (RewardInput) -> Unit, onDelete: (() -> Unit)?) {
-    var title by remember { mutableStateOf(existing?.title.orEmpty()) }
-    var body by remember { mutableStateOf(existing?.bodyMd.orEmpty()) }
-    var cost by remember { mutableStateOf(existing?.cost?.toString() ?: "50") }
-    var letsOff by remember { mutableStateOf(existing?.letsOff ?: false) }
-    var lockMinutes by remember { mutableStateOf(existing?.lockMinutes) }
-    Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "New reward" else "Edit reward") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LettersField(title, { title = it.take(200) }, label = { Text("Title") }, singleLine = true)
-                LettersField(body, { body = it.take(5000) }, label = { Text("Description") }, minLines = 2)
-                NumberField("Cost (points)", cost, Modifier.fillMaxWidth()) { cost = it }
-                LabeledSwitch(
-                    "Gets them out of a consequence",
-                    "Redeeming it means picking a consequence of theirs; it's excused when you mark the reward redeemed.",
-                    letsOff,
-                ) { letsOff = it }
-                if (chastity) app.obey.ui.chastity.LockTimeField("Takes time off their lock", lockMinutes) { lockMinutes = it }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(RewardInput(title.trim(), body, cost.toInt().coerceAtLeast(0), letsOff, lockMinutes)) },
-                enabled = title.isNotBlank() && cost.toIntOrNull() != null,
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        extraButton = onDelete?.let { { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } } },
-    )
 }
 
 /** Spending a "lets off" reward: which of their consequences it's for. */
@@ -472,31 +422,6 @@ private fun LetOffDialog(
 }
 
 @Composable
-private fun ConsequenceDialog(existing: Consequence?, chastity: Boolean, onDismiss: () -> Unit, onSave: (ConsequenceInput) -> Unit, onDelete: (() -> Unit)?) {
-    var title by remember { mutableStateOf(existing?.title.orEmpty()) }
-    var body by remember { mutableStateOf(existing?.bodyMd.orEmpty()) }
-    var severity by remember { mutableStateOf(existing?.severity ?: 1) }
-    var lockMinutes by remember { mutableStateOf(existing?.lockMinutes) }
-    Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "New consequence" else "Edit consequence") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LettersField(title, { title = it.take(200) }, label = { Text("Title") }, singleLine = true)
-                LettersField(body, { body = it.take(5000) }, label = { Text("Description") }, minLines = 2)
-                Stepper("Severity", severity, "of 5", 1..5) { severity = it }
-                if (chastity) app.obey.ui.chastity.LockTimeField("Adds lock time", lockMinutes) { lockMinutes = it }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(ConsequenceInput(title.trim(), body, severity, lockMinutes)) }, enabled = title.isNotBlank()) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        extraButton = onDelete?.let { { TextButton(onClick = it) { Text("Delete", color = MaterialTheme.colorScheme.error) } } },
-    )
-}
-
-@Composable
 private fun AdjustDialog(
     members: List<Pair<String, String>>,
     onDismiss: () -> Unit,
@@ -532,7 +457,7 @@ private val SEVERITY = listOf("Light", "Mild", "Moderate", "Strict", "Severe")
 /** Severity as five bolts, filled up to how heavy it is, as before the redesign (Jake, 2026-11-24). */
 @Composable
 internal fun SeverityBolts(level: Int, modifier: Modifier = Modifier) {
-    val tint = if (app.obey.ui.theme.Design.warm) app.obey.ui.theme.WarmGold else MaterialTheme.colorScheme.primary
+    val tint = app.obey.ui.theme.WarmGold
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Severity $level of 5" }) {
         repeat(5) { i ->
             Icon(

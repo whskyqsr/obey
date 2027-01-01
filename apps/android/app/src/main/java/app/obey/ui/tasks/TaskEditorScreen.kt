@@ -80,25 +80,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.LinkInteractionListener
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obey.api.Weekday
@@ -236,13 +225,9 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
                         if (features.points) { add(" It's worth "); add(Panel.Points to "$pts point${if (abs(pts) == 1) "" else "s"}"); add(".") }
                         if (features.points || features.consequences) { add(" If it's missed, "); add(Panel.Missed to missed); add(".") }
                     }
-                    if (app.obey.ui.theme.Design.warm) {
-                        // Round 3 (boards 046-048): the title on its own line, then a chip for each part of the sentence.
-                        WarmTitle(form.title) { v -> vm.update { it.copy(title = v.take(200)) } }
-                        WarmChips(parts.filterIsInstance<Pair<*, *>>().map { it.first as Panel to it.second as String }.filter { it.first != Panel.Title }, panel, toggle)
-                    } else {
-                        Sentence(parts, panel, muted = form.title.isBlank(), onSlot = toggle)
-                    }
+                    // Round 3 (boards 046-048): the title on its own line, then a chip for each part of the sentence.
+                    WarmTitle(form.title) { v -> vm.update { it.copy(title = v.take(200)) } }
+                    WarmChips(parts.filterIsInstance<Pair<*, *>>().map { it.first as Panel to it.second as String }.filter { it.first != Panel.Title }, panel, toggle)
 
                     panel?.let { open ->
                         Column(
@@ -723,55 +708,6 @@ private fun WarmChips(parts: List<Pair<Panel, String>>, open: Panel?, onSlot: (P
             }
         }
     }
-}
-
-/**
- * The serif sentence. [parts] are plain strings and `Panel to text` pairs; each pair is a tappable part with an accent
- * underline, tinted while its panel is open.
- */
-@Composable
-private fun Sentence(parts: List<Any>, open: Panel?, muted: Boolean, onSlot: (Panel) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val ranges = mutableListOf<Pair<Int, Int>>()
-    val text = buildAnnotatedString {
-        parts.forEach { p ->
-            if (p is Pair<*, *>) {
-                val key = p.first as Panel
-                val start = length
-                val tint = if (open == key) c.primaryContainer else Color.Unspecified
-                val color = if (key == Panel.Title && muted) c.onSurfaceVariant else Color.Unspecified
-                withLink(LinkAnnotation.Clickable(key.name, TextLinkStyles(SpanStyle(background = tint, color = color)), LinkInteractionListener { onSlot(key) })) {
-                    append(p.second as String)
-                }
-                ranges += start to length
-            } else {
-                append(p as String)
-            }
-        }
-    }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val line = c.primary
-    Text(
-        text,
-        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp, lineHeight = 44.sp),
-        onTextLayout = { layout = it },
-        modifier = Modifier.fillMaxWidth().drawBehind {
-            val l = layout ?: return@drawBehind
-            val stroke = 1.5.dp.toPx()
-            val gap = 4.dp.toPx()
-            ranges.forEach { (s, e) ->
-                if (e <= s) return@forEach
-                val first = l.getLineForOffset(s)
-                val last = l.getLineForOffset(e - 1)
-                for (i in first..last) {
-                    val x0 = if (i == first) l.getHorizontalPosition(s, true) else l.getLineLeft(i)
-                    val x1 = if (i == last) l.getHorizontalPosition(e, true) else l.getLineRight(i)
-                    val y = l.getLineBottom(i) - gap
-                    drawLine(line, Offset(x0, y), Offset(x1, y), stroke)
-                }
-            }
-        },
-    )
 }
 
 @Composable
