@@ -45,7 +45,8 @@ export function WeekChecks({ taskId }: { taskId: string }) {
         const t = o && tone(o);
         return (
           <div key={d} className="flex flex-col items-center gap-1.5">
-            {t ? <Check on={t.on} tone={t.tone} size={24} /> : <span className="size-6" />}
+            {/* A day the task wasn't due keeps its place with a faint dash. */}
+            {t ? <Check on={t.on} tone={t.tone} size={24} /> : <span className="flex size-6 items-center justify-center text-meta text-outline-variant" aria-hidden>–</span>}
             <span className="text-meta text-outline">{fmtDate(d, { weekday: "narrow" })}</span>
           </div>
         );

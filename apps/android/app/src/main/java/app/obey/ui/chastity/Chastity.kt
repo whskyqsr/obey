@@ -502,6 +502,20 @@ fun LockLine(l: ChastityLock, session: Session, onOpen: () -> Unit) {
     }
 }
 
+/** Round 3's lock line on Today: who's locked, until when, and the time as the row's value. */
+@Composable
+fun WarmLockRow(l: ChastityLock, session: Session, onOpen: () -> Unit) {
+    val wearerName = session.nameOf(l.wearerId)
+    val t = lockLines(l, rememberNow(), wearerName)
+    val onBreak = l.status == "break"
+    app.obey.ui.kit.ListRow(
+        title = if (l.wearerId == session.userId) (if (onBreak) "You're on a hygiene break" else "You're locked") else "$wearerName is ${if (onBreak) "on a hygiene break" else "locked"}",
+        sub = t.small,
+        trailing = { Text(t.big, style = app.obey.ui.kit.KitType.panelTitle, color = MaterialTheme.colorScheme.onSurface) },
+        onClick = onOpen,
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TimeDialog(sign: Int, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {

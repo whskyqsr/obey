@@ -204,7 +204,7 @@ private fun PastLock(l: ChastityLock, session: Session) {
 /** One lock, from the side of whoever is looking. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WarmLock(l: ChastityLock, events: List<ChastityEvent>, session: Session, busy: Boolean, vm: ChastityViewModel, showWho: Boolean) {
+internal fun WarmLock(l: ChastityLock, events: List<ChastityEvent>, session: Session, busy: Boolean, vm: ChastityViewModel, showWho: Boolean) {
     val c = MaterialTheme.colorScheme
     val me = session.userId
     val readOnly = session.readOnly

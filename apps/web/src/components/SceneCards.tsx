@@ -5,6 +5,8 @@ import { useReadOnly, useRel } from "../lib/relationship";
 import { CheckIn } from "../pages/Scenes";
 import { Link } from "@tanstack/react-router";
 import { Button, useSnackbar } from "./ui";
+import { isWarm } from "../lib/design";
+import { SceneTodayCards } from "../screens/SceneTodayCards";
 
 const DAY = 86_400_000;
 
@@ -34,6 +36,8 @@ export function SceneCards() {
     (s) => now >= Date.parse(s.checkFrom) && now < Date.parse(s.checkFrom) + 3 * DAY && !s.checks.some((c) => c.userId === me.user.id),
   );
   if (!(fresh && theirs.length) && !check) return null;
+  // Round 3 draws these as Needs you cards (board 026).
+  if (isWarm) return <SceneTodayCards fresh={fresh} theirs={theirs} check={check} when={whenWas} />;
   const likes = (p: (typeof theirs)[number]) => [p.needs.join(", "), p.note].filter(Boolean).join(". ");
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 md:px-6">
