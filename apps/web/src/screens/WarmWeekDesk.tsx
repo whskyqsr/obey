@@ -164,12 +164,29 @@ function Summary({ d, t, items, daily, loading }: { d: string; t: string; items:
   );
 }
 
-function Plan({ e, onOpen }: { e: CalendarEvent; onOpen(e: CalendarEvent): void }) {
+function Plan({ e, onOpen, oneLine }: { e: CalendarEvent; onOpen(e: CalendarEvent): void; oneLine?: boolean }) {
   const { rel } = useRel();
+  // The plan's colour bar sits where a task's box does, so its words line up with the task names (Jake, Jan 1).
+  const bar = (
+    <span className="flex w-[18px] shrink-0 justify-center self-stretch">
+      <span className={cx("w-[3px] rounded-full", planTone(e, rel).dot)} />
+    </span>
+  );
+  const when = e.allDay ? "All day" : span(e);
   return (
-    <button type="button" onClick={() => onOpen(e)} title={e.title} className={cx("state-layer flex min-w-0 flex-col border-l-[3px] pl-2 text-left", planTone(e, rel).rule)}>
-      <span className="truncate text-row font-semibold text-on-surface">{e.title}</span>
-      <span className="text-row-sub text-outline">{e.allDay ? "All day" : span(e)}</span>
+    <button type="button" onClick={() => onOpen(e)} title={e.title} className={cx("state-layer flex min-w-0 gap-2 text-left", oneLine ? "items-baseline" : "items-stretch")}>
+      {bar}
+      {oneLine ? (
+        <span className="flex min-w-0 flex-1 items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate text-row font-semibold text-on-surface">{e.title}</span>
+          <span className="shrink-0 text-row-sub text-outline">{when}</span>
+        </span>
+      ) : (
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-row font-semibold text-on-surface">{e.title}</span>
+          <span className="text-row-sub text-outline">{when}</span>
+        </span>
+      )}
     </button>
   );
 }
@@ -213,7 +230,7 @@ function TodayList({
   const { me } = useRel();
   const quick = useQuickComplete();
   const entries = [
-    ...plans.map((e) => ({ at: e.startsAt, node: <Plan key={e.id} e={e} onOpen={onOpenPlan} /> })),
+    ...plans.map((e) => ({ at: e.startsAt, node: <Plan key={e.id} e={e} onOpen={onOpenPlan} oneLine /> })),
     ...items.map((o) => {
       // A plain task of your own ticks off here; anything that asks for more (proof, a mood, steps, a count) opens.
       const simple = o.assigneeId === me.user.id && o.status === "pending" && !o.proofRequired && !o.askMood && !o.asksJournal && !isRitual(o) && !isCounted(o) && !o.placeId;
