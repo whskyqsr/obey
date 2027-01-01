@@ -36,7 +36,8 @@ export const readyToSend = (o: Occurrence) => sentWhenMet(o) && o.countMin != nu
 /** "5 of at least 8", "3 of 3–5 · done, up to 2 more", "4 of exactly 3 · over by 1". */
 export function countLine(o: Occurrence) {
   const n = o.count;
-  const base = `${n} of ${countBounds(o)}`;
+  // Round 3 reads "5 of 8" (board 012).
+  const base = `${n} of ${countBounds(o)}`.replace(isWarm ? " of exactly " : "\u0000", " of ");
   const state = countState(o, n);
   if (state === "over") return `${base} · over by ${n - o.countMax!}`;
   if (readyToSend(o)) return `${base} · ready to send`;

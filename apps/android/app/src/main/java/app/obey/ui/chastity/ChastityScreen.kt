@@ -1,6 +1,7 @@
 package app.obey.ui.chastity
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -173,6 +174,20 @@ fun ChastityTodayCard(session: Session, onOpen: () -> Unit = {}, vm: ChastityVie
     val v = (state as? Load.Ready)?.value ?: return
     val mine = v.open.filter { it.wearerId == session.userId || it.keyholderId == session.userId }
     if (mine.isEmpty()) return
+    if (app.obey.ui.theme.Design.warm) {
+        // Round 3: each lock is a kit row in a card, opening the Chastity page; an ask to lock up is drawn as on the Chastity page.
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            mine.filter { it.status == "pending" }.forEach { l -> WarmLock(l, v.events, session, busy, vm, showWho = false) }
+            val locked = mine.filter { it.status != "pending" }
+            if (locked.isNotEmpty()) app.obey.ui.kit.Rows {
+                locked.forEachIndexed { i, l ->
+                    if (i > 0) app.obey.ui.kit.RowDivider()
+                    WarmLockRow(l, session, onOpen)
+                }
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         mine.forEach { l ->
             if (l.status == "pending") LockCard(l, v.events, session, busy, vm, page = false)

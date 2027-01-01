@@ -93,13 +93,14 @@ fun WarmWeekChecks(week: List<Occurrence>, sessions: Session?) {
     val c = MaterialTheme.colorScheme
     val first = LocalDate.now().with(TemporalAdjusters.previousOrSame(sessions?.weekStart ?: java.time.DayOfWeek.SUNDAY))
     val now = Instant.now()
-    Row(Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         (0..6).map { first.plusDays(it.toLong()) }.forEach { d ->
             val o = week.firstOrNull { parseInstant(it.dueAt).local().toLocalDate() == d && it.status != OccurrenceStatus.Cancelled }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                     when {
-                        o == null -> Spacer(Modifier.size(24.dp))
+                        // A day the task wasn't due keeps its place with a faint dash, so the boxes still line up with their letters.
+                        o == null -> Text("–", style = KitType.meta, color = c.outlineVariant)
                         o.status == OccurrenceStatus.Completed -> Check(true, size = 24.dp)
                         o.status == OccurrenceStatus.Missed || (o.status == OccurrenceStatus.Pending && parseInstant(o.dueAt).isBefore(now)) -> Check(false, CheckTone.Missed, 24.dp)
                         o.status == OccurrenceStatus.Excused -> Check(false, CheckTone.Off, 24.dp)
