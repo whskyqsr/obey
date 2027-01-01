@@ -5,22 +5,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,9 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,7 +35,6 @@ import app.obey.api.Role
 import app.obey.data.Session
 import app.obey.data.SessionRepository
 import app.obey.ui.common.BaseViewModel
-import app.obey.ui.common.Button
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -142,53 +134,7 @@ fun EndPauseDialog(session: Session, pause: DynamicPause, onDismiss: () -> Unit,
 /** On Today: the dynamic is paused, with the way to resume; an ask to answer; or your ask, waiting. */
 @Composable
 fun PauseCard(session: Session, onChanged: () -> Unit, vm: PauseViewModel = hiltViewModel()) {
-    if (app.obey.ui.theme.Design.warm) return WarmPauseCard(session, onChanged, vm)
-    val pause = session.relationship?.pause ?: return
-    if (session.readOnly) return
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    PauseMessages(vm)
-    var ending by remember { mutableStateOf(false) }
-    val mine = pause.requestedBy == session.userId
-    val c = MaterialTheme.colorScheme
-
-    if (!pause.active && !mine) {
-        if (!session.canManage) return
-        Surface(
-            color = Color.Transparent,
-            contentColor = c.onSurface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, c.primary),
-            shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${pause.requestedBy?.let(session::nameOf) ?: "Someone"} asked to pause the dynamic", style = MaterialTheme.typography.titleMedium)
-                Text("Tasks, rituals, check-ins and curfews stop until one of you resumes.", style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.accept(onChanged) }, enabled = !busy) { Text("Pause") }
-                    TextButton(onClick = { vm.end(onChanged) }, enabled = !busy) { Text("Decline", color = c.onSurfaceVariant) }
-                }
-            }
-        }
-        return
-    }
-
-    // A rule down the left, as on web: a status line, not a card.
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(2.dp).fillMaxHeight().background(c.primary))
-        Spacer(Modifier.width(16.dp))
-        Icon(Icons.Outlined.Pause, null)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            if (pause.active) "Paused since ${formatPauseStart(pause.startedAt ?: pause.createdAt)}" else "Waiting for ${answerer(session)} to agree to a pause",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-        )
-        TextButton(onClick = { ending = true }) { Text(if (pause.active) "Resume" else "Take back", color = c.primary) }
-    }
-    if (ending) EndPauseDialog(session, pause, onDismiss = { ending = false }, onChanged = onChanged, vm = vm, messages = false)
+    WarmPauseCard(session, onChanged, vm)
 }
 
 /** Round 3 (board 108): a dark card on Today while paused, with the reason and Resume; a Dominant's ask to answer. */

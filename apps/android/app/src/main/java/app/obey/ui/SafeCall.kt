@@ -1,7 +1,6 @@
 package app.obey.ui
 
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.outlined.FrontHand
 import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.foundation.background
@@ -10,25 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FrontHand
-import androidx.compose.material.icons.filled.PanTool
-import app.obey.ui.common.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import app.obey.ui.common.LettersField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,92 +91,13 @@ private fun partnersOf(vm: SafeCallViewModel): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SafeWordSheet(vm: SafeCallViewModel, onDismiss: () -> Unit) {
-    if (app.obey.ui.theme.Design.warm) return WarmSafeWordPanel(vm, onDismiss)
-    var note by rememberSaveable { mutableStateOf("") }
-    val who = partnersOf(vm)
-    val c = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surface) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Safe call", style = MaterialTheme.typography.displaySmall)
-            Text("$who is told straight away, even during quiet hours. Only you can clear it.", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            LevelButton("Yellow", "Slow down and check in with me.", Yellow) { vm.call(SafeLevel.Yellow, note, onDismiss) }
-            LevelButton("Red", "Stop. Anything that slips while it's open is excused.", c.error) { vm.call(SafeLevel.Red, note, onDismiss) }
-            Spacer(Modifier.height(4.dp))
-            LettersField(note, { note = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("A note for $who (optional)") }, minLines = 2)
-        }
-    }
-}
-
-/** An outlined card in the level's colour, with its dot. */
-@Composable
-private fun LevelButton(label: String, line: String, color: Color, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(8.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).border(1.dp, color, shape).background(c.surfaceContainerLowest).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(14.dp).clip(CircleShape).background(color))
-        Column {
-            Text(label, style = MaterialTheme.typography.headlineSmall, color = c.onSurface)
-            Text(line, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
-        }
-    }
+    WarmSafeWordPanel(vm, onDismiss)
 }
 
 /** Shown to everyone in the dynamic while a safe call is open, as a band across the top (mockups 42, 43); only whoever called it can clear it. */
 @Composable
 fun SafeCallBanner(vm: SafeCallViewModel, call: SafeCall, modifier: Modifier = Modifier) {
-    if (app.obey.ui.theme.Design.warm) return WarmSafeCallBanner(vm, call, modifier)
-    val session = vm.session ?: return
-    val mine = call.callerId == session.userId
-    val red = call.level == SafeLevel.Red
-    val caller = session.relationship?.members?.firstOrNull { it.userId == call.callerId }?.displayName ?: "Your partner"
-    val scheme = MaterialTheme.colorScheme
-    val (container, content) = if (red) scheme.error to scheme.onError else Yellow to OnYellow
-    val level = if (red) "red" else "yellow"
-    val told = partnersOf(vm)
-    Column(
-        modifier.fillMaxWidth().background(container).padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Outlined.FrontHand, null, tint = content)
-            Column {
-                Text(
-                    if (mine) "${level.replaceFirstChar { it.uppercase() }} · you called it at ${formatTime(call.createdAt)}" else "$caller called $level · ${formatTime(call.createdAt)}",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                    color = content,
-                )
-                Text(
-                    if (mine) "${if (red) "Everything is paused" else "Slow down and check in"}. $told has been told."
-                    else "${if (red) "Stop" else "Slow down"} and check in. Only $caller can clear it.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = content,
-                )
-            }
-        }
-        if (call.note.isNotBlank()) Text("“${call.note}”", style = MaterialTheme.typography.headlineSmall.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = content)
-        if (mine) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { vm.call(if (red) SafeLevel.Yellow else SafeLevel.Red, "") },
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = MaterialTheme.shapes.small,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, content),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = content),
-                ) { Text("Change to ${if (red) "yellow" else "red"}") }
-                Button(
-                    onClick = { vm.clear(call.id) },
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(containerColor = scheme.surfaceContainerLowest, contentColor = if (red) scheme.error else scheme.onSurface),
-                ) { Text("I'm okay now") }
-            }
-        }
-    }
+    WarmSafeCallBanner(vm, call, modifier)
 }
 
 /** Whether the person may call the safe word here: subs and switches, and both people while roles are swapped, in a dynamic that hasn't ended and has someone else to tell. */
