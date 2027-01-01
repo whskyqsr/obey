@@ -76,6 +76,7 @@ import app.obey.ui.common.PageHeader
 import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.formatTime
 import app.obey.ui.kit.Chips
+import app.obey.ui.kit.Confirm
 import app.obey.ui.kit.EmptyState
 import app.obey.ui.kit.Field
 import app.obey.ui.kit.GhostButton
@@ -382,10 +383,25 @@ fun WarmPlaceEditor(
         q = address
     }
 
-    FullScreenDialog(onDismissRequest = onDismiss) {
+    // Back or Close asks before dropping a pin, name or radius that's been set (Jake, Jan 1 2027). A new place moves
+    // its pin to where you are by itself, so only a name, an address or a radius counts there.
+    val opened = remember { draft }
+    val dirty = if (place == null) draft.name.isNotBlank() || draft.address != null || draft.radiusM != opened.radiusM else draft != opened
+    var asking by remember { mutableStateOf(false) }
+    val close = { if (dirty) asking = true else onDismiss() }
+    if (asking) Confirm(
+        "Discard changes?",
+        "Discard",
+        onConfirm = { asking = false; onDismiss() },
+        onDismiss = { asking = false },
+        body = "What you've typed here won't be kept.",
+        danger = true,
+        cancel = "Keep editing",
+    )
+    FullScreenDialog(onDismissRequest = close) {
         Column(Modifier.fillMaxSize().background(c.surface).statusBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = PageGutter, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
+                IconButton(onClick = close) { Icon(Icons.Outlined.Close, "Close") }
                 Spacer(Modifier.weight(1f))
                 RowButton("Save", { onSave(draft.copy(name = draft.name.trim())) }, enabled = !busy && draft.name.isNotBlank())
             }

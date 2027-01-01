@@ -40,3 +40,28 @@ scroll
 tap Mood check-ins
 scroll
 shot dom-mood-alerts
+# Discard prompt: change a form, Close, the prompt shows; Keep editing keeps it open.
+user dom
+tapl More
+tap Location
+wait 2
+tapc Add a place
+wait 2
+shot dom-place-new
+type Gym
+tap Close
+wait 1
+shot dom-place-discard
+tap Keep editing
+wait 1
+shot dom-place-kept
+user dom
+tapl More
+tap Rules
+scroll
+tapc Add a rule
+wait 1
+type Kneel
+tap Close
+wait 1
+shot dom-rule-discard
