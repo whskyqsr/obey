@@ -12,17 +12,40 @@ object Design {
     private const val PREFS = "design"
     private const val KEY = "warm"
 
-    /** True while the round 3 redesign is switched on. */
+    private const val LOOK = "classic"
+
+    /** True while the round 3 redesign is switched on: its page layouts, whichever look they wear. */
     var warm: Boolean = false
         private set
 
+    /**
+     * Round 3 pages in round 3's own look (colours, fonts, checkboxes, tab bar). False in Classic, the per-person choice
+     * in Settings that keeps the current design's colours, fonts, diamonds and Today / Week / Us navigation around the
+     * new pages (Jake, Dec 31), and false with the preview off. Pages never ask: layouts follow [warm], style this.
+     */
+    var warmLook: Boolean = false
+        private set
+
+    /** True in Classic. */
+    val classic: Boolean get() = warm && !warmLook
+
     fun load(context: Context) {
-        warm = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        warm = prefs.getBoolean(KEY, false)
+        warmLook = warm && !prefs.getBoolean(LOOK, false)
+    }
+
+    /** Warm or Classic, for round 3 pages. */
+    fun setClassic(activity: Activity, on: Boolean) {
+        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(LOOK, on).apply()
+        load(activity)
+        app.obey.widget.Widgets.refresh(activity)
+        activity.recreate()
     }
 
     fun set(activity: Activity, on: Boolean) {
         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
-        warm = on
+        load(activity)
         // The widgets wear the same look (board 120).
         app.obey.widget.Widgets.refresh(activity)
         activity.recreate()

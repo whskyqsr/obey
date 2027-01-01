@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { storage } from "../lib/storage";
-import { isWarm } from "../lib/design";
+import { warmLook as isWarm } from "../lib/design";
 import { DEFAULT_SEED, accentFor, isHexColor, schemeTokens, themeCss, warmAccentFor, warmThemeCss, warmTokens } from "./tokens";
 
 export type ThemeMode = "system" | "light" | "dark";

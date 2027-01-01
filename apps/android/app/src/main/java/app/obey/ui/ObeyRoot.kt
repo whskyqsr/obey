@@ -320,7 +320,8 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val features = LocalFeatures.current
-    val warm = app.obey.ui.theme.Design.warm
+    // The navigation follows the look: Classic keeps Today / Week / Us around the round 3 pages.
+    val warm = app.obey.ui.theme.Design.warmLook
     val sections = remember(features) { if (warm) warmSections(features) else sections(features) }
     val tabs = if (warm) listOfNotNull(TodayTab, CalendarTab, RewardsTab.takeIf { features.points }, MoreTab) else listOf(TodayTab, WeekTab, UsTab)
     // The tab a section page belongs to when nothing behind it says otherwise: Us, or in round 3 More (Rewards for Consequences).

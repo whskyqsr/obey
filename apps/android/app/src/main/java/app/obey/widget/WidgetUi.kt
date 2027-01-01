@@ -44,7 +44,7 @@ private val WarmColors = ColorProviders(light = app.obey.ui.theme.WarmLightColor
 @Composable
 fun WidgetTheme(content: @Composable () -> Unit) {
     app.obey.ui.theme.Design.load(LocalContext.current)
-    GlanceTheme(colors = if (app.obey.ui.theme.Design.warm) WarmColors else FealtyColors, content = content)
+    GlanceTheme(colors = if (app.obey.ui.theme.Design.warmLook) WarmColors else FealtyColors, content = content)
 }
 
 /** The rounded card every widget sits in; tapping anywhere not otherwise tappable opens the app on Today. */

@@ -126,7 +126,7 @@ enum class DiamondState { Open, Done, Owed, Waiting, Off }
 @Composable
 fun Diamond(state: DiamondState, modifier: Modifier = Modifier, size: Dp = 14.dp) {
     val c = MaterialTheme.colorScheme
-    if (app.obey.ui.theme.Design.warm) {
+    if (app.obey.ui.theme.Design.warmLook) {
         // Round 3: a rounded-square checkbox, filled with the accent and ticked when done.
         val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
         val box = maxOf(size + 8.dp, 20.dp)
@@ -238,7 +238,7 @@ fun MenuButton() {
 @Composable
 fun SafeWordAction() {
     val open = LocalSafeWord.current ?: return
-    if (app.obey.ui.theme.Design.warm) {
+    if (app.obey.ui.theme.Design.warmLook) {
         // Round 3: an outlined "Safe call" in red, as on every board.
         androidx.compose.material3.OutlinedButton(
             onClick = open,
@@ -364,7 +364,7 @@ fun MessageEffect(message: String?, snackbar: SnackbarHostState, onShown: () -> 
 /** A text link back to where you came from, as in the mockups: "‹ Us". */
 @Composable
 fun BackLink(label: String, onClick: () -> Unit) {
-    if (app.obey.ui.theme.Design.warm) {
+    if (app.obey.ui.theme.Design.warmLook) {
         // Round 3: a plain arrow; the page title says where you are.
         IconButton(onClick = onClick) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to $label") }
         return

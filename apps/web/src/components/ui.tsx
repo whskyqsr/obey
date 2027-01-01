@@ -13,7 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { isWarm } from "../lib/design";
+import { isWarm, warmLook } from "../lib/design";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useMenu } from "../lib/menu";
@@ -38,8 +38,8 @@ export type DiamondState = "open" | "done" | "owed" | "waiting" | "off";
 
 /** A diamond in the state of a task: open, done (filled ink), owed or missed (accent), waiting (half), off (muted). */
 export function Diamond({ state = "open", size = 14, className }: { state?: DiamondState; size?: number; className?: string }) {
-  // Round 3: a rounded-square checkbox, filled with the accent and ticked when done.
-  if (isWarm)
+  // Round 3: a rounded-square checkbox, filled with the accent and ticked when done. Classic keeps the diamond.
+  if (warmLook)
     return (
       <span
         aria-hidden
@@ -114,10 +114,10 @@ export function Button({ variant = "filled", icon, busy, className, children, di
       disabled={disabled || busy}
       className={cx(
         "state-layer inline-flex h-10 shrink-0 items-center justify-center gap-2 px-5 text-label-large whitespace-nowrap",
-        isWarm ? "rounded-lg" : "rounded-sm",
+        warmLook ? "rounded-lg" : "rounded-sm",
         "disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
         icon && variant !== "text" && "pl-4",
-        (isWarm ? WARM_VARIANTS : VARIANTS)[variant],
+        (warmLook ? WARM_VARIANTS : VARIANTS)[variant],
         className,
       )}
     >

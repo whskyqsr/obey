@@ -289,7 +289,7 @@ fun ObeyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    if (Design.warm) {
+    if (Design.warmLook) {
         MaterialTheme(colorScheme = if (darkTheme) WarmDarkColors else WarmLightColors, typography = WarmTypography, shapes = WarmShapes, content = content)
     } else {
         MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, typography = LettersTypography, shapes = LettersShapes, content = content)

@@ -3,7 +3,7 @@ import { importPage } from "./lib/staleBuild";
 import { createRootRoute, createRoute, createRouter, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell";
 import { WarmShell } from "./components/WarmShell";
-import { isWarm } from "./lib/design";
+import { isWarm, warmLook } from "./lib/design";
 import { MorePage } from "./pages/More";
 import type { Features } from "./api/types";
 import { BackLink, Button, Empty, ErrorBox, Loading, PageHeader } from "./components/ui";
@@ -50,7 +50,7 @@ const ProtocolPage = lazy(importPage(() => import("./pages/ProtocolPage").then((
 function Root() {
   const { rel, me, select } = useRel();
   useLinkedRel(rel.id, (id) => me.relationships.some((r) => r.id === id) && select(id));
-  return useWelcome() === rel.id ? <Welcome /> : isWarm ? <WarmShell /> : <AppShell />;
+  return useWelcome() === rel.id ? <Welcome /> : warmLook ? <WarmShell /> : <AppShell />;
 }
 
 /**

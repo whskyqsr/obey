@@ -24,8 +24,13 @@ governs the live (Letters) design.
 Each person can pick "Classic" instead: the current (Letters) colours, fonts, icons and navigation (Today / Week / Us,
 the raised +, the current sidebar), with the round 3 page layouts. It is one choice for style and navigation together,
 not a second copy of the old screens. So the switch-over PR keeps the Letters tokens, fonts, icons and navigation, and
-pages must not assume one navigation (back links, where + and Calendar live, Us or More). Today `isWarm` (web) and
-`Design.warm` (Android) gate both; they will split into a look and a navigation flag when the setting is built.
+pages must not assume one navigation (back links, where + and Calendar live, Us or More).
+
+Two flags, on both platforms: `isWarm` (web) / `Design.warm` (Android) means the round 3 page layouts are on;
+`warmLook` / `Design.warmLook` means they wear round 3's look (colours, fonts, checkboxes, buttons, tab bar and
+sidebar). Classic is `isWarm && !warmLook`. Pages branch on `isWarm` only, for layout; anything that is style or
+navigation (theme, shell, `Diamond`, the kit's `Check`, button shapes, back arrow, widgets) branches on `warmLook`.
+Settings > Theme > Look sets it (`setLook` / `Design.setClassic`), per device, and reloads.
 
 ## Look
 

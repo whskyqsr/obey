@@ -8,7 +8,8 @@
  */
 import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
-import { Icon, IconButton, Spinner, cx } from "./ui";
+import { Diamond, Icon, IconButton, Spinner, cx } from "./ui";
+import { warmLook } from "../lib/design";
 import { useMediaQuery } from "../lib/useMediaQuery";
 
 // ---------- Page
@@ -56,6 +57,15 @@ export function Figure({ value, label }: { value: ReactNode; label: ReactNode })
  * when missed; grey with a dash when let off. Use as a `ListRow` lead, or inside a button that ticks it.
  */
 export function Check({ on, tone = "accent", size = 22 }: { on: boolean; tone?: "accent" | "missed" | "off"; size?: number }) {
+  // Classic (design/WARM.md): the current design's diamond in the same place.
+  if (!warmLook) {
+    const state = tone === "missed" ? "owed" : tone === "off" ? "off" : on ? "done" : "open";
+    return (
+      <span className="grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+        <Diamond state={state} size={Math.round(size * 0.6)} />
+      </span>
+    );
+  }
   const filled = on || tone === "missed" || tone === "off";
   return (
     <span

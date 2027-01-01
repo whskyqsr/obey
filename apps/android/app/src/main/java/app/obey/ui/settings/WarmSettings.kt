@@ -268,7 +268,7 @@ private fun MainPage(s: Session, vm: SettingsViewModel, onOpenDynamic: () -> Uni
 private fun LookPanel(onDismiss: () -> Unit) {
     val activity = androidx.activity.compose.LocalActivity.current
     Panel("Look", onDismiss = onDismiss, footer = { PrimaryButton("Done", onClick = onDismiss) }) {
-        Chips(true, listOf(true to "Warm", false to "Classic")) { warm -> if (!warm && activity != null) Design.set(activity, false) }
+        Chips(Design.warmLook, listOf(true to "Warm", false to "Classic")) { warm -> if (warm != Design.warmLook && activity != null) Design.setClassic(activity, !warm) }
     }
 }
 
