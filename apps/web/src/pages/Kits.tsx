@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from "react";
+import { cx } from "../components/ui";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import { starterKits, type ApplyKitResult, type Features, type Kit, type KitItem } from "@obey/contracts";
 import { describe } from "@obey/recurrence";
@@ -620,7 +622,7 @@ function LettersNewKitPage() {
           </Button>
         }
       />
-      <div className="flex max-w-2xl flex-col gap-4 px-4 pb-24 md:px-6">
+      <div className={cx("flex flex-col gap-4 px-4 pb-24 md:px-6", !isWarm && "max-w-2xl")}>
         <TextField label="Name" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} placeholder="Weeknight routine" />
         <TextField label="Description (optional)" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} />
         <p className="text-body-medium text-on-surface-variant">Pick what goes in. The kit is a copy: changing a task later doesn't change the kit.</p>

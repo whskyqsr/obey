@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import { errorMessage } from "../api/client";
 import { useMonth, usePastMonths, useSaveMonthReview, useSetFocus, useTasks } from "../api/hooks";
@@ -79,7 +80,7 @@ function LettersMonthReviewPage() {
           </>
         }
       />
-      <div className="mx-auto w-full max-w-5xl px-4 pb-10 md:px-6">
+      <div className={cx("w-full px-4 pb-10 md:px-6", !isWarm && "mx-auto max-w-5xl")}>
         {summary.isPending ? (
           <Loading />
         ) : summary.error ? (

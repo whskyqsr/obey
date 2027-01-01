@@ -15,8 +15,13 @@ import { RescheduleSheet } from "./RescheduleSheet";
 import { CountRing, CountSheet, canCount, countLine, isCounted, readyToSend, useCountTap } from "./Count";
 import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, usePlaceLookup } from "./Location";
 import { StreakStrip } from "./StreakStrip";
-import { Badge, Button, Dialog, Diamond, type DiamondState, Icon, Spinner, TextArea, cx, useSnackbar } from "./ui";
+import { Badge, Button as UiButton, Dialog, Diamond, type DiamondState, Icon, Spinner, TextArea, cx, useSnackbar } from "./ui";
 import { importPage } from "../lib/staleBuild";
+import { isWarm } from "../lib/design";
+import { WarmDueRow, WarmButton } from "../screens/TaskPageParts";
+import type { ReactNode } from "react";
+
+const Button = UiButton;
 
 const MarkdownEditor = lazy(importPage(() => import("./MarkdownEditor").then((m) => ({ default: m.MarkdownEditor }))));
 
@@ -59,7 +64,23 @@ export function isOverdue(o: Occurrence, now = Date.now()) {
 
 /** One due date of a task. Its title opens the task, except on the task's own page. */
 /** `plain` is for the task's own page, which already names the task: no title row, just when it's due and what to do. */
-export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occurrence; showDate?: boolean; linkTask?: boolean; plain?: boolean }) {
+export function OccurrenceCard({
+  o,
+  showDate,
+  linkTask = true,
+  plain,
+  afterDue,
+}: {
+  o: Occurrence;
+  showDate?: boolean;
+  linkTask?: boolean;
+  plain?: boolean;
+  /** Round 3 task page: what sits between the due row and the actions (the week and the figures, board 052). */
+  afterDue?: ReactNode;
+}) {
+  // Round 3 task page: a tick box and "Due tonight, 9:00 PM", kit buttons, and the comments drawn by the page under the actions.
+  const warm = isWarm && !!plain;
+  const Button = warm ? WarmButton : UiButton;
   const { rel, me, isDom, memberName, features } = useRel();
   const readOnly = useReadOnly();
   const snack = useSnackbar();
@@ -129,7 +150,9 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
           )}
         </div>
       </div>
-      {plain && (
+      {warm && <WarmDueRow o={o} overdue={overdue} />}
+      {warm && afterDue}
+      {plain && !warm && (
         // The task's own page: a diamond and when it's due. The page already names the task and whose it is.
         <div className="flex items-center gap-3">
           <Diamond state={diamondOf(o)} />
@@ -204,9 +227,11 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
         </div>
       )}
 
-      <div className="relative z-10">
-        <Comments o={o} open={commenting} onOpen={() => setCommenting(true)} />
-      </div>
+      {!warm && (
+        <div className="relative z-10">
+          <Comments o={o} open={commenting} onOpen={() => setCommenting(true)} />
+        </div>
+      )}
 
       {(o.status === "pending" || (isDom && o.status === "submitted")) && (
         <div className="relative z-10 flex flex-wrap items-center gap-2">
@@ -244,7 +269,7 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
               {skipLabel(o, isDom)}
             </Button>
           )}
-          {!commenting && o.commentCount === 0 && !readOnly && (
+          {!warm && !commenting && o.commentCount === 0 && !readOnly && (
             <Button variant="text" onClick={() => setCommenting(true)}>
               Add a word
             </Button>
@@ -267,7 +292,7 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
           <Button variant="outlined" disabled={edit.isPending} onClick={() => setChanging(true)}>
             Change
           </Button>
-          {!commenting && o.commentCount === 0 && (
+          {!warm && !commenting && o.commentCount === 0 && (
             <Button variant="text" onClick={() => setCommenting(true)}>
               Add a word
             </Button>
@@ -291,7 +316,7 @@ export function OccurrenceCard({ o, showDate, linkTask = true, plain }: { o: Occ
               Not done
             </Button>
           )}
-          {!commenting && o.commentCount === 0 && (
+          {!warm && !commenting && o.commentCount === 0 && (
             <Button variant="text" onClick={() => setCommenting(true)}>
               Add a word
             </Button>

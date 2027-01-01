@@ -75,7 +75,7 @@ export function ChastityScreen() {
   const wearers = isDom && !readOnly ? rel.members.filter((m) => m.userId !== me.user.id && !open.some((l) => l.wearerId === m.userId)) : [];
   const lockLabel = wearers.length === 1 ? `Lock ${wearers[0]!.displayName}` : "Lock someone";
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader title="Chastity" />
       {view.isLoading && <Loading />}
       {view.error && <ErrorBox error={view.error} onRetry={() => view.refetch()} />}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import { useLedger, useMonth, useStats } from "../api/hooks";
 import type { DynamicStats, Tally } from "../api/types";
@@ -64,7 +65,7 @@ function LettersStatsPage({ month: startMonth, who: startWho }: { month?: string
           </div>
         }
       />
-      <div className="flex w-full max-w-3xl flex-col gap-10 px-4 pb-16 md:px-6">
+      <div className={cx("flex w-full flex-col gap-10 px-4 pb-16 md:px-6", !isWarm && "max-w-3xl")}>
         <div className="flex flex-col gap-4">
           <SegmentedButtons
             className="w-full md:hidden [&>*]:px-2 [&>*]:whitespace-nowrap"

@@ -1,9 +1,13 @@
+import { useState, type ReactNode } from "react";
 import type { Occurrence, Task, TaskStats } from "../api/types";
-import { useOccurrences } from "../api/hooks";
-import { Check, Figure, Figures } from "../components/kit";
+import { useAddComment, useComments, useDeleteComment, useOccurrences } from "../api/hooks";
+import { errorMessage } from "../api/client";
+import { Check, Field, Figure, Figures, GhostButton, RowButton, TextAction, TextInput, Tile } from "../components/kit";
 import { isOverdue } from "../components/OccurrenceCard";
-import { addDays, daysBetween, fmtClock, fmtDate, localDateOf, startOfWeek, today } from "../lib/dates";
-import { useRel } from "../lib/relationship";
+import { Avatar } from "../components/Avatar";
+import { IconButton, useSnackbar } from "../components/ui";
+import { addDays, ago, daysBetween, fmtClock, fmtDate, fmtDateTime, fmtTime, isAllDayDue, localDateOf, startOfWeek, today } from "../lib/dates";
+import { useReadOnly, useRel } from "../lib/relationship";
 
 /** Board 052's eyebrow over the title: whose it is (when it's someone else's), how often and when, and its points. */
 export function taskEyebrow(task: Task, me: string, memberName: (id: string) => string, points: boolean) {
@@ -60,5 +64,146 @@ export function TaskFigures({ s }: { s: TaskStats }) {
         <Figure value={String(s.missed)} label="missed" />
       </Figures>
     </div>
+  );
+}
+
+/** "Due tonight, 9:00 PM", "Due Fri, Jan 2, 9:00 AM", "Missed", ...: the due row's words on board 052. */
+export function dueWords(o: Occurrence, overdue: boolean): string {
+  const d = new Date(o.dueAt);
+  const allDay = isAllDayDue(o.dueAt);
+  const day = localDateOf(d);
+  const when =
+    day === today()
+      ? allDay
+        ? "today"
+        : `${d.getHours() >= 17 ? "tonight" : "today"}, ${fmtTime(o.dueAt)}`
+      : allDay
+        ? fmtDate(day)
+        : fmtDateTime(o.dueAt);
+  if (o.status === "pending") return overdue ? `Overdue since ${allDay ? fmtDate(day) : fmtTime(o.dueAt)}` : `Due ${when}`;
+  if (o.status === "completed") return o.completedAt ? `Done ${fmtTime(o.completedAt)}` : "Done";
+  if (o.status === "submitted") return "Sent, waiting for approval";
+  if (o.status === "missed") return "Missed";
+  if (o.status === "excused") return "Excused";
+  return "Called off";
+}
+
+/** The due row on board 052: a tick box and when it's due, in words. */
+export function WarmDueRow({ o, overdue }: { o: Occurrence; overdue: boolean }) {
+  const t = tone(o);
+  const missed = overdue || o.status === "missed";
+  return (
+    <div className="mt-4 flex items-center gap-3">
+      <Check on={t.on} tone={overdue ? "missed" : t.tone} size={24} />
+      <p className={missed ? "text-row font-semibold text-error" : "text-row font-semibold text-on-surface"}>
+        {dueWords(o, overdue)}
+        {o.rescheduled && <span className="font-normal text-on-surface-variant"> · moved</span>}
+      </p>
+    </div>
+  );
+}
+
+/** The task page's actions in kit buttons: filled is the main one, outlined a choice, text a quiet extra. */
+export function WarmButton({
+  children,
+  onClick,
+  busy,
+  disabled,
+  variant = "filled",
+}: {
+  children: ReactNode;
+  onClick?(): void;
+  busy?: boolean;
+  disabled?: boolean;
+  variant?: "filled" | "outlined" | "text" | "tonal";
+  className?: string;
+  icon?: string;
+}) {
+  const click = onClick ?? (() => {});
+  if (variant === "text") return <TextAction onClick={click}>{children}</TextAction>;
+  if (variant === "outlined")
+    return (
+      <GhostButton onClick={click} busy={busy} disabled={disabled}>
+        {children}
+      </GhostButton>
+    );
+  return (
+    <RowButton onClick={click} busy={busy} disabled={disabled}>
+      {children}
+    </RowButton>
+  );
+}
+
+/** Comments on this due date, as on board 052: one card each (yours tinted), then "Add a word" always open. */
+export function WarmComments({ o }: { o: Pick<Occurrence, "id" | "commentCount" | "assigneeId"> }) {
+  const { rel, me, memberName } = useRel();
+  const readOnly = useReadOnly();
+  const snack = useSnackbar();
+  const comments = useComments(o.id, true);
+  const add = useAddComment(rel.id);
+  const del = useDeleteComment(rel.id);
+  const [text, setText] = useState("");
+  const list = comments.data ?? [];
+  const other = rel.members.find((m) => m.userId !== me.user.id);
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    add.mutate({ occurrenceId: o.id, body }, { onSuccess: () => setText(""), onError: (e) => snack(errorMessage(e)) });
+  };
+  if (readOnly && !list.length) return null;
+  return (
+    <section className="mt-6 flex flex-col gap-2" aria-label="Comments">
+      {list.length > 0 && <h2 className="px-1 text-group text-outline">Comments</h2>}
+      {list.map((c) => {
+        const author = rel.members.find((m) => m.userId === c.authorId);
+        const mine = c.authorId === me.user.id;
+        return (
+          <Tile key={c.id} tint={mine} className="group px-4 py-3">
+            <div className="flex items-center gap-2 text-meta text-on-surface-variant">
+              <Avatar userId={c.authorId} name={author?.displayName ?? "?"} version={author?.avatarVersion ?? null} size={24} />
+              <span className="min-w-0 flex-1 truncate">
+                {mine ? "You" : memberName(c.authorId)} · {ago(c.createdAt)}
+              </span>
+              {mine && !readOnly && (
+                <IconButton
+                  icon="delete"
+                  label="Delete comment"
+                  className="-my-2 -mr-2 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                  onClick={() => del.mutate(c, { onError: (e) => snack(errorMessage(e)) })}
+                />
+              )}
+            </div>
+            <p className="mt-2 text-row whitespace-pre-wrap text-on-surface">{c.body}</p>
+          </Tile>
+        );
+      })}
+      {!readOnly && (
+        <div className="mt-2">
+          <Field label="Add a word">
+            <TextInput
+              value={text}
+              maxLength={2000}
+              placeholder={other ? `Write to ${memberName(other.userId)}` : "Write a note"}
+              enterKeyHint="send"
+              disabled={add.isPending}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+          </Field>
+          {text.trim() && (
+            <div className="mt-2 flex justify-end">
+              <RowButton onClick={send} busy={add.isPending}>
+                Send
+              </RowButton>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

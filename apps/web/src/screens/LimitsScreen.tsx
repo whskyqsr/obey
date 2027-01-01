@@ -140,7 +140,7 @@ export function LimitsScreen() {
               : `${mine.rated} of ${total} rated. ${partner.displayName} sees yours once you've both finished.`;
 
   return (
-    <div className="pb-6 lg:max-w-3xl">
+    <div className="pb-6">
       <PageHeader
         title="Limits"
         subtitle={status}
@@ -430,7 +430,7 @@ function Steps({
   const dots = 40;
   const filled = Math.round((Math.min(index, items.length) / Math.max(1, items.length)) * dots);
   return (
-    <div className="pb-8 lg:max-w-2xl">
+    <div className="pb-8">
       <div className="flex items-center gap-2 px-2 pt-3 md:px-4 md:pt-6">
         <IconButton icon="close" label="Close" onClick={onClose} />
         <span className="flex-1 text-center text-row-sub text-outline tabular-nums">{item ? `${index + 1} of ${items.length}` : `${rated} of ${items.length} rated`}</span>
