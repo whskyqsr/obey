@@ -1,42 +1,58 @@
-# What the "Android screens" workflow draws. See README.md for the steps.
+# Cleanup check (branch only): the screens the Letters cleanup touched, Warm then Classic.
 user dom
-shot dom-today
-tapl More
-tap Rules
-shot dom-rules
-tap Show protocols
-shot dom-protocols
+shot w-dom-today
 user sub
-shot sub-today
-tapl More
-tap Notes
-shot sub-notes
-user sub classic
-shot sub-today-classic
-# The month view with plans (seed-plans.py)
+shot w-sub-today
 user dom
 tap Calendar
+wait 1
+shot w-dom-week
 tap Show the month
 wait 2
-shot dom-month
-# Mood check-ins (seed-mood.py): Sam sees Kitten's mood at the top of Today; Kitten sees their own answer for an hour.
+shot w-dom-month
 user dom
-shot dom-today-mood
+tap Rewards
+wait 1
+shot w-dom-rewards
+user dom
 tapl More
-shot dom-more-mood
-user sub
-shot sub-today-mood
-tap Your mood: Good, but tired. Change it
-shot sub-mood-change
-# Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
+tap All tasks
+wait 1
+shot w-dom-alltasks
 user dom
 tapl More
 scroll
 scroll
 tap Settings
+wait 1
+shot w-dom-settings
 tap Your dynamic
-scroll
-scroll
-tap Mood check-ins
-scroll
-shot dom-mood-alerts
+wait 1
+shot w-dom-dynamic
+user sub
+tapl More
+tap Notes
+wait 1
+shot w-sub-notes
+user dom
+tapc Evening ritual
+wait 1
+shot w-dom-panel
+user dom classic
+shot c-dom-today
+user sub classic
+shot c-sub-today
+user dom classic
+tap Week
+wait 1
+shot c-dom-week
+user dom classic
+tap Us
+wait 1
+shot c-dom-us
+tap Settings
+wait 1
+shot c-dom-settings
+tap Your dynamic
+wait 1
+shot c-dom-dynamic
