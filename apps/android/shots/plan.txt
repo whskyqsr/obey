@@ -13,12 +13,10 @@ shot plan-time-start
 tapc Ends
 wait 1
 shot plan-time-end
-tap Set
-wait 1
 tap Me
 wait 1
 shot plan-changed
-back
+tap Close
 wait 1
 shot plan-discard-prompt
 tap Keep editing
