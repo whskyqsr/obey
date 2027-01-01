@@ -1,4 +1,4 @@
-import type { DynamicPause } from "@obey/contracts";
+import { pauseInput, type DynamicPause } from "@obey/contracts";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.js";
@@ -41,12 +41,13 @@ export const pauseRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     if (await open(relationshipId)) throw new HttpError(409, "a pause is already asked for or on");
     const now = deps.now();
     const direct = canManage(me.role);
+    const reason = pauseInput.parse(req.body ?? {}).reason || null;
     const [pause] = await db
       .insert(dynamicPauses)
       .values(
         direct
-          ? { relationshipId, requestedBy: req.user.id, status: "active", createdAt: now, startedAt: now, startedBy: req.user.id }
-          : { relationshipId, requestedBy: req.user.id, status: "asked", createdAt: now },
+          ? { relationshipId, requestedBy: req.user.id, status: "active", createdAt: now, startedAt: now, startedBy: req.user.id, reason }
+          : { relationshipId, requestedBy: req.user.id, status: "asked", createdAt: now, reason },
       )
       .returning();
     if (direct) await notifier.send(await others(relationshipId, req.user.id), { title: "Fealty", body: `${req.user.displayName} paused your dynamic`, data: data(relationshipId) });

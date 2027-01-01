@@ -12,6 +12,7 @@ import { fmtDateTime, fmtTime, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { AskLocationButton } from "./Places";
 import { fmtClock } from "./Curfew";
+import { LocationScreen } from "../screens/LocationScreen";
 
 /** For a Dominant: whether this person's phone can check location tasks, with a nudge to set it up if not. */
 export function LocationReadiness({ member }: { member: Member }) {
@@ -53,7 +54,12 @@ const nights = (weekend: string | null) => (weekend ? "Sun–Thu" : "Every night
  * Mockup 22: whether sharing is on, the places on a map, curfew, and the places on hairlines. Pausing sits behind the
  * pause icon. Below, what's watched today.
  */
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function LocationPage() {
+  return isWarm ? <LocationScreen /> : <LettersLocationPage />;
+}
+
+function LettersLocationPage() {
   const { rel, me, self, isDom, solo, memberName } = useRel();
   const navigate = useNavigate();
   const snack = useSnackbar();

@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { VerifyScreen } from "../screens/SignInScreen";
 import { useEffect, useState } from "react";
 import { authErrorMessage, refreshVerification, resendVerification, signOut } from "../auth/session";
 import { errorMessage } from "../api/client";
@@ -5,7 +7,11 @@ import { FirstRunPage, FirstRunTitle } from "../components/FirstRun";
 import { Button, Icon } from "../components/ui";
 
 /** Shown to email-and-password accounts until they click the link Firebase emailed them. */
-export function VerifyEmailPage({ email, onVerified }: { email: string | null; onVerified?: () => void }) {
+export function VerifyEmailPage(props: { email: string | null; onVerified?: () => void }) {
+  return isWarm ? <VerifyScreen {...props} /> : <LettersVerifyEmailPage {...props} />;
+}
+
+function LettersVerifyEmailPage({ email, onVerified }: { email: string | null; onVerified?: () => void }) {
   const [busy, setBusy] = useState<"check" | "resend" | null>(null);
   const [note, setNote] = useState<string | null>(null);
 

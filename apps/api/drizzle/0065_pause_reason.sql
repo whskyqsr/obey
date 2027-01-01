@@ -1,0 +1,1 @@
+ALTER TABLE "dynamic_pauses" ADD COLUMN "reason" text;

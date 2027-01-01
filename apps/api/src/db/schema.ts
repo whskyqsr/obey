@@ -1058,6 +1058,8 @@ export const dynamicPauses = pgTable(
     startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
     endedAt: ts("ended_at"),
     endedBy: uuid("ended_by").references(() => users.id, { onDelete: "set null" }),
+    /** Why, if they said ("Family visiting"); shown to everyone in it. */
+    reason: text("reason"),
   },
   (t) => [
     index("dynamic_pauses_relationship_idx").on(t.relationshipId, t.createdAt),
@@ -1182,4 +1184,59 @@ export const aiCalls = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("ai_calls_relationship_idx").on(t.relationshipId, t.createdAt), index("ai_calls_created_idx").on(t.createdAt)],
+);
+
+/**
+ * Mood check-ins (round 3, Dec 2026): a per-dynamic setting for one member, at times they (or their Dominant) pick. Not a
+ * task: nothing is missed, earned or counted. Answers are always visible to the partner.
+ */
+export const moodCheckinSettings = pgTable(
+  "mood_checkin_settings",
+  {
+    relationshipId: uuid("relationship_id")
+      .notNull()
+      .references(() => relationships.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "HH:MM" in `timezone`, sorted. */
+    times: text("times").array().notNull(),
+    /** 0 (Sunday) to 6; null for every day. */
+    days: integer("days").array(),
+    energy: boolean("energy").notNull().default(true),
+    timezone: text("timezone").notNull(),
+    /** A Dominant who turned it on for this person; they alone can change it then. Null when it's their own. */
+    setBy: uuid("set_by").references(() => users.id, { onDelete: "set null" }),
+    /** The last time a reminder went out ("YYYY-MM-DD HH:MM" local), so each one goes once. */
+    lastSent: text("last_sent"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.relationshipId, t.userId] })],
+);
+
+export const moodCheckins = pgTable(
+  "mood_checkins",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    relationshipId: uuid("relationship_id")
+      .notNull()
+      .references(() => relationships.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The asked-for time it answers ("09:00"), or null when given unprompted. */
+    slot: text("slot"),
+    /** The local date it was asked on. */
+    date: text("date").notNull(),
+    mood: integer("mood").notNull(),
+    energy: integer("energy"),
+    note: text("note"),
+    createdAt: createdAt(),
+    /** A partner replied to or marked seen a low one. */
+    seenAt: ts("seen_at"),
+    /** A partner's short reply, shown under it. */
+    reply: text("reply"),
+    replyBy: uuid("reply_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [index("mood_checkins_rel_idx").on(t.relationshipId, t.createdAt)],
 );

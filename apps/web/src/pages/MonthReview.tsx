@@ -7,6 +7,7 @@ import type { MonthFocus, MonthReview, MonthSummary, Task } from "../api/types";
 import { Button, Chip, Diamond, ErrorBox, FormSheet, Icon, IconButton, Loading, PageHeader, TextArea, TextField, cx, useSnackbar } from "../components/ui";
 import { fmtDate, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { ReviewScreen } from "../screens/ReviewScreen";
 
 const monthOf = (date: string) => date.slice(0, 7);
 const nextMonth = (month: string) => {
@@ -27,7 +28,12 @@ const daysLeft = (month: string) => {
 };
 
 /** A focus for each month, how it's going, and a look back on it together at the end. */
+/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function MonthReviewPage() {
+  return isWarm ? <ReviewScreen /> : <LettersMonthReviewPage />;
+}
+
+function LettersMonthReviewPage() {
   const { rel, me, features } = useRel();
   const navigate = useNavigate();
   const current = monthOf(today());
@@ -272,7 +278,7 @@ function TheMonth({ s }: { s: MonthSummary }) {
  * The sub's moods across the month as a line. Deliberately no average and nothing set against last month, so mood
  * never reads as a score.
  */
-function MonthMoodLine({ month, moods }: { month: string; moods: MonthSummary["moods"] }) {
+export function MonthMoodLine({ month, moods }: { month: string; moods: MonthSummary["moods"] }) {
   const [y, m] = month.split("-").map(Number) as [number, number];
   const days = new Date(y, m, 0).getDate();
   const W = 300;

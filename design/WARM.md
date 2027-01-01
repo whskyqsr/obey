@@ -141,10 +141,10 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Area | Boards | Owner | Web | Android |
 | --- | --- | --- | --- | --- |
 | Foundations: switch, colours, fonts, tab bar, sidebar, More, + grid | 044, 045, 070, 071, 121 | build | done | done (tablet keeps the rail for now) |
-| Sign in, setup list, invite, app lock, solo | 001–011 | thread 3 | — | — |
+| Sign in, setup list, invite, app lock, solo | 001–011 | thread 3 | done (setup list is `SetupCard`, for the build thread to mount on Today; PIN lock as board 010) | built (app lock stays the phone's own lock, not a PIN); emulator check pending |
 | Today (submissive, Dominant, Yours, Coming up, Done fold) | 012–018, 028–032, 127 | build | done (Needs you heading still to do) | done, not run on a device |
 | Task actions: swipe, panel, proof, ritual, count, more time, send back | 013–027, 033–039 | build | tap panel, one-tap More time with Undo (proof, ritual, count, send back still the Letters sheets) | same, not run on a device |
-| Safe call | 041–043 | thread 3 | — | — |
+| Safe call | 041–043 | thread 3 | done | built; emulator check pending |
 | New: type grid and forms, recurrence, plans | 044–050 | build | type grid; task form as title + chips (still a page, not a sheet); plan form is a Panel (`screens/PlanEditorScreen.tsx`: name, who / day / time / repeats chips, pickers under them); the clash sheet (050: all-at-once choice or one each, Keep / Move / Skip per task) and the plan view are Panels | type grid; task form as title + chips; plan form is a kit Panel (in `plans/Plans.kt`, under `Design.warm`); clash sheet is a Panel (board 050); the plan view is still a Letters dialog |
 | All tasks, task page, history, pause | 051–055, 123 | build | All tasks done (`screens/AllTasksScreen.tsx`); task page: eyebrow, title, week of tick boxes, figures, due row, actions and comments (`screens/TaskPageParts.tsx`); history (`screens/TaskHistoryList.tsx`); the fix-an-entry dialog is still Letters | All tasks done (`tasks/WarmTaskList.kt`); task page: eyebrow, title, week, figures, due row, actions and comments (`tasks/WarmTaskDetail.kt`; count and place tasks keep the shared row); history (`WarmHistoryRows`); the fix-an-entry dialog is still Letters |
 | Calendar week and month (Combined) | 056–060, 122 | build | phone week and month done (no "Daily tasks" switch: the later Combined board has none); desktop week done as "Wide today, fitted" (picked Dec 31; `screens/WarmWeekDesk.tsx`) | week and month marks done; month plan lines run unbroken, one lane per long plan (up to 3), a dash for a short one, as on web; month overview still Letters rows |
@@ -157,10 +157,10 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | — |
 | Scenes | 090–092 | thread 2 | done (logging a scene, your side and the morning after are Panels; sides stay hidden until you share yours, so no "Blind until" switch; the check-in time is the app's next morning) | — |
 | Chastity | 093–095 | thread 2 | done (asks, time, photo check, keybox and starting a lock are Panels; no "Hide the time" switch on a running lock, since the app sets that only when the lock starts; "Set a time" kept) | — |
-| Location, places, curfew | 096–099 | thread 3 | — | — |
-| Stats, monthly review | 100–102 | thread 3 | — | — |
-| Kits | 103–104 | thread 3 | — | — |
-| Your dynamic, pause, switcher, ended | 105–111 | thread 3 | — | — |
-| Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | thread 3 | — | — |
+| Location, places, curfew | 096–099 | thread 3 | done | built; emulator check pending |
+| Stats, monthly review | 100–102 | thread 3 | done | built; emulator check pending |
+| Kits | 103–104 | thread 3 | done | built; emulator check pending |
+| Your dynamic, pause, switcher, ended | 105–111 | thread 3 | done (pause takes a reason) | built; emulator check pending |
+| Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | thread 3 | done (Look: Warm / Classic in Theme; board 117's per-dynamic Connect Claude box not built, AI approval is per account) | built (Look row; no Light/Dark setting on Android); emulator check pending |
 | Android notifications and widgets | 119–120 | build | n/a | — |
-| Mood (and energy) check-ins, built last | `mood/mood-checkin.png` | thread 3 | — | — |
+| Mood (and energy) check-ins, built last | `mood-energy/mood-energy.png` | thread 3 | done (setting, chart, and `MoodAskCard` / `PartnerMoodCard` / `MoodNeedsYou` for the build thread to mount on Today) | built, with the two-step reminder notification; emulator check pending |
