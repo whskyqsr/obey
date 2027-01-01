@@ -470,6 +470,13 @@
       "when": 1798761300499,
       "tag": "0066_mood_checkins",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798766358330,
+      "tag": "0067_mood_zone_and_window",
+      "breakpoints": true
     }
   ]
 }

@@ -290,7 +290,7 @@ export function MoodSettingsScreen() {
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 function PersonSetting({ userId, title, label, setting, locked }: { userId: string; title: ReactNode; label: string; setting?: MoodCheckinSetting; locked: string | null }) {
-  const { rel } = useRel();
+  const { rel, me, memberName } = useRel();
   const set = useSetMoodCheckin(rel.id);
   const snack = useSnackbar();
   const [panel, setPanel] = useState<"time" | "days" | null>(null);
@@ -301,6 +301,11 @@ function PersonSetting({ userId, title, label, setting, locked }: { userId: stri
   const energy = setting?.energy ?? true;
   const save = (patch: Partial<{ on: boolean; times: string[]; days: number[] | null; energy: boolean }>) =>
     set.mutate({ userId, on, times, days, energy, timezone: zone(), ...patch }, { onError: (e) => snack(errorMessage(e)) });
+  // Only when the two clocks differ: whose time the times are in.
+  const zoneNote =
+    setting?.timezone && setting.timezone !== zone() && setting.zoneOf && setting.zoneOf !== me.user.id
+      ? `Times are in ${memberName(setting.zoneOf)}'s time zone`
+      : null;
   const dayText = !days || days.length === 7 ? "Every day" : days.length === 5 && [1, 2, 3, 4, 5].every((d) => days.includes(d)) ? "Weekdays" : days.map((d) => DAYS[d]).join(", ");
   return (
     <Group title={title}>
@@ -310,6 +315,7 @@ function PersonSetting({ userId, title, label, setting, locked }: { userId: stri
           <>
             <div className="py-3">
               <div className="mb-2 text-row-sub text-outline">Times</div>
+              {zoneNote && <div className="-mt-1 mb-2 text-row-sub text-outline">{zoneNote}</div>}
               <div className="flex flex-wrap gap-2">
                 {times.map((t) => (
                   <ToggleChip key={t} onClick={() => !locked && setEditing(t)}>

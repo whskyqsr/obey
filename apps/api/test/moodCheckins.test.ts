@@ -33,9 +33,10 @@ describe("mood check-ins", () => {
   });
 
   it("answers show for both; a low mood waits for the partner, who can reply", async () => {
-    ctx.clock.now = new Date("2026-12-29T14:05:00Z");
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z");
     const { dom, sub, relId, domId, subId } = await ctx.pair();
     await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00"], timezone: "America/New_York" });
+    ctx.clock.now = new Date("2026-12-29T14:05:00Z");
     const good = await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 4, energy: 2, timezone: "America/New_York" });
     expect(good.body).toMatchObject({ slot: "09:00", date: "2026-12-29", mood: 4, energy: 2, seen: false });
     expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBeNull();
@@ -53,5 +54,78 @@ describe("mood check-ins", () => {
       [4, 2],
       [1, 1],
     ]);
+  });
+
+  it("the times follow the submissive's own clock once their app reports it; the 'turned on' push goes once", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z"); // 8:00 in New York, 5:00 in Los Angeles
+    const { dom, sub, relId, domId, subId } = await ctx.pair();
+    const before = ctx.notifier.sent.length;
+    const turnedOn = () => pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin_setting");
+    const put = (times: string[]) => dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times, timezone: "America/New_York" });
+    expect((await put(["09:00"])).body).toMatchObject({ timezone: "America/New_York", zoneOf: domId });
+    await put(["09:00", "21:00"]);
+    expect(turnedOn()).toHaveLength(1);
+
+    // The submissive's app opens in Los Angeles: from then on it's their zone, and a Dominant's save keeps it.
+    const opened = await sub.get(`/relationships/${relId}/mood-checkins?zone=America/Los_Angeles`);
+    expect(opened.body.settings[0]).toMatchObject({ timezone: "America/Los_Angeles", zoneOf: subId });
+    expect((await put(["10:00"])).body).toMatchObject({ timezone: "America/Los_Angeles", zoneOf: subId });
+
+    // 9:05 in New York is 6:05 in Los Angeles: nothing is due yet.
+    ctx.clock.now = new Date("2026-12-29T14:05:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(0);
+    // 10:05 in Los Angeles.
+    ctx.clock.now = new Date("2026-12-29T18:05:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(1);
+    expect(turnedOn()).toHaveLength(1);
+  });
+
+  it("a check-in is open from its time until the next one or for three hours, then it's gone", async () => {
+    ctx.clock.now = new Date("2026-12-29T12:00:00Z"); // 7:00 in New York
+    const { dom, sub, relId, subId } = await ctx.pair();
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00", "10:00", "21:00"], timezone: "America/New_York" });
+    const due = async (iso: string) => {
+      ctx.clock.now = new Date(iso);
+      return (await sub.get(`/relationships/${relId}/mood-checkins?zone=America/New_York`)).body.due;
+    };
+    expect(await due("2026-12-29T13:59:00Z")).toBeNull(); // 8:59
+    expect(await due("2026-12-29T14:30:00Z")).toBe("09:00"); // 9:30
+    expect(await due("2026-12-29T15:05:00Z")).toBe("10:00"); // 10:05: the next one closes the first
+    expect(await due("2026-12-29T17:59:00Z")).toBe("10:00"); // 12:59
+    expect(await due("2026-12-29T18:00:00Z")).toBeNull(); // 13:00: three hours on, gone
+    expect(await due("2026-12-30T01:18:00Z")).toBeNull(); // 20:18: the morning's is long gone
+    expect(await due("2026-12-30T02:30:00Z")).toBe("21:00"); // 21:30
+
+    // An answer from the morning's notification, sent in the afternoon, saves but isn't filed under it.
+    ctx.clock.now = new Date("2026-12-29T19:00:00Z"); // 14:00
+    const late = await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 3, slot: "09:00", timezone: "America/New_York" });
+    expect(late.body).toMatchObject({ slot: null, date: "2026-12-29" });
+  });
+
+  it("a late one stays open past midnight under the day it was asked; a time added after it came isn't asked that day", async () => {
+    ctx.clock.now = new Date("2026-12-29T14:30:00Z"); // 9:30 in New York
+    const { dom, sub, relId, subId } = await ctx.pair();
+    const before = ctx.notifier.sent.length;
+    // Turned on at 9:30 with a 9:00 time: not asked today, and no push for it.
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00", "23:00"], timezone: "America/New_York" });
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBeNull();
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(0);
+
+    // 1:30 the next night: the 23:00 one is still open, filed under the 29th.
+    ctx.clock.now = new Date("2026-12-30T06:30:00Z");
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBe("23:00");
+    const answer = await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 4, timezone: "America/New_York" });
+    expect(answer.body).toMatchObject({ slot: "23:00", date: "2026-12-29" });
+    ctx.clock.now = new Date("2026-12-30T07:01:00Z"); // 2:01
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBeNull();
+
+    // The next morning's 9:00 is asked as usual.
+    ctx.clock.now = new Date("2026-12-30T14:05:00Z");
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.due).toBe("09:00");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(1);
   });
 });

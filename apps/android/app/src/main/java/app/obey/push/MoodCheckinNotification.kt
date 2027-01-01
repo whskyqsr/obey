@@ -45,6 +45,7 @@ object MoodCheckinNotification {
     internal const val EXTRA_MOOD = "mood"
     internal const val EXTRA_ENERGY = "energy"
     internal const val EXTRA_BODY = "body"
+    internal const val EXTRA_CLOSES = "closesAt"
 
     private fun tag(rel: String) = "mood-checkin:$rel"
     private const val ID = 7
@@ -52,11 +53,15 @@ object MoodCheckinNotification {
     /** Step one, from the push: how are you feeling? */
     fun show(context: Context, data: Map<String, String>, icons: AppIcons) {
         val rel = data["relationshipId"] ?: return
-        post(context, icons, rel, data["slot"], data["energy"] == "1", mood = null, body = data["body"] ?: "Check-in")
+        val closesAt = data["closesAt"]?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
+        post(context, icons, rel, data["slot"], data["energy"] == "1", mood = null, body = data["body"] ?: "Check-in", closesAt = closesAt)
     }
 
     @SuppressLint("MissingPermission") // checked just below for API 33+
-    internal fun post(context: Context, icons: AppIcons, rel: String, slot: String?, askEnergy: Boolean, mood: Int?, body: String) {
+    /** [closesAt] (epoch ms, 0 when unknown): the check-in closes then, and the reminder goes with it. */
+    internal fun post(context: Context, icons: AppIcons, rel: String, slot: String?, askEnergy: Boolean, mood: Int?, body: String, closesAt: Long = 0L) {
+        val left = closesAt - System.currentTimeMillis()
+        if (closesAt > 0 && left <= 0) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -73,6 +78,7 @@ object MoodCheckinNotification {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .apply { if (left > 0 && closesAt > 0) setTimeoutAfter(left) }
         val choices = if (energyStep) ENERGIES else MOODS
         choices.forEachIndexed { i, (label, value) ->
             val answer = Intent(context, MoodAnswerReceiver::class.java).setAction(ACTION)
@@ -80,6 +86,7 @@ object MoodCheckinNotification {
                 .putExtra(EXTRA_SLOT, slot)
                 .putExtra(EXTRA_ASK_ENERGY, askEnergy)
                 .putExtra(EXTRA_BODY, body)
+                .putExtra(EXTRA_CLOSES, closesAt)
                 .putExtra(EXTRA_MOOD, if (energyStep) mood!! else value)
                 .apply { if (energyStep) putExtra(EXTRA_ENERGY, value) }
             val code = (tag(rel) + (if (energyStep) "e" else "m") + i).hashCode()
@@ -111,9 +118,10 @@ class MoodAnswerReceiver : BroadcastReceiver() {
         val mood = intent.getIntExtra(MoodCheckinNotification.EXTRA_MOOD, 0).takeIf { it in 1..5 } ?: return
         val energy = intent.getIntExtra(MoodCheckinNotification.EXTRA_ENERGY, 0).takeIf { it in 1..5 }
         val body = intent.getStringExtra(MoodCheckinNotification.EXTRA_BODY) ?: "Check-in"
+        val closesAt = intent.getLongExtra(MoodCheckinNotification.EXTRA_CLOSES, 0L)
         val deps = EntryPointAccessors.fromApplication(context.applicationContext, MoodEntryPoint::class.java)
         if (askEnergy && energy == null) {
-            MoodCheckinNotification.post(context, deps.icons(), rel, slot, askEnergy = true, mood = mood, body = body)
+            MoodCheckinNotification.post(context, deps.icons(), rel, slot, askEnergy = true, mood = mood, body = body, closesAt = closesAt)
             return
         }
         MoodCheckinNotification.cancel(context, rel)
@@ -123,7 +131,7 @@ class MoodAnswerReceiver : BroadcastReceiver() {
                 deps.api().answerMood(rel, MoodCheckinInput(mood = mood, energy = energy, slot = slot, timezone = ZoneId.systemDefault().id))
             } catch (_: Exception) {
                 // Didn't go: the reminder comes back, so a tap on it can answer in the app.
-                MoodCheckinNotification.post(context, deps.icons(), rel, slot, askEnergy, mood = null, body = body)
+                MoodCheckinNotification.post(context, deps.icons(), rel, slot, askEnergy, mood = null, body = body, closesAt = closesAt)
             } finally {
                 pending.finish()
             }
