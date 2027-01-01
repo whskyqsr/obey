@@ -53,7 +53,42 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
     // A lock-time consequence goes straight onto their running lock: there's nothing to schedule.
     val lockTime = consequence.lockMinutes?.takeIf { chastity }
 
-    Sheet(
+    val assign = {
+        onAssign(
+            AssignConsequenceInput(
+                assigneeId = assigneeId,
+                date = date.toString(),
+                dueTime = if (anyTime) null else time.format(DateTimeFormatter.ofPattern("HH:mm")),
+                timezone = ZoneId.systemDefault().id,
+                reason = reason.trim(),
+                approvalRequired = approval,
+            ),
+        )
+    }
+    // Round 3 (board 069): a Panel built from the kit.
+    if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel(
+        title = "Assign “${consequence.title}”",
+        onDismiss = onDismiss,
+        footer = { app.obey.ui.kit.PrimaryButton("Assign", onClick = assign) },
+    ) {
+        app.obey.ui.kit.TextInput(reason, { reason = it.take(2000) }, label = "Why", lines = 2, placeholder = "Optional")
+        if (lockTime != null) {
+            Text("Adds ${app.obey.ui.chastity.fmtMinutes(lockTime)} to the running lock straight away.", style = app.obey.ui.kit.KitType.rowSub, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            val later = date.isAfter(today.plusDays(1))
+            app.obey.ui.kit.Field("Due") {
+                app.obey.ui.kit.Chips(
+                    if (date == today) 0 else if (date == today.plusDays(1)) 1 else 2,
+                    listOf(0 to "Today", 1 to "Tomorrow", 2 to if (later) formatDate(date) else "Pick a day"),
+                ) { when (it) { 0 -> date = today; 1 -> date = today.plusDays(1); else -> pickDate = true } }
+            }
+            app.obey.ui.kit.SwitchRows {
+                app.obey.ui.kit.SwitchRow("Any time that day", anyTime, { anyTime = it })
+                app.obey.ui.kit.SwitchRow("Needs your approval", approval, { approval = it })
+            }
+            if (!anyTime) app.obey.ui.kit.GhostButton("Due at ${time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}", onClick = { pickTime = true })
+        }
+    } else Sheet(
         onDismissRequest = onDismiss,
         title = { Text("Assign “${consequence.title}”") },
         text = {

@@ -1,7 +1,11 @@
 package app.obey.ui.rewards
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -139,4 +144,36 @@ internal fun ConsequenceEditorPanel(existing: Consequence?, chastity: Boolean, o
         }
     }
     if (deleting && onDelete != null) Confirm("Delete “${existing?.title}”?", "Delete", onConfirm = { deleting = false; onDelete() }, onDismiss = { deleting = false }, danger = true)
+}
+
+/** Round 3 Adjust (board 066): − and + in fives, the change in big figures, why, and one button. */
+@Composable
+internal fun WarmAdjust(members: List<Pair<String, String>>, initial: String?, onDismiss: () -> Unit, onSave: (userId: String, delta: Int, note: String) -> Unit) {
+    var user by remember { mutableStateOf(initial ?: members.firstOrNull()?.first.orEmpty()) }
+    var delta by remember { mutableStateOf(25) }
+    var note by remember { mutableStateOf("") }
+    val name = members.firstOrNull { it.first == user }?.second ?: "their"
+    app.obey.ui.kit.Panel(
+        title = "Adjust $name's points",
+        onDismiss = onDismiss,
+        footer = {
+            app.obey.ui.kit.PrimaryButton(
+                if (delta >= 0) "Add $delta" else "Take ${-delta}",
+                onClick = { onSave(user, delta, note.trim()) },
+                enabled = user.isNotEmpty() && delta != 0 && note.isNotBlank(),
+            )
+        },
+    ) {
+        if (members.size > 2) app.obey.ui.kit.Chips(user, members) { user = it }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = { delta -= 5 }, modifier = Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Icon(Icons.Outlined.Remove, "Five fewer")
+            }
+            Text(if (delta > 0) "+$delta" else "$delta", style = app.obey.ui.kit.KitType.stat, color = MaterialTheme.colorScheme.onSurface)
+            androidx.compose.material3.IconButton(onClick = { delta += 5 }, modifier = Modifier.size(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                Icon(Icons.Outlined.Add, "Five more")
+            }
+        }
+        app.obey.ui.kit.Field("Why") { app.obey.ui.kit.TextInput(note, { note = it.take(500) }, label = "Why") }
+    }
 }
