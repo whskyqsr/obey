@@ -24,11 +24,12 @@ def dump():
         return None
 
 
-def find(text, exact=True):
+def find(text, exact=True, last=False):
     root = dump()
     if root is None:
         return None
-    for n in root.iter("node"):
+    nodes = list(root.iter("node"))
+    for n in (reversed(nodes) if last else nodes):
         for key in ("text", "content-desc"):
             v = n.get(key) or ""
             if (v == text) if exact else (text in v):
@@ -49,10 +50,10 @@ def dismiss_anr():
         time.sleep(2)
 
 
-def tap(text, exact=True, tries=8):
+def tap(text, exact=True, tries=8, last=False):
     for i in range(tries):
         dismiss_anr()
-        p = find(text, exact)
+        p = find(text, exact, last)
         if p:
             sh(f"input tap {p[0]} {p[1]}")
             time.sleep(2)
@@ -119,6 +120,8 @@ for line in open(os.path.join(os.path.dirname(__file__), "plan.txt")):
         sign_in(arg)
     elif cmd == "tap":
         tap(arg)
+    elif cmd == "tapl":
+        tap(arg, last=True)
     elif cmd == "tapc":
         tap(arg, exact=False)
     elif cmd == "shot":
