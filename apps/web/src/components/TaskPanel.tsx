@@ -11,6 +11,7 @@ import { RescheduleSheet } from "./RescheduleSheet";
 import { useQuickComplete, MissActions } from "./TaskRow";
 import { useSkipOccurrence, skipLabel } from "./useSkipOccurrence";
 import { Dialog, Icon, cx, useSnackbar } from "./ui";
+import { TileGrid } from "./kit";
 
 /** One-tap amounts of more time (round 3 boards 014 and 022). */
 export const QUICK_MOVES: { label: string; minutes: number }[] = [
@@ -126,11 +127,11 @@ function PanelRow({ icon, label, onClick, disabled }: { icon: string; label: str
 }
 
 function Tile({ icon, label, onClick, to, params }: { icon: string; label: string; onClick?(): void; to?: string; params?: Record<string, string> }) {
-  const cls = "state-layer flex h-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest text-[13px] text-on-surface";
+  const cls = "state-layer flex h-[68px] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-outline-variant bg-surface-container-lowest px-0 text-[13px] text-on-surface";
   const body = (
     <>
       <Icon name={icon} size={22} className="text-primary" />
-      {label}
+      <span data-tile-label className="tracking-[-0.02em]">{label}</span>
     </>
   );
   return to ? (
@@ -249,7 +250,7 @@ export function TaskPanel({ o, open, onClose }: { o: Occurrence; open: boolean; 
               </div>
             </div>
           )}
-          <div className="grid grid-cols-4 gap-2">
+          <TileGrid>
             {pending && (mine || isDom) && (
               <Tile
                 icon="redo"
@@ -274,7 +275,7 @@ export function TaskPanel({ o, open, onClose }: { o: Occurrence; open: boolean; 
                 }}
               />
             )}
-          </div>
+          </TileGrid>
         </div>
       </Dialog>
       {picking && <RescheduleSheet occurrence={o} open onClose={() => setPicking(false)} />}

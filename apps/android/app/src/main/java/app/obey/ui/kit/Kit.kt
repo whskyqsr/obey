@@ -640,3 +640,38 @@ fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () 
         },
     )
 }
+
+/**
+ * How many columns a row of action tiles gets: up to five share one row, six or more split into even rows (6 as 3 + 3,
+ * 7 as 4 + 3, 8 as 4 + 4), so no tile is ever left alone on a row. The web's `tileColumns` is the same rule.
+ */
+fun tileColumns(n: Int): Int = if (n <= 5) n.coerceAtLeast(1) else (n + 1) / 2
+
+/**
+ * A panel's action tiles (board 014): equal tiles in one row, or even rows when there are more than five. When a label
+ * wouldn't fit five across (large text, a narrow phone), it splits evenly instead (5 as 3 + 2), never cutting a word.
+ */
+@Composable
+fun TileGrid(labels: List<String>, labelStyle: androidx.compose.ui.text.TextStyle, tile: @Composable (index: Int, modifier: Modifier) -> Unit) {
+    val n = labels.size
+    if (n == 0) return
+    val gap = 6.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        var cols = tileColumns(n)
+        if (n in 4..5) {
+            val room = with(density) { ((maxWidth - gap * (n - 1)) / n).toPx() } - with(density) { 6.dp.toPx() }
+            val widest = labels.maxOf { measurer.measure(it, labelStyle, maxLines = 1, softWrap = false).size.width }
+            if (widest > room) cols = (n + 1) / 2
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            (0 until n).chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { i -> tile(i, Modifier.weight(1f)) }
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}

@@ -138,11 +138,9 @@ fun TaskPanel(
                 add(Triple(Icons.Outlined.History, "History", onHistory))
                 onPause?.let { add(Triple(Icons.Outlined.Pause, "Pause", it)) }
             }
-            tiles.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (icon, label, run) -> PanelTile(icon, label, Modifier.weight(1f), close(run)) }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
+            app.obey.ui.kit.TileGrid(tiles.map { it.second }, MaterialTheme.typography.bodySmall) { i, m ->
+                val (icon, label, run) = tiles[i]
+                PanelTile(icon, label, m, close(run))
             }
         }
     }
@@ -170,7 +168,7 @@ private fun PanelTile(icon: ImageVector, label: String, modifier: Modifier, onCl
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icon, null, tint = c.primary, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
         }
     }
 }
