@@ -55,7 +55,7 @@ export function KitsScreen() {
       </div>
     );
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Kits" tools={<IconButton icon="add" label="New kit" onClick={() => void navigate({ to: "/kits/new" })} />} />
       <Group title="Starter kits">
         <Rows>
@@ -192,7 +192,7 @@ export function KitScreen({ kitId }: { kitId: string }) {
       </div>
     );
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader
         title={kit.title}
         subtitle={`Saved ${fmtDate(kit.createdAt.slice(0, 10))}${kit.shareCode ? " · shared" : ""}`}
@@ -408,7 +408,7 @@ export function NewKitScreen() {
     );
 
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="New kit" />
       <div className="mx-4 mb-6 flex flex-col gap-5 md:mx-6">
         <Field label="Name">
@@ -471,7 +471,7 @@ export function SharedKitScreen({ code }: { code: string }) {
   if (!kit.data) return <Loading />;
   const items = sorted(kit.data.items);
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader
         title={kit.data.title}
         subtitle={`Shared · ${counts(items)}`}

@@ -28,7 +28,7 @@ export function AiAccessScreen() {
   const others = rel.members.filter((m) => m.userId !== me.user.id);
 
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="AI access" />
       <Group>
         <Rows>

@@ -7,7 +7,6 @@ import { MoodCard } from "../components/Mood";
 import { Chip, ErrorBox, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
 import { addDays, addMonths, fmtDate, fmtMonth, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
-import { isWarm } from "../lib/design";
 import { StatsScreen } from "../screens/StatsScreen";
 
 // "Month" is a calendar month, the same stretch the monthly review counts, so the two always agree.

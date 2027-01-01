@@ -10,7 +10,6 @@ import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { Group, Label, Row, useDynamicTitle } from "./Dynamic";
 
-import { isWarm } from "../lib/design";
 import { AiAccessScreen } from "../screens/AiAccessScreen";
 
 export const MCP_URL = `${API_URL}/mcp`;

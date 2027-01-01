@@ -12,7 +12,6 @@ import { fmtDateTime, fmtTime, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { AskLocationButton } from "./Places";
 import { fmtClock } from "./Curfew";
-import { isWarm } from "../lib/design";
 import { LocationScreen } from "../screens/LocationScreen";
 
 /** For a Dominant: whether this person's phone can check location tasks, with a nudge to set it up if not. */

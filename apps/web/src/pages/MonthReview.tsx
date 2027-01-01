@@ -7,7 +7,6 @@ import type { MonthFocus, MonthReview, MonthSummary, Task } from "../api/types";
 import { Button, Chip, Diamond, ErrorBox, FormSheet, Icon, IconButton, Loading, PageHeader, TextArea, TextField, cx, useSnackbar } from "../components/ui";
 import { fmtDate, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
-import { isWarm } from "../lib/design";
 import { ReviewScreen } from "../screens/ReviewScreen";
 
 const monthOf = (date: string) => date.slice(0, 7);

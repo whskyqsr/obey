@@ -159,7 +159,7 @@ function SettingsList({ appearance }: { appearance: boolean }) {
   return (
     <div className="pb-6">
       <PageHeader title="Settings" />
-      <div className="lg:hidden md:max-w-2xl">
+      <div className="lg:hidden">
         {you}
         {dynamic}
         {notifications}
@@ -443,7 +443,7 @@ function YouScreen() {
     }
   }
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Name and photo" />
       <div className="mx-4 mb-6 flex items-center gap-4 md:mx-6">
         <Avatar userId={me.user.id} name={me.user.displayName} version={me.user.avatarVersion} size={72} />
@@ -514,7 +514,7 @@ function NotificationsScreen() {
       (e) => snack(errorMessage(e)),
     );
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Notifications" />
       <div className="mx-4 mb-4 md:mx-6">{push === "granted" ? <PushHealthTile onRegister={turnOn} /> : <PushOffTile push={push} onTurnOn={turnOn} />}</div>
       <Group>
@@ -602,7 +602,7 @@ function FeaturesScreen() {
   const snack = useSnackbar();
   const canChange = isDom && !rel.endedAt;
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Features" subtitle={canChange ? "Tasks and Notes are always on." : rel.endedAt ? "This dynamic has ended." : "Only a Dominant can change these."} />
       <Group>
         <SwitchRows>
@@ -627,7 +627,7 @@ function PastScreen() {
   const navigate = useNavigate();
   const past = pastDynamics(me);
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Past dynamics" />
       <Group>
         <Rows>

@@ -115,8 +115,8 @@ export function FirstSetupScreen({ me, past, onOpenPast }: { me: Me; past: Relat
       },
     );
   return (
-    <div className="min-h-dvh bg-surface">
-      <div className="mx-auto max-w-2xl pb-10">
+    <div className="flex min-h-dvh justify-center bg-surface">
+      <div className="w-full max-w-lg pb-10">
         <TodayHeader me={me} />
         <div className="mx-4 md:mx-6">
           <SetupFrame done={0} total={5}>
@@ -421,7 +421,7 @@ export function AddDynamicScreen() {
     void navigate({ to: "/" });
   };
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="Join or start another" />
       <Group title="Start a new one">
         <div className="flex flex-col gap-4 px-1">

@@ -69,7 +69,7 @@ export function CurfewScreen() {
   if (!canEdit) {
     const home = places.data?.find((p) => p.id === saved?.placeId);
     return (
-      <div className="pb-6 md:max-w-xl">
+      <div className="pb-6">
         {header}
         {saved?.enabled ? (
           <>
@@ -95,7 +95,7 @@ export function CurfewScreen() {
 
   if (!places.data?.length)
     return (
-      <div className="pb-6 md:max-w-xl">
+      <div className="pb-6">
         {header}
         <Group>
           <EmptyState
@@ -118,7 +118,7 @@ export function CurfewScreen() {
   const weekend = form.weekendTime ?? form.time;
 
   return (
-    <div className="pb-6 md:max-w-xl">
+    <div className="pb-6">
       {header}
       <div className="mx-4 mb-6 flex flex-col gap-5 md:mx-6">
         {subs.length > 1 && (

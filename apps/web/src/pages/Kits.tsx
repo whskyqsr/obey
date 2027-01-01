@@ -10,7 +10,6 @@ import { SubHeader, Button, Checkbox, IconButton, Dialog, Empty, ErrorBox, Fab, 
 import { browserTimeZone, fmtClock, fmtDate, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { useConfirm } from "../lib/useConfirm";
-import { isWarm } from "../lib/design";
 import { KitScreen, KitsScreen, NewKitScreen, SharedKitScreen } from "../screens/KitsScreen";
 
 /** What a kit shows as and adds from: a starter kit, one of your own, or one someone shared. */

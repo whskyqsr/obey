@@ -148,7 +148,7 @@ export function DynamicScreen() {
 
   if (ended)
     return (
-      <div className="pb-6 md:max-w-2xl">
+      <div className="pb-6">
         {header}
         <Group>
           <Rows>
@@ -181,7 +181,7 @@ export function DynamicScreen() {
     );
 
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       {header}
       {(isDom || dates.length > 0) && (
         <Group>
@@ -650,7 +650,7 @@ export function HowItWorksScreen() {
 
   if (!isDom)
     return (
-      <div className="pb-6 md:max-w-2xl">
+      <div className="pb-6">
         <PageHeader title="How it works" />
         <Group>
           <Rows>
@@ -680,7 +680,7 @@ export function HowItWorksScreen() {
     );
 
   return (
-    <div className="pb-6 md:max-w-2xl">
+    <div className="pb-6">
       <PageHeader title="How it works" />
       <div className="mx-4 flex flex-col gap-5 md:mx-6">
         <Field label="Name">

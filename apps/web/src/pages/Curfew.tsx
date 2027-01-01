@@ -9,7 +9,6 @@ import { SubHeader, Button, ErrorBox, Loading, Select, Switch, TextField, useSna
 import { browserTimeZone } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
-import { isWarm } from "../lib/design";
 import { CurfewScreen } from "../screens/CurfewScreen";
 
 /** "22:00" as "10:00 PM". */

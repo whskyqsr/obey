@@ -17,7 +17,6 @@ import { inviteLink } from "../lib/invite";
 import { ROLE_LABEL, isCollared, relTitle, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { aiAccessState } from "./AiAccess";
-import { isWarm } from "../lib/design";
 import { DynamicScreen, HowItWorksScreen } from "../screens/DynamicScreen";
 
 export const FEATURE_ROWS: { key: keyof Features; label: string; help: string }[] = [
