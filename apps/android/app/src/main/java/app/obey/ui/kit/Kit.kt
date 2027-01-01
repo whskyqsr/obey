@@ -1,5 +1,9 @@
 package app.obey.ui.kit
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -205,6 +209,17 @@ fun NeedsCard(avatar: @Composable () -> Unit, name: String, meta: String? = null
     }
 }
 
+/** How far a tappable [ListRow]'s press highlight reaches past its text: to the edges of the [Rows] card it's in. */
+private val LocalRowBleed = staticCompositionLocalOf { 0.dp }
+
+/** Lays this out [x] wider on each side than it's given, so a highlight fills a card whose padding holds the text in. */
+private fun Modifier.bleed(x: Dp): Modifier = if (x == 0.dp) this else layout { m, c ->
+    val b = x.roundToPx()
+    if (!c.hasBoundedWidth) return@layout m.measure(c).let { p -> layout(p.width, p.height) { p.place(0, 0) } }
+    val p = m.measure(c.copy(minWidth = c.maxWidth + 2 * b, maxWidth = c.maxWidth + 2 * b))
+    layout(c.maxWidth, p.height) { p.place(-b, 0) }
+}
+
 /** A card of rows. Put [ListRow]s in it; [RowDivider] between them. */
 @Composable
 fun Rows(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
@@ -212,8 +227,10 @@ fun Rows(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composa
     val shape = MaterialTheme.shapes.large
     Column(
         modifier.padding(horizontal = if (inset) PageGutter else 0.dp).fillMaxWidth().clip(shape).background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, shape).padding(horizontal = 16.dp),
-        content = content,
-    )
+    ) {
+        // A row's press highlight fills the card edge to edge (Jake, Jan 1 2027: no inset or rounded highlight in a card).
+        CompositionLocalProvider(LocalRowBleed provides 16.dp) { content() }
+    }
 }
 
 @Composable
@@ -332,10 +349,12 @@ fun ListRow(
     dense: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
+    val bleed = if (onClick != null) LocalRowBleed.current else 0.dp
     Row(
-        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 56.dp)
+        Modifier.bleed(bleed).fillMaxWidth().heightIn(min = if (dense) 40.dp else 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+            .padding(horizontal = bleed)
             .padding(vertical = if (dense) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
