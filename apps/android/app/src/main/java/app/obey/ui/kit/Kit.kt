@@ -589,7 +589,7 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, sub:
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -598,7 +598,9 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)),
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // A step inside the panel (Join or start another, then Join) goes back to the one before.
+                if (onBack != null) IconButton(onClick = onBack) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text(title, style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
             }

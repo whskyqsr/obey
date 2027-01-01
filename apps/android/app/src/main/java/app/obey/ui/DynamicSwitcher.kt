@@ -233,10 +233,16 @@ internal fun WarmDynamicsPanel(a: SwitcherActions, onDismiss: () -> Unit) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     var step by remember { mutableStateOf("list") }
     when (step) {
-        "join" -> app.obey.ui.kit.Panel("Join with a link or code", onDismiss = onDismiss) {
+        "join" -> app.obey.ui.kit.Panel("Join with a link or code", onDismiss = onDismiss, onBack = { step = "add" }) {
             app.obey.ui.onboarding.JoinRelationshipForm(busy, vm::previewInvite) { code, role -> vm.join(code, role); onDismiss() }
         }
-        "create" -> app.obey.ui.kit.Panel("Start a new one", onDismiss = onDismiss) {
+        "add" -> app.obey.ui.kit.Panel("Join or start another", onDismiss = onDismiss, onBack = { step = "list" }) {
+            app.obey.ui.kit.Rows(inset = false) {
+                app.obey.ui.kit.ListRow("Join with a link or code", onClick = { step = "join" })
+                app.obey.ui.kit.ListRow("Start a new one", onClick = { step = "create" })
+            }
+        }
+        "create" -> app.obey.ui.kit.Panel("Start a new one", onDismiss = onDismiss, onBack = { step = "add" }) {
             app.obey.ui.onboarding.CreateRelationshipForm(busy) { name, role -> vm.createRelationship(name, role); onDismiss() }
         }
         else -> app.obey.ui.kit.Panel("Your dynamics", onDismiss = onDismiss) {
@@ -245,14 +251,13 @@ internal fun WarmDynamicsPanel(a: SwitcherActions, onDismiss: () -> Unit) {
                     val on = r.id == current
                     app.obey.ui.kit.ListRow(
                         r.title(me),
-                        r.members.firstOrNull { it.userId == me }?.let { m -> if (r.ended) "Ended" else if (r.members.size == 1) "On your own" else m.role.label },
+                        r.members.firstOrNull { it.userId == me }?.let { m -> if (r.ended) "Ended" else if (r.members.size == 1) "On your own" else "You're the ${m.role.label}" },
                         lead = { DynamicMark(r, a, 32.dp) },
                         trailing = { if (on) Icon(Icons.Outlined.Check, "Current", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
                         onClick = { onDismiss(); if (on) a.openDynamic() else a.select(r.id) },
                     )
                 }
-                app.obey.ui.kit.ListRow("Join with a link or code", lead = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) }, trailing = {}, onClick = { step = "join" })
-                app.obey.ui.kit.ListRow("Start a new one", lead = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) }, trailing = {}, onClick = { step = "create" })
+                app.obey.ui.kit.ListRow("Join or start another", lead = { Icon(Icons.Outlined.Add, null, tint = MaterialTheme.colorScheme.primary) }, trailing = {}, onClick = { step = "add" })
             }
         }
     }

@@ -114,7 +114,7 @@ export function TaskRow({
     counted ? countLine(o) : null,
     placed ? placeLine(o, placeOf(o.placeId)) : null,
     o.status === "missed" && !counted && !o.leftAt ? "Missed" : overdue ? "Overdue" : null,
-    // Today's time sits at the row's end, as in the mockups; other days keep the date here.
+    // The time once: here on phones, at the row's end on compact and desktop rows.
     o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : !counted && !compact && !desk ? when : null,
     // Board 012: "10:30 PM · 4 steps".
     !compact && !desk && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
@@ -305,9 +305,10 @@ export function TaskRow({
             +1
           </button>
         )}
-        {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(counted) && (
-          <span className={cx("px-1 tabular-nums", cx("text-row-sub", !compact && !desk && "font-semibold"), missed ? "text-error" : (compact || desk) ? "text-outline" : "text-on-surface-variant")}>
-            {!compact && !desk && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
+        {/* Phones give the time once, under the name; compact and desktop rows give it here. */}
+        {(compact || desk) && isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(counted) && (
+          <span className={cx("px-1 tabular-nums", "text-row-sub", missed ? "text-error" : "text-outline")}>
+            {when}
           </span>
         )}
         {features.points && !compact && !desk && o.points !== 0 && (
@@ -468,6 +469,3 @@ export function MissCard({ o }: { o: Occurrence }) {
 }
 
 /** "10:30": board 012's time at a round 3 row's end, with the full time in the line under the title. */
-function shortTime(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AaPp]\.?[Mm]\.?$/, "");
-}
