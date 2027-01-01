@@ -637,6 +637,9 @@ fun TodayScreen(
                         WarmGreeting(if (isDom && !solo && !quiet) doneToday to todays.size else null, if (quiet) "" else summary) { app.obey.ui.mood.WarmMoodHeaderButton() }
                     }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
+                    // My check-in first, right under the header: while one is due, or opened from the icon beside "Today"
+                    // (Jake, Jan 1 2027: it was odd that it opened below my partner's).
+                    if (session != null && !session.readOnly) item(key = "mood-ask") { app.obey.ui.mood.WarmMoodAskCard() }
                     // The partner's latest mood and energy, always near the top (Jake, Jan 1 2027).
                     item(key = "mood-partner") {
                         // A Dominant's card adds their partner's next task still to come (an overdue one only when nothing else is left).
@@ -648,12 +651,8 @@ fun TodayScreen(
                         } else null
                         app.obey.ui.mood.WarmPartnerCard(onOpen = onOpenMood, task = task)
                     }
-                    // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in.
-                    if (session != null && !session.readOnly) {
-                        // My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it.
-                        item(key = "mood-ask") { app.obey.ui.mood.WarmMoodAskCard() }
-                        item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
-                    }
+                    // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011).
+                    if (session != null && !session.readOnly) item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
                     session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
                     if (session?.relationship?.pause != null) item(key = "pause") { app.obey.ui.roles.PauseCard(session, onChanged = vm::refresh) }
                     if (session?.relationship?.roleSwap != null) item(key = "role-swap") { app.obey.ui.roles.RoleSwapCard(session) }

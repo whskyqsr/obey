@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.SentimentNeutral
+import androidx.compose.material.icons.outlined.AddReaction
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.SentimentVeryDissatisfied
 import androidx.compose.material.icons.outlined.SentimentVerySatisfied
@@ -354,7 +356,8 @@ fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TOD
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Icon(if (todays != null) FACES[todays.mood - 1] else Icons.Outlined.SentimentNeutral, null, tint = tint, modifier = Modifier.size(22.dp))
+            // Before today's first answer, a face with a plus: the plain neutral face is the "Okay" answer.
+            Icon(if (todays != null) FACES[todays.mood - 1] else Icons.Outlined.AddReaction, null, tint = tint, modifier = Modifier.size(22.dp))
             todays?.energy?.let { Icon(BATTERIES[it - 1], null, tint = tint, modifier = Modifier.size(22.dp)) }
         }
     }
@@ -455,7 +458,8 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
                     sub,
                     lead = {
                         Box(Modifier.width(100.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.SentimentNeutral, null, tint = c.outline, modifier = Modifier.size(28.dp))
+                            // Waiting, not a face: the neutral face is the "Okay" answer.
+                            Icon(Icons.Outlined.HourglassEmpty, null, tint = c.outline, modifier = Modifier.size(28.dp))
                         }
                     },
                     chevron = true,
