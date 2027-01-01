@@ -735,7 +735,7 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
             )
         }
         composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }, onOpenDynamic = { nav.navigate(DynamicRoute()) }, onOpenLimits = { nav.navigate(LimitsProfileRoute) }, onOpenFeatures = { nav.navigate(DynamicRoute(features = true)) }) }
-        composable<DynamicRoute> { entry -> DynamicScreen(startInvite = entry.toRoute<DynamicRoute>().invite, startFeatures = entry.toRoute<DynamicRoute>().features, onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }, onLocation = { nav.navigate(LocationRoute) }, onCurfew = { nav.navigate(CurfewRoute) }) }
+        composable<DynamicRoute> { entry -> DynamicScreen(startInvite = entry.toRoute<DynamicRoute>().invite, startFeatures = entry.toRoute<DynamicRoute>().features, startPage = entry.toRoute<DynamicRoute>().page, onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }, onLocation = { nav.navigate(LocationRoute) }, onCurfew = { nav.navigate(CurfewRoute) }) }
         composable<CurfewRoute> { app.obey.ui.location.CurfewScreen(onBack = { nav.popBackStack() }, onPlaces = { nav.navigate(PlacesRoute) }) }
         // Places are listed on Location now (mockup 22).
         composable<PlacesRoute> { app.obey.ui.location.LocationScreen(onCurfew = { nav.navigate(CurfewRoute) }) }
@@ -766,7 +766,7 @@ private fun openLink(nav: NavHostController, link: app.obey.push.PushLink, f: Fe
         "limits" -> if (f.limits) LimitsRoute else TodayRoute
         "location" -> if (f.location) LocationRoute else TodayRoute
         "curfew" -> if (f.location) CurfewRoute else TodayRoute
-        "dynamic" -> DynamicRoute()
+        "dynamic" -> DynamicRoute(page = id?.takeIf { it == "mood" || it == "checkins" })
         else -> TodayRoute
     }
     // The tabs open as tabs; anything else opens on top of Today, so back returns there.

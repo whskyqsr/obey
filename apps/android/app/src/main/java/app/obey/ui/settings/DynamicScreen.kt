@@ -253,8 +253,8 @@ internal fun inviteDefault(role: Role?): Role? = when (role) {
 /** Everything about the relationship itself: who's in it, inviting, how it works, and which features are on. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeatures: Boolean = false, onPlaces: () -> Unit = {}, onLocation: () -> Unit = {}, onCurfew: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
-    if (app.obey.ui.theme.Design.warm) return WarmDynamicScreen(onBack, startInvite, startFeatures, vm)
+fun DynamicScreen(onBack: () -> Unit, startInvite: Boolean = false, startFeatures: Boolean = false, startPage: String? = null, onPlaces: () -> Unit = {}, onLocation: () -> Unit = {}, onCurfew: () -> Unit = {}, vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmDynamicScreen(onBack, startInvite, startFeatures, vm, startPage)
     val sessionState by vm.session.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()

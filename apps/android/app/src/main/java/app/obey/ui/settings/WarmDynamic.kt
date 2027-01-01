@@ -127,7 +127,7 @@ private fun soon(date: String, today: LocalDate): String? {
 }
 
 @Composable
-fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: Boolean, vm: SettingsViewModel) {
+fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: Boolean, vm: SettingsViewModel, startPage: String? = null) {
     val sessionState by vm.session.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -135,14 +135,14 @@ fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: B
     MessageEffect(message, snackbar, vm::messageShown)
     val s = (sessionState as? SessionState.Ready)?.session
     val rel = s?.relationship
-    var page by rememberSaveable { mutableStateOf(if (startFeatures) "how" else "main") }
-    BackHandler(page != "main") { page = "main" }
+    var page by rememberSaveable { mutableStateOf(startPage ?: if (startFeatures) "how" else "main") }
+    BackHandler(page != "main" && page != startPage) { page = "main" }
     var panel by rememberSaveable { mutableStateOf(if (startInvite) "invite" else null) }
     var editingDate by remember { mutableStateOf<DynamicDate?>(null) }
     val pauses: PauseViewModel = hiltViewModel(key = "warm-pause")
     val swaps: RoleSwapViewModel = hiltViewModel(key = "warm-swap")
 
-    val back: @Composable () -> Unit = { IconButton(onClick = { if (page == "main") onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } }
+    val back: @Composable () -> Unit = { IconButton(onClick = { if (page == "main" || page == startPage) onBack() else page = "main" }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } }
     Scaffold(
         topBar = {
             when {
