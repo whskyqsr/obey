@@ -82,7 +82,8 @@ internal fun LazyListScope.warmWeek(
             else -> ""
         }
         val tone = long?.let { planTone(it, rel) }
-        Column(Modifier.fillMaxWidth().rowSlice(i == 0, i == days.lastIndex, edge = tone?.dot)) {
+        // Board 056: today's day is tinted with the accent.
+        Column(Modifier.fillMaxWidth().rowSlice(i == 0, i == days.lastIndex, edge = tone?.dot, tint = if (isToday) c.primary.copy(alpha = 0.07f) else null)) {
             if (long != null && (long.firstDay() == day || i == 0)) {
                 Text(
                     "${long.title} · ${long.firstDay().format(DAY)}–${long.lastDay().format(DAY)}",
@@ -125,7 +126,12 @@ internal fun LazyListScope.warmWeek(
                 if (occs.isNotEmpty()) Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(20.dp), tint = c.outline)
             }
             if (open && occs.isNotEmpty()) {
-                Column(Modifier.padding(start = 50.dp, bottom = 8.dp)) { occs.forEach { occurrenceRow(it) } }
+                Column(Modifier.padding(start = 50.dp, bottom = 8.dp)) {
+                    occs.forEach { o ->
+                        app.obey.ui.kit.RowDivider()
+                        occurrenceRow(o)
+                    }
+                }
             }
         }
     }

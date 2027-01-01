@@ -72,7 +72,7 @@ fun WarmTaskTitle(task: Task, session: Session?, points: Boolean) {
     val c = MaterialTheme.colorScheme
     val eyebrow = listOfNotNull(
         if (task.assigneeId != session?.userId) session?.nameOf(task.assigneeId) else null,
-        task.summary + (task.dueTime?.let { " ${formatClock(it)}" } ?: ""),
+        everyPhrase(task.summary) + (task.dueTime?.let { " ${formatClock(it)}" } ?: ""),
         if (points && task.points != 0) "${task.points} point${if (kotlin.math.abs(task.points) == 1) "" else "s"}" else null,
         if (task.assignedConsequenceId != null) "consequence" else null,
         if (task.approvalRequired) "approved by you" else null,

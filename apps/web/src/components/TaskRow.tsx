@@ -110,7 +110,9 @@ export function TaskRow({
     placed ? placeLine(o, placeOf(o.placeId)) : null,
     o.status === "missed" && !counted && !o.leftAt ? "Missed" : overdue ? "Overdue" : null,
     // Today's time sits at the row's end, as in the mockups; other days keep the date here.
-    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : null,
+    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : isWarm && !counted && !compact ? when : null,
+    // Board 012: "10:30 PM · 4 steps".
+    isWarm && !compact && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
     o.status === "submitted" ? "waiting for approval" : null,
     o.status === "excused" ? "excused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
@@ -175,10 +177,12 @@ export function TaskRow({
         data-row
         style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
         className={cx(
-          "group/row state-layer state-row flex items-center gap-2 py-1 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
-          compact ? "min-h-11" : "min-h-16",
+          "group/row state-layer state-row flex items-center gap-2 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
+          // Round 3 rows are the kit's ListRow height (board 012): 56px, taller only for a second line.
+          isWarm ? (compact ? "min-h-10" : "min-h-14 py-1") : compact ? "min-h-11 py-1" : "min-h-16 py-1",
           !swipe.dx && "transition-transform",
-          isWarm ? "bg-surface-container-lowest px-1.5" : "bg-surface pr-1 pl-0",
+          // In the calendar's open day the row sits on the day's own wash (board 056).
+          isWarm ? cx("px-1.5", compact && !swipe.dx ? "bg-transparent" : "bg-surface-container-lowest") : "bg-surface pr-1 pl-0",
           current && "bg-surface-container-lowest",
         )}
       >
@@ -258,8 +262,8 @@ export function TaskRow({
         }
         className="min-w-0 flex-1 py-1 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
       >
-        <div className={cx("truncate text-body-large text-on-surface", done && !counted && "text-on-surface-variant")}>{o.title}</div>
-        <div className={cx("flex flex-wrap items-center gap-x-2 text-body-medium empty:hidden", missed ? "text-error" : "text-on-surface-variant")}>
+        <div className={cx("truncate", isWarm ? "text-row" : "text-body-large", isWarm && done && !counted ? "text-outline" : done && !counted ? "text-on-surface-variant" : "text-on-surface")}>{o.title}</div>
+        <div className={cx("flex flex-wrap items-center gap-x-2 empty:hidden", isWarm ? "text-row-sub" : "text-body-medium", missed ? "text-error" : isWarm ? "text-outline" : "text-on-surface-variant")}>
           {parts.length > 0 && <span className="truncate">{parts.join(" · ")}</span>}
           {o.mood && <span>Felt {MOOD_LABELS[o.mood - 1]!.toLowerCase()}</span>}
           {o.commentCount > 0 && (
@@ -293,8 +297,21 @@ export function TaskRow({
             onClick={() => skip(o)}
           />
         )}
-        {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && (
-          <span className={cx("px-1 text-body-medium tabular-nums", missed ? "text-error" : "text-on-surface-variant")}>{when}</span>
+        {/* Board 012: a counted task of your own adds one from its row. */}
+        {isWarm && counted && countable && mine && o.status === "pending" && (
+          <button
+            type="button"
+            aria-label={`Add one to “${o.title}”`}
+            className="state-layer rounded-full border border-primary px-3.5 py-1 text-meta font-semibold text-primary"
+            onClick={() => (readyToSend(o) ? setCompleting(true) : countTap(o, () => setCompleting(true)))}
+          >
+            +1
+          </button>
+        )}
+        {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(isWarm && counted) && (
+          <span className={cx("px-1 tabular-nums", isWarm ? cx("text-row-sub", !compact && "font-semibold") : "text-body-medium", missed ? "text-error" : isWarm && compact ? "text-outline" : "text-on-surface-variant")}>
+            {isWarm && !compact && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
+          </span>
         )}
         {features.points && !compact && o.points !== 0 && (
           <span className="min-w-9 px-1 text-right text-label-medium text-outline tabular-nums max-md:hidden">
@@ -479,4 +496,9 @@ export function MissCard({ o }: { o: Occurrence }) {
       {changing && <EditEntry entry={o} initial="completed" onClose={() => setChanging(false)} />}
     </article>
   );
+}
+
+/** "10:30": board 012's time at a round 3 row's end, with the full time in the line under the title. */
+function shortTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AaPp]\.?[Mm]\.?$/, "");
 }

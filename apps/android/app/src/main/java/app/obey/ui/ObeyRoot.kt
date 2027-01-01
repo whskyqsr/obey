@@ -62,6 +62,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -317,7 +318,9 @@ private fun NewSheet(items: List<NewItem>, onSwap: (() -> Unit)?, onInvite: (() 
 @Composable
 private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltViewModel(), safeVm: SafeCallViewModel = hiltViewModel(key = "safe-${session.relationship?.id}")) {
     val nav = rememberNavController()
-    val entry by nav.currentBackStackEntryAsState()
+    val top by nav.currentBackStackEntryAsState()
+    // Round 3's task form is a panel over the page it came from (board 046): the shell keeps following that page.
+    val entry = if (top?.destination?.navigatorName == "dialog") nav.previousBackStackEntry else top
     val destination = entry?.destination
     val features = LocalFeatures.current
     // The navigation follows the look: Classic keeps Today / Week / Us around the round 3 pages.
@@ -423,7 +426,7 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val newItems = if (warm) buildList {
         if (session.readOnly) return@buildList
         // Round 3's type grid (boards 044 and 045).
-        if (session.addsTasks) add(NewItem(if (session.suggestsTasks) "Suggest a task" else "Task", Icons.Outlined.TaskAlt) { nav.navigate(TaskEditorRoute()) })
+        if (session.addsTasks) add(NewItem(if (session.suggestsTasks) "Suggest a task" else "Task", Icons.Outlined.TaskAlt) { nav.navigate(TaskEditorRoute(fromNew = true)) })
         add(NewItem("Plan", Icons.Outlined.Event) { app.obey.ui.plans.NewPlanRequest.pending.value = true; go(UpcomingRoute) })
         if (manage && features.rules) add(NewItem("Rule", Icons.Outlined.Gavel) { go(RulesRoute) })
         add(NewItem("Note", Icons.Outlined.StickyNote2) { nav.navigate(NoteEditorRoute()) })
@@ -479,7 +482,7 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) (if (!warm || onToday) chipLead else null) else if (onSection) backLead else null
     val host: @Composable () -> Unit = {
         SafeCallFrame(safeVm, activeCall) {
-            ObeyNavHost(nav, usItems, switcher, onInvite = if (session.solo) ({ nav.navigate(DynamicRoute(invite = true)) }) else null, moreItems = moreItems, sessionKey = session.relationship?.id)
+            ObeyNavHost(nav, usItems, switcher, onInvite = if (session.solo) ({ nav.navigate(DynamicRoute(invite = true)) }) else null, moreItems = moreItems, sessionKey = session.relationship?.id, onNewGrid = { newOpen = true })
         }
     }
 
@@ -597,7 +600,7 @@ private fun TabBar(tabs: List<TopLevel>, selected: (TopLevel) -> Boolean, onClic
 }
 
 @Composable
-private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher: SwitcherActions, onInvite: (() -> Unit)?, moreItems: List<UsItem> = emptyList(), sessionKey: String? = null) {
+private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher: SwitcherActions, onInvite: (() -> Unit)?, moreItems: List<UsItem> = emptyList(), sessionKey: String? = null, onNewGrid: () -> Unit = {}) {
     val settings = { nav.navigate(SettingsRoute) }
     val openTask = { id: String -> nav.navigate(TaskDetailRoute(id)) }
     NavHost(navController = nav, startDestination = TodayRoute) {
@@ -736,7 +739,12 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
             )
         }
         composable<TaskHistoryRoute> { TaskHistoryScreen(onBack = { nav.popBackStack() }) }
-        composable<TaskEditorRoute> { TaskEditorScreen(onDone = { nav.popBackStack() }, onKits = { nav.navigate(KitsRoute) }) }
+        // Round 3: a panel over the page it was opened from, which stays drawn underneath (board 046).
+        if (app.obey.ui.theme.Design.warm) dialog<TaskEditorRoute>(
+            dialogProperties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            TaskEditorScreen(onDone = { nav.popBackStack() }, onNew = { nav.popBackStack(); onNewGrid() })
+        } else composable<TaskEditorRoute> { TaskEditorScreen(onDone = { nav.popBackStack() }, onKits = { nav.navigate(KitsRoute) }) }
         composable<NoteEditorRoute> {
             NoteEditorScreen(
                 onDone = { nav.popBackStack() },

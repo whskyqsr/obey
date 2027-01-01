@@ -39,8 +39,8 @@ import kotlinx.serialization.Serializable
 /** One scene: its sides, the next-day check-ins and comments. */
 @Serializable data class SceneRoute(val sceneId: String)
 
-/** [taskId] null = new task; [date] (YYYY-MM-DD) pre-fills the start date. */
-@Serializable data class TaskEditorRoute(val taskId: String? = null, val date: String? = null)
+/** [taskId] null = new task; [date] (YYYY-MM-DD) pre-fills the start date; [fromNew]: opened from round 3's + grid. */
+@Serializable data class TaskEditorRoute(val taskId: String? = null, val date: String? = null, val fromNew: Boolean = false)
 
 /** [noteId] null = new note; [journal] picks the Journal over Notes for a new one. */
 @Serializable data class NoteEditorRoute(val noteId: String? = null, val journal: Boolean = false)

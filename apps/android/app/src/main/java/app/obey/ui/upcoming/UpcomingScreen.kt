@@ -148,7 +148,8 @@ fun UpcomingScreen(
         val mine = o.assigneeId == session?.userId
         OccurrenceRow(
             o,
-            if (mine) null else session?.nameOf(o.assigneeId),
+            // Round 3 rows carry no names (board 056): partners know whose is whose.
+            if (mine || app.obey.ui.theme.Design.warm) null else session?.nameOf(o.assigneeId),
             OccurrenceActions(
                 onComplete = if (mine) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
                 onUndo = if (mine && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
@@ -162,6 +163,7 @@ fun UpcomingScreen(
             ),
             onOpen = { onOpenTask(o.seriesId) },
             clash = o.id in clashing,
+            dense = app.obey.ui.theme.Design.warm,
         )
     }
 

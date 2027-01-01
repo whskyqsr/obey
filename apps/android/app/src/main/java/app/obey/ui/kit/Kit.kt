@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -220,10 +221,10 @@ fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
 /**
  * One row's slice of a card in a LazyColumn: the card's fill and sides, rounded top on the first row, rounded bottom
  * on the last, a hairline between rows. Use with [ListRow] inside `items`. [edge] draws a 4dp bar down the card's left
- * edge (a multi-day plan running through these days).
+ * edge (a multi-day plan running through these days); [tint] washes the slice (the calendar's today).
  */
 @Composable
-fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null): Modifier {
+fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null, tint: Color? = null): Modifier {
     val c = MaterialTheme.colorScheme
     val fill = c.surfaceContainerLowest
     val line = c.outlineVariant
@@ -232,7 +233,10 @@ fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null): Modif
         .padding(horizontal = PageGutter)
         .clip(RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp))
         .background(fill)
-        .drawBehind {
+        .then(if (tint != null) Modifier.background(tint) else Modifier)
+        // Over the row, so a row that paints its own fill (a swipeable one) still shows the card's sides and hairline.
+        .drawWithContent {
+            drawContent()
             val w = 1.dp.toPx()
             val rr = r.toPx()
             val half = w / 2
@@ -323,13 +327,15 @@ fun ListRow(
     subColor: Color? = null,
     /** A row that ends or removes something ("End the dynamic", "Delete for me"): title in the error colour. */
     danger: Boolean = false,
+    /** A one-line row in a list that's already inside another (the calendar's open day, board 056). */
+    dense: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
-            .padding(vertical = 12.dp),
+            .padding(vertical = if (dense) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
