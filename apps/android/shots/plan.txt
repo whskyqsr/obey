@@ -7,7 +7,7 @@ wait 1
 tap Plan
 wait 2
 shot plan-new
-tapc PM
+tapc :00 –
 wait 2
 shot plan-time-start
 tapc Ends
@@ -31,6 +31,6 @@ tap New
 wait 1
 tap Plan
 wait 2
-tapc PM
+tapc :00 –
 wait 2
 shot plan-time-classic
