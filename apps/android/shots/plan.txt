@@ -11,7 +11,6 @@ shot month-day-dom
 user dom classic
 tap Week
 wait 2
-tap Show the month
 wait 2
 tapc Fri, Jan 1
 wait 2
