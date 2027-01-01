@@ -68,7 +68,7 @@ Every round 3 screen is built from one kit, so it looks the same everywhere and 
 | Page title, back arrow, header icons | `PageHeader` (web `components/ui.tsx`), Android `TopAppBar` + `KitType.pageTitle` as Today/Rewards do | Back goes where the page was opened from; never hard-code "More" or "Us" (Classic has Us). |
 | Switch between a page's two views | `ViewToggle` in the header's tools | Week/Month, Rules/Protocols, Notes/Journal. Never tabs or a segmented control. |
 | The page's main number | `Summary` | Points, streak, time locked. One per page. |
-| A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. |
+| A titled list | `Group` (web) / `GroupTitle` + rows (Android lazy lists) | Title is a plain noun ("Owed", "Spend"); count on the right when it helps. | On Android, `Group` already draws the card: put rows straight in it, never `Rows` (the design check fails it).
 | Rows in a card | `Rows` + `ListRow` (Android in a LazyColumn: `Modifier.rowSlice(first, last)` + `ListRow`) | One line of title, one grey line under it. Tap opens or edits; the chevron shows that. |
 | A card with no rows (web only) | `Tile` (`active` outlines it in the accent; `tint` fills it, for your own comment) | Desktop day columns, a block of text. Never hand-roll `rounded-xl border`. |
 | Small figures in a row | `Figures` + `Figure(value, label)` (up to three) | Stats tiles. One big figure is `Summary`. |

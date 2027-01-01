@@ -349,7 +349,7 @@ fun WarmNewKitScreen(onBack: () -> Unit, onSaved: (String) -> Unit, vm: KitsView
                 }
                 @Composable
                 fun group(label: String, show: Boolean, content: @Composable () -> Unit) {
-                    if (show) Group(label) { Rows { content() } }
+                    if (show) Group(label) { content() }
                 }
                 Column(Modifier.padding(horizontal = PageGutter).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     Field("Name") { TextInput(title, { title = it.take(60) }, "Name", placeholder = "Weeknight routine") }
