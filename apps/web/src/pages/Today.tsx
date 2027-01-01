@@ -113,9 +113,6 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
           <div className="xl:flex xl:items-start">
             <div className="min-w-0 flex-1 xl:mx-auto xl:max-w-4xl">
               <PageHeader eyebrow={fmtDate(t, { weekday: "short", month: "short", day: "numeric" })} title="Today" />
-              {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
-              <SetupCard />
-              <MoodAskCard />
               {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
                 <div className="px-5 pb-4 md:px-6">
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
@@ -124,6 +121,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                   {summary && <p className="mt-2 text-[14px] text-on-surface-variant">{summary}</p>}
                 </div>
               )}
+              {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
+              <SetupCard />
+              <MoodAskCard />
               <CountdownCard skip={next?.id} />
               <PauseCard />
               <RoleSwapCard />
