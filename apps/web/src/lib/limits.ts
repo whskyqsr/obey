@@ -9,7 +9,6 @@ export const RATINGS: { value: LimitRating; label: string }[] = [
   { value: "soft", label: "Soft limit" },
   { value: "hard", label: "Hard limit" },
 ];
-export const ratingOf = (r: LimitRating) => RATINGS.find((x) => x.value === r)!;
 
 /** Items grouped by category, in list order. */
 export function byCategory(items: LimitItem[]) {
