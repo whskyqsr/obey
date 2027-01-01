@@ -1,10 +1,17 @@
-# Phone week (branch only): two overlapping multi-day plans, finished past days.
+# Switcher on every tab + phone week (branch only).
 user dom
 tap Calendar
 wait 2
 shot week-dom
-scroll
-shot week-dom-2
+tap Rewards
+wait 2
+shot tab-rewards-dom
+tapl More
+wait 2
+shot tab-more-dom
+tap Rules
+wait 2
+shot under-more-rules-dom
 user sub
 tap Calendar
 wait 2

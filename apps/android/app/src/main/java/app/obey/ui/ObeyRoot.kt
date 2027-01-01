@@ -476,14 +476,13 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val moreItems = if (!warm) emptyList() else sections.filter { !(features.points && it === WarmConsequences) }
         .map { t -> UsItem(t.label, t.icon) { nav.navigate(t.route) { launchSingleTop = true } } }
 
-    // Phones: the switcher leads Today, Week and Us; the pages Us lists lead back to it. Tablets have the rail.
+    // Phones: the switcher leads every tab (Jake, Jan 1 2027); the pages More or Us lists lead back. Tablets have the rail.
     val chipLead: @Composable () -> Unit = { DynamicSwitcherChip(switcher) }
     // Pages under Us go back to whatever they were opened from, as the system back does: "‹ Week" for All tasks opened
     // from Week, "‹ New task" for Kits opened from the task editor. Us only when there's nothing behind them.
     val prevLabel = remember(entry) { nav.previousBackStackEntry?.let { backLabel(it, tabs + sections) } }
     val backLead: @Composable () -> Unit = { app.obey.ui.common.BackLink(prevLabel ?: listTab.label) { if (prevLabel != null) nav.popBackStack() else backToUs() } }
-    val onToday = destination?.hierarchy?.any { it.hasRoute<TodayRoute>() } == true
-    val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) (if (!warm || onToday) chipLead else null) else if (onSection) backLead else null
+    val lead: (@Composable () -> Unit)? = if (wide) null else if (onTab) chipLead else if (onSection) backLead else null
     val host: @Composable () -> Unit = {
         SafeCallFrame(safeVm, activeCall) {
             ObeyNavHost(nav, usItems, switcher, onInvite = if (session.solo) ({ nav.navigate(DynamicRoute(invite = true)) }) else null, moreItems = moreItems, sessionKey = session.relationship?.id, onNewGrid = { newOpen = true })

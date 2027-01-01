@@ -239,7 +239,7 @@ export function WarmShell() {
   useEffect(() => setNewOpen(false), [pathname]);
   const navigate = useNavigate();
   const trail = useHistoryTrail();
-  const lead: Menu["lead"] = place === null ? null : place.top ? (place.tab === W_TODAY ? "switcher" : null) : "back";
+  const lead: Menu["lead"] = place === null ? null : place.top ? "switcher" : "back";
   const from = lead === "back" ? trail.at(trail.index - 1) : undefined;
   const fromLabel = from ? labelFor(from, sections) : undefined;
   const home = place?.tab ?? null;
