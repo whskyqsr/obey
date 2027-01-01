@@ -77,7 +77,7 @@ const rules = [
   {
     name: "Old design's shared part in a round 3 screen on Android (use the kit: ListRow, Check, Rows, Panel, …)",
     files: androidScreens,
-    test: /\b(OccurrenceRow|ListItem|Diamond|DiamondCheckbox|TonalButton|PillRow|LettersChip)\(/,
+    test: /\b(OccurrenceRow|CountRing|ListItem|Diamond|DiamondCheckbox|TonalButton|PillRow|LettersChip)\(/,
     allow: [],
   },
   {

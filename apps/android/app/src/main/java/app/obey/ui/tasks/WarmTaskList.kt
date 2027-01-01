@@ -154,7 +154,7 @@ private fun TodayBox(t: Task, occurrences: List<Occurrence>, mine: Boolean, onCo
     fun box(on: Boolean, tone: CheckTone = CheckTone.Accent) = Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Check(on, tone) }
     when {
         t.pausedAt != null -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.PauseCircle, "Paused", Modifier.size(24.dp), tint = c.outline) }
-        open != null && open.isCounted -> app.obey.ui.today.CountRing(open, if (mine && open.canCount(true, false)) ({ onCount(open) }) else null, null)
+        open != null && open.isCounted -> app.obey.ui.today.CountBox(open, if (mine && open.canCount(true, false)) ({ onCount(open) }) else null, null)
         open != null && mine -> IconButton(
             onClick = { onComplete(open) },
             modifier = Modifier.semantics { contentDescription = if (open.isRitual) "Start “${open.title}”" else "Mark “${open.title}” done" },

@@ -95,6 +95,18 @@ export function CountRing({ o, onTap, onHold, disabled }: { o: Occurrence; onTap
       }}
       className="state-layer relative flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-60"
     >
+      {isWarm ? (
+        // Round 3 (board 012): a "5/8" box in the tick box's place.
+        <span
+          className={cx(
+            "grid h-[22px] min-w-[26px] place-items-center rounded-[6px] border-[1.5px] px-0.5 text-meta font-semibold tabular-nums",
+            done ? "border-primary text-primary" : state === "over" ? "border-error text-error" : "border-outline-strong text-on-surface-variant",
+          )}
+        >
+          {`${n}/${target}`}
+        </span>
+      ) : (
+      <>
       <svg viewBox="0 0 40 40" className="absolute inset-0" aria-hidden>
         {done ? (
           <circle cx="20" cy="20" r="14" className="fill-primary" />
@@ -118,6 +130,8 @@ export function CountRing({ o, onTap, onHold, disabled }: { o: Occurrence; onTap
       <span className={cx("relative text-[11px] font-semibold tabular-nums", done ? "text-on-primary" : state === "over" ? "text-error" : "text-on-surface")}>
         {done ? n : `${n}/${target}`}
       </span>
+      </>
+      )}
     </button>
   );
 }

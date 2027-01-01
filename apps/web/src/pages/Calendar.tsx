@@ -688,7 +688,7 @@ function WarmWeek({
               {items.length > 0 && <Icon name={open ? "expand_less" : "expand_more"} size={20} className="shrink-0 text-outline" />}
             </button>
             {open && items.length > 0 && (
-              <div className="px-3.5 pb-2 pl-[60px]">
+              <div className="flex flex-col divide-y divide-outline-variant px-3.5 pb-2 pl-[60px]">
                 {items.map((o) => (
                   <TaskRow key={o.id} o={o} showDate={false} compact />
                 ))}

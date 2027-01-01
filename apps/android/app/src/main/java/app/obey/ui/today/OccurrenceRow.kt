@@ -89,10 +89,12 @@ fun OccurrenceRow(
     streak: TaskStreak? = null,
     /** Runs into a plan that nobody has sorted out yet: the title turns oxblood. */
     clash: Boolean = false,
+    /** Round 3's calendar day: one line, the time at the end (board 056). */
+    dense: Boolean = false,
 ) {
     // Round 3 draws its own row from the kit (board 012), wherever a list shows due dates.
     if (app.obey.ui.theme.Design.warm) {
-        androidx.compose.foundation.layout.Box(modifier) { WarmOccurrenceRow(occurrence, assigneeName, actions, onOpen, clash) }
+        androidx.compose.foundation.layout.Box(modifier) { WarmOccurrenceRow(occurrence, assigneeName, actions, onOpen, clash, dense) }
         return
     }
     var menu by remember { mutableStateOf(false) }

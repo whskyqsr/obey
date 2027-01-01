@@ -55,6 +55,7 @@ internal fun WarmOccurrenceRow(
     actions: OccurrenceActions,
     onOpen: (() -> Unit)?,
     clash: Boolean,
+    dense: Boolean = false,
 ) {
     val o = occurrence
     val c = MaterialTheme.colorScheme
@@ -65,8 +66,8 @@ internal fun WarmOccurrenceRow(
     val sub = buildList {
         if (o.isCounted) add(o.countLine)
         if (o.isPlaced) app.obey.ui.location.placeLine(o, place)?.let { add(it) }
-        if (!o.isStaying && !o.isCounted) add(if (dueToday) formatTime(o.dueAt) else formatDue(o.dueAt))
-        if (o.status == OccurrenceStatus.Pending && o.isRitual) add(if (o.stepsDone.isEmpty()) "${o.steps.size} steps" else o.stepProgress)
+        if (!o.isStaying && !o.isCounted && !dense) add(if (dueToday) formatTime(o.dueAt) else formatDue(o.dueAt))
+        if (o.status == OccurrenceStatus.Pending && o.isRitual && !dense) add(if (o.stepsDone.isEmpty()) "${o.steps.size} steps" else o.stepProgress)
         if (o.status == OccurrenceStatus.Pending && o.diamondState() == DiamondState.Owed) add("Overdue")
         if (o.rescheduled) add("moved")
         if (assigneeName != null) add(assigneeName)
@@ -80,7 +81,7 @@ internal fun WarmOccurrenceRow(
         }
         o.mood?.let { add("felt ${app.obey.ui.common.moodLabel(it).lowercase()}") }
         if (o.commentCount > 0) add("${o.commentCount} ${if (o.commentCount == 1) "comment" else "comments"}")
-    }.joinToString(" · ").ifEmpty { null }
+    }.joinToString(" · ").ifEmpty { null }?.takeUnless { dense && o.status == OccurrenceStatus.Pending && !o.isCounted }
 
     val canComplete = actions.onComplete != null && o.status == OccurrenceStatus.Pending && o.isOpen()
     val canUndo = actions.onUndo != null && o.canUndo
@@ -122,6 +123,7 @@ internal fun WarmOccurrenceRow(
         dim = done && !o.isCounted,
         subColor = if (o.status == OccurrenceStatus.Missed || o.countState() == CountState.Over) c.error else null,
         danger = clash,
+        dense = dense,
         trailing = {
             when {
                 actions.onExcuse != null || actions.onConfirmMiss != null -> Row {
@@ -136,7 +138,8 @@ internal fun WarmOccurrenceRow(
                 }
                 // Board 012: a counted task adds one from its row.
                 o.isCounted && actions.onCount != null && o.status == OccurrenceStatus.Pending -> PlusOne(o.title, actions.onCount)
-                dueToday && !o.isStaying && !o.isCounted -> Text(
+                dense && !o.isStaying -> Text(formatTime(o.dueAt), style = KitType.rowSub, color = c.outline)
+                dueToday && !o.isStaying && !o.isCounted && formatTime(o.dueAt) != "All day" -> Text(
                     parseInstant(o.dueAt).local().toLocalTime().format(SHORT_TIME),
                     style = KitType.rowSub.copy(fontWeight = FontWeight.SemiBold),
                     color = if (missed && o.status != OccurrenceStatus.Completed) c.error else c.onSurfaceVariant,
@@ -152,7 +155,7 @@ private val SHORT_TIME = java.time.format.DateTimeFormatter.ofPattern("h:mm")
 /** Board 012's "5/8" box in the tick box's place: a tap adds one, holding changes the count. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CountBox(o: Occurrence, onTap: (() -> Unit)?, onHold: (() -> Unit)?) {
+internal fun CountBox(o: Occurrence, onTap: (() -> Unit)?, onHold: (() -> Unit)?) {
     val c = MaterialTheme.colorScheme
     val target = o.countMin ?: o.countMax ?: 1
     val state = o.countState()

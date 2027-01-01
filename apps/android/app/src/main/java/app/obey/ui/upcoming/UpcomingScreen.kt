@@ -163,6 +163,7 @@ fun UpcomingScreen(
             ),
             onOpen = { onOpenTask(o.seriesId) },
             clash = o.id in clashing,
+            dense = app.obey.ui.theme.Design.warm,
         )
     }
 

@@ -327,13 +327,15 @@ fun ListRow(
     subColor: Color? = null,
     /** A row that ends or removes something ("End the dynamic", "Delete for me"): title in the error colour. */
     danger: Boolean = false,
+    /** A one-line row in a list that's already inside another (the calendar's open day, board 056). */
+    dense: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (dense) 40.dp else 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
-            .padding(vertical = 12.dp),
+            .padding(vertical = if (dense) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
