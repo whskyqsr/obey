@@ -61,6 +61,7 @@ import app.obey.ui.common.Load
 import app.obey.ui.common.LoadingBox
 import app.obey.ui.common.MessageEffect
 import app.obey.ui.common.SectionHeader
+import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.signed
 import app.obey.ui.tasks.LabeledSwitch
 import app.obey.ui.tasks.NumberField
@@ -451,6 +452,23 @@ private fun LetOffDialog(
         onDismiss = onDismiss,
         footer = { if (mine.isNotEmpty()) app.obey.ui.kit.PrimaryButton("Spend ${reward.cost} points", onClick = { picked?.let(onSpend) }, enabled = picked != null, busy = busy) },
     ) {
+        if (mine.isEmpty()) {
+            Text("You don't have a consequence to get out of right now.", style = app.obey.ui.kit.KitType.row)
+        } else {
+            app.obey.ui.kit.Rows(inset = false) {
+                mine.forEachIndexed { i, o ->
+                    if (i > 0) app.obey.ui.kit.RowDivider()
+                    app.obey.ui.kit.ListRow(
+                        o.title,
+                        sub = if (o.status == app.obey.api.OccurrenceStatus.Missed) "Missed" else "Due ${formatDateTime(o.dueAt)}",
+                        lead = { app.obey.ui.kit.Check(picked == o.id) },
+                        onClick = { picked = o.id },
+                    )
+                }
+            }
+            Text("It's excused once $who marks the reward given.", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable
