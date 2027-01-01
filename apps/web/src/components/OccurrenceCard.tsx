@@ -1,7 +1,7 @@
-import { Suspense, lazy, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Occurrence, OccurrenceStatus } from "@obey/contracts";
-import { useCompleteOccurrence, useEditOccurrence, useReviewOccurrence, useUndoComplete } from "../api/hooks";
+import { useEditOccurrence, useReviewOccurrence, useUndoComplete } from "../api/hooks";
 import { EditEntry } from "./TaskHistory";
 import { errorMessage } from "../api/client";
 import { fmtDate, fmtDateTime, fmtRelative, fmtTime, localDateOf, today } from "../lib/dates";
@@ -9,22 +9,16 @@ import { useReadOnly, useRel } from "../lib/relationship";
 import { Comments, SendBackDialog } from "./Comments";
 import { skipLabel, useSkipOccurrence } from "./useSkipOccurrence";
 import { ProofPhotos } from "./Proof";
-import { MOOD_LABELS, MoodPicker } from "./Mood";
+import { MOOD_LABELS } from "./Mood";
 import { RitualDialog, StepList, isRitual, stepProgress } from "./Ritual";
 import { RescheduleSheet } from "./RescheduleSheet";
 import { CountRing, CountSheet, canCount, countLine, isCounted, readyToSend, useCountTap } from "./Count";
 import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, usePlaceLookup } from "./Location";
 import { StreakStrip } from "./StreakStrip";
-import { Badge, Button as UiButton, Dialog, Diamond, type DiamondState, Icon, Spinner, TextArea, cx, useSnackbar } from "./ui";
-import { importPage } from "../lib/staleBuild";
+import { Badge, Button as UiButton, Diamond, type DiamondState, Icon, cx, useSnackbar } from "./ui";
 import { WarmComplete } from "../screens/ActionPanels";
-import { isWarm } from "../lib/design";
 import { WarmDueRow, WarmButton } from "../screens/TaskPageParts";
 import type { ReactNode } from "react";
-
-const Button = UiButton;
-
-const MarkdownEditor = lazy(importPage(() => import("./MarkdownEditor").then((m) => ({ default: m.MarkdownEditor }))));
 
 const STATUS: Record<OccurrenceStatus, { label: string; tone: "primary" | "error" | "tertiary" | "neutral" }> = {
   pending: { label: "To do", tone: "neutral" },
@@ -80,7 +74,7 @@ export function OccurrenceCard({
   afterDue?: ReactNode;
 }) {
   // Round 3 task page: a tick box and "Due tonight, 9:00 PM", kit buttons, and the comments drawn by the page under the actions.
-  const warm = isWarm && !!plain;
+  const warm = !!plain;
   const Button = warm ? WarmButton : UiButton;
   const { rel, me, isDom, memberName, features } = useRel();
   const readOnly = useReadOnly();
@@ -351,103 +345,6 @@ function TitleWrap({ linkTask, taskId, children }: { linkTask: boolean; taskId: 
 
 /** Marks an occurrence done, with an optional note. */
 export function CompleteDialog({ o, open, onClose }: { o: Occurrence; open: boolean; onClose: () => void }) {
-  if (isWarm) return <WarmComplete o={o} open={open} onClose={onClose} />;
-  return <LettersComplete o={o} open={open} onClose={onClose} />;
+  return <WarmComplete o={o} open={open} onClose={onClose} />;
 }
 
-function LettersComplete({ o, open, onClose }: { o: Occurrence; open: boolean; onClose: () => void }) {
-  const { rel } = useRel();
-  const snack = useSnackbar();
-  const complete = useCompleteOccurrence(rel.id);
-  const { me, partners } = useRel();
-  const partnerNames = partners.map((m) => m.displayName).join(" and ");
-  const [note, setNote] = useState("");
-  const [mood, setMood] = useState<number | null>(null);
-  // Only the assignee answers a check-in; a Dominant marking it done skips the mood.
-  const asksMood = o.askMood && o.assigneeId === me.user.id;
-  // A journal task is done by writing the entry, which also counts as proof.
-  const asksJournal = o.asksJournal && o.assigneeId === me.user.id;
-  const [entry, setEntry] = useState("");
-  const needsProof = o.proofRequired && o.photoCount === 0 && !note.trim() && !(asksJournal && entry.trim());
-  // A count task met its count and is sent once, with what it asks for.
-  const sending = isCounted(o);
-  const sendTitle = `${o.countMax != null && o.countMax === o.countMin ? `${o.count} of ${o.countMax}` : `${o.count} done`}, send it${o.approvalRequired && partnerNames ? ` to ${partnerNames}` : ""}?`;
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={sending ? sendTitle : asksMood || asksJournal ? o.title : `Done: ${o.title}`}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            {sending ? "Not yet" : "Cancel"}
-          </Button>
-          <Button
-            busy={complete.isPending}
-            disabled={needsProof || (asksMood && !mood) || (asksJournal && !entry.trim())}
-            onClick={() =>
-              complete.mutate(
-                {
-                  id: o.id,
-                  noteMd: note.trim() || undefined,
-                  mood: asksMood ? mood! : undefined,
-                  journal: asksJournal ? { title: o.title, bodyMd: entry } : undefined,
-                },
-                {
-                  onSuccess: (res) => {
-                    onClose();
-                    setNote("");
-                    setMood(null);
-                    setEntry("");
-                    snack(res?.status === "submitted" ? "Sent for approval" : asksJournal ? "Saved to your journal" : asksMood ? "Checked in" : "Marked done");
-                  },
-                  onError: (e) => snack(errorMessage(e)),
-                },
-              )
-            }
-          >
-            {sending ? "Send" : asksJournal ? "Save entry" : asksMood ? "Check in" : "Mark done"}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {sending && (
-          <p className="text-body-medium text-on-surface-variant">
-            {o.approvalRequired ? `${partnerNames || "Your Dominant"} approves it. Your count is locked until then.` : "It's done once you send it."}
-          </p>
-        )}
-        {asksMood && (
-          <>
-            <p className="text-title-medium text-on-surface">How do you feel?</p>
-            <MoodPicker value={mood} onChange={setMood} />
-          </>
-        )}
-        {asksJournal ? (
-          <>
-            {o.journalPrompt?.trim() && (
-              <blockquote className="border-l-4 border-primary pl-3 text-body-large whitespace-pre-wrap text-on-surface">{o.journalPrompt.trim()}</blockquote>
-            )}
-            <div>
-              <Suspense fallback={<Spinner />}>
-                <MarkdownEditor value={entry} onChange={setEntry} editable placeholder="Write your entry" label="Your entry" compact />
-              </Suspense>
-              <p className="mt-1 px-1 text-body-small text-on-surface-variant">Saved to your journal and shared with {partnerNames || "your partner"}.</p>
-            </div>
-          </>
-        ) : (
-          <>
-            {o.proofRequired && <p>This one needs proof: add a photo, a note, or both.</p>}
-            <ProofPhotos o={o} canAdd />
-            <TextArea
-              label={o.proofRequired ? "Note" : asksMood ? "Anything to add? (optional)" : "Note (optional)"}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={5000}
-            />
-          </>
-        )}
-      </div>
-    </Dialog>
-  );
-}

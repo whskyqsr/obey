@@ -5,24 +5,14 @@ import { errorMessage } from "../api/client";
 import type { HistoryEntry, Occurrence } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
-import { isWarm } from "../lib/design";
 import { TaskHistoryList } from "../screens/TaskHistoryList";
-import { Button, Checkbox, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
+import { Button, Checkbox, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
 
 /**
  * What a Dominant can set an entry to; "cancelled" (Skipped) only as where a skipped one starts, and "pending" (Not done)
  * for one done before it's due, which opens it again.
  */
 type Fixable = "completed" | "missed" | "excused" | "cancelled" | "pending";
-
-const LABEL: Record<HistoryEntry["status"], { label: string; tone: "primary" | "error" | "tertiary" | "neutral" }> = {
-  pending: { label: "To do", tone: "neutral" },
-  submitted: { label: "Awaiting review", tone: "tertiary" },
-  completed: { label: "Done", tone: "primary" },
-  missed: { label: "Missed", tone: "error" },
-  excused: { label: "Excused", tone: "neutral" },
-  cancelled: { label: "Skipped", tone: "neutral" },
-};
 
 /** `2026-10-16T21:30` in the browser's zone, for <input type="datetime-local">. */
 const toLocalInput = (iso: string) => {
@@ -32,7 +22,7 @@ const toLocalInput = (iso: string) => {
 
 /** Past occurrences of a task, and skipped ones to come. A Dominant can tap one to correct it, or bring a skip back. */
 export function TaskHistory({ taskId }: { taskId: string }) {
-  const { rel, me, isDom, memberName, features } = useRel();
+  const { rel, isDom } = useRel();
   const history = useTaskHistory(rel.id, taskId);
   const [editing, setEditing] = useState<HistoryEntry | null>(null);
   const entries = history.data?.pages.flat() ?? [];
@@ -42,55 +32,13 @@ export function TaskHistory({ taskId }: { taskId: string }) {
       {history.isLoading && <Loading />}
       {history.error && <ErrorBox error={history.error} onRetry={() => history.refetch()} />}
       {history.data && entries.length === 0 && <p className="text-body-large text-on-surface-variant">Nothing yet.</p>}
-      {isWarm && entries.length > 0 && (
+      {(entries.length > 0) && (
         <TaskHistoryList
           entries={entries}
           canEdit={isDom}
           onOpen={setEditing}
           more={history.hasNextPage ? { busy: history.isFetchingNextPage, load: () => void history.fetchNextPage() } : undefined}
         />
-      )}
-      {!isWarm && entries.length > 0 && (
-        <ul className="flex flex-col divide-y divide-outline-variant">
-          {entries.map((h) => {
-            const s = LABEL[h.status];
-            return (
-              <li key={h.id}>
-                <button
-                  type="button"
-                  disabled={!isDom}
-                  onClick={() => setEditing(h)}
-                  className="state-layer state-row flex w-full items-center gap-3 py-4 text-left disabled:cursor-default"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="text-body-large text-on-surface">
-                      {fmtDate(h.originalDate, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
-                    </div>
-                    <div className={cx("truncate text-body-medium", h.status === "missed" ? "text-error" : "text-on-surface-variant")}>
-                      {s.label}
-                      {h.completedAt ? ` · ${fmtDateTime(h.completedAt)}` : h.status === "pending" ? ` · due ${fmtDateTime(h.dueAt)}` : ""}
-                      {h.syncedAt && ` · offline, synced ${fmtDateTime(h.syncedAt)}`}
-                      {h.editedBy && ` · edited by ${h.editedBy === me.user.id ? "you" : memberName(h.editedBy)}`}
-                    </div>
-                  </div>
-                  {h.noteMd ? (
-                    <span className="max-w-[45%] truncate font-serif text-[16px] text-on-surface-variant italic">“{h.noteMd}”</span>
-                  ) : (
-                    features.points &&
-                    h.pointsDelta !== 0 && (
-                      <span className="text-body-large text-on-surface-variant tabular-nums">{h.pointsDelta > 0 ? `+${h.pointsDelta}` : h.pointsDelta}</span>
-                    )
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!isWarm && history.hasNextPage && (
-        <Button variant="text" className="mt-2 -ml-3" busy={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-          Show older
-        </Button>
       )}
       {editing &&
         (editing.status === "cancelled" && new Date(editing.dueAt) > new Date() ? (

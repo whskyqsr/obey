@@ -8,7 +8,6 @@ import { CompleteDialog, isOpen, opensLabel } from "./OccurrenceCard";
 import { useQuickComplete } from "./TaskRow";
 import { Button, Diamond, IconButton, cx, useSnackbar } from "./ui";
 import { PrimaryButton, TextAction } from "./kit";
-import { isWarm } from "../lib/design";
 
 export const isRitual = (o: Occurrence) => o.steps.length > 0;
 
@@ -80,7 +79,7 @@ export function RitualDialog({ o, open, onClose }: { o: Occurrence; open: boolea
             {o.steps.map((s, i) => (
               <span
                 key={s.id}
-                className={cx(isWarm ? "h-1 flex-1 rounded-full" : "h-[3px] flex-1", i <= index ? (isWarm ? "bg-primary" : "bg-on-surface") : "bg-outline-variant")}
+                className={cx("h-1 flex-1 rounded-full", i <= index ? ("bg-primary") : "bg-outline-variant")}
               />
             ))}
           </div>
@@ -88,9 +87,9 @@ export function RitualDialog({ o, open, onClose }: { o: Occurrence; open: boolea
             {current ? (
               <>
                 <div className="eyebrow">Step {stepWord(index + 1)}</div>
-                <h2 className={cx("mt-3 font-serif text-on-surface", isWarm ? "text-page-title" : "text-[44px] leading-[1.1] md:text-[52px]")}>{current.title}</h2>
-                {isWarm && <StepTimer key={current.id} title={current.title} />}
-                {isWarm && ready && (
+                <h2 className={cx("mt-3 font-serif text-on-surface", "text-page-title")}>{current.title}</h2>
+                {<StepTimer key={current.id} title={current.title} />}
+                {ready && (
                   <div className="mt-8 flex items-center gap-4">
                     <div className="flex-1">
                       <PrimaryButton onClick={() => toggle(current.id, true)}>{last ? "Done" : "Done, next step"}</PrimaryButton>
@@ -102,12 +101,12 @@ export function RitualDialog({ o, open, onClose }: { o: Occurrence; open: boolea
             ) : (
               <>
                 <div className="eyebrow">{stepProgress(o)}</div>
-                <h2 className={cx("mt-3 font-serif text-on-surface", isWarm ? "text-page-title" : "text-[44px] leading-[1.1] md:text-[52px]")}>Every step done.</h2>
+                <h2 className={cx("mt-3 font-serif text-on-surface", "text-page-title")}>Every step done.</h2>
               </>
             )}
             {!ready && <p className="mt-4 text-body-large text-on-surface-variant">This one {opensLabel(o)}.</p>}
           </div>
-          <div className={cx("flex flex-col gap-3 pb-[max(16px,env(safe-area-inset-bottom))]", isWarm && current && ready && "hidden")}>
+          <div className={cx("flex flex-col gap-3 pb-[max(16px,env(safe-area-inset-bottom))]", current && ready && "hidden")}>
             {current ? (
               <Button disabled={!ready} onClick={() => toggle(current.id, true)} className="h-12 w-full">
                 {last ? "Done" : "Done, next"}

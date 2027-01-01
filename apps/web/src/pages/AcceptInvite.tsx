@@ -1,4 +1,3 @@
-import { isWarm } from "../lib/design";
 import { AcceptInviteScreen } from "../screens/SignInScreen";
 import { useEffect, useState } from "react";
 import { useInvitePreview, useJoinRelationship } from "../api/hooks";
@@ -17,7 +16,7 @@ const ROLES: { value: Role; label: string }[] = (["dominant", "submissive", "swi
 
 /** An opened invite link, after sign-in: who it's from and what you'd be, then Accept or Not now. */
 export function AcceptInvite(props: { code: string; onDone(): void; me?: { id: string; displayName: string; avatarVersion: string | null } }) {
-  return isWarm && props.me ? <AcceptInviteScreen code={props.code} me={props.me} onDone={props.onDone} /> : <LettersAcceptInvite {...props} />;
+  return props.me ? <AcceptInviteScreen code={props.code} me={props.me} onDone={props.onDone} /> : <LettersAcceptInvite {...props} />;
 }
 
 function LettersAcceptInvite({ code, onDone }: { code: string; onDone(): void }) {

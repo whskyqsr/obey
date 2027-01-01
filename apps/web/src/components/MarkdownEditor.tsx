@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { noteExtensions } from "./editorExtensions";
 import { Button, Dialog, Icon, TextField, cx } from "./ui";
-import { isWarm } from "../lib/design";
 
 /**
  * Rich text editor for notes. Shows a formatting toolbar (no Markdown syntax to remember) and reads
@@ -42,7 +41,7 @@ export function MarkdownEditor({
     immediatelyRender: true,
     editorProps: {
       attributes: {
-        class: cx("prose-m3 text-on-surface", letters ? (isWarm ? "py-2 [&[contenteditable=true]]:min-h-[40vh] [&_:is(h1,h2,h3)]:text-row! [&_:is(h1,h2,h3)]:font-semibold! [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:mt-4!" : "prose-letters py-4") : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
+        class: cx("prose-m3 text-on-surface", letters ? ("py-2 [&[contenteditable=true]]:min-h-[40vh] [&_:is(h1,h2,h3)]:text-row! [&_:is(h1,h2,h3)]:font-semibold! [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:mt-4!") : bare ? "px-4 py-4" : "py-3", compact && "prose-compact"),
         "aria-label": label,
       },
     },
@@ -69,10 +68,9 @@ export function MarkdownEditor({
   if (letters)
     return (
       <div>
-        {editable && editor && !isWarm && <LettersToolbar editor={editor} />}
         <EditorContent editor={editor} />
         {/* Round 3 (board 079): the toolbar is a soft block under the text, and the tab bar stays. */}
-        {editable && editor && isWarm && <LettersToolbar editor={editor} warm />}
+        {editable && editor && <LettersToolbar editor={editor} warm />}
       </div>
     );
 

@@ -1,11 +1,10 @@
 import { useRef, useState } from "react";
 import type { Occurrence, ProofPhoto, ReportReason } from "../api/types";
-import { useAcceptProofTerms, useAddProofPhoto, useDeleteProofPhoto, useProofPhotoUrl, useProofPhotos, useReport } from "../api/hooks";
+import { useAddProofPhoto, useDeleteProofPhoto, useProofPhotoUrl, useProofPhotos, useReport } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { useRel } from "../lib/relationship";
-import { isWarm } from "../lib/design";
 import { WarmProofTerms } from "../screens/ActionPanels";
-import { Button, Checkbox, Diamond, Dialog, Icon, Select, Spinner, TextArea, cx, useSnackbar } from "./ui";
+import { Button, Diamond, Dialog, Icon, Spinner, TextArea, cx, useSnackbar } from "./ui";
 
 /**
  * Shrinks a photo to at most `max` px on its long side and re-encodes it as JPEG. Re-encoding drops the camera's
@@ -24,48 +23,7 @@ export async function shrinkPhoto(file: File, max = 2000): Promise<Blob> {
 
 /** The one-time 18+ and rules check before a first proof photo. Both boxes, no way around them. */
 export function ProofTermsDialog({ open, onClose, onAccepted }: { open: boolean; onClose(): void; onAccepted(): void }) {
-  if (isWarm) return <WarmProofTerms open={open} onClose={onClose} onAccepted={onAccepted} />;
-  return <LettersProofTerms open={open} onClose={onClose} onAccepted={onAccepted} />;
-}
-
-function LettersProofTerms({ open, onClose, onAccepted }: { open: boolean; onClose(): void; onAccepted(): void }) {
-  const accept = useAcceptProofTerms();
-  const snack = useSnackbar();
-  const [adult, setAdult] = useState(false);
-  const [rules, setRules] = useState(false);
-  return (
-    <Dialog open={open} onClose={onClose} title={<span className="font-serif text-[32px] leading-tight">Before your first photo</span>}>
-      <div className="flex flex-col gap-4 pb-4">
-        <p className="text-body-large">
-          Proof photos are only for you and your partner. They're blurred until opened and deleted after the time your dynamic set.
-        </p>
-        <ul className="flex flex-col gap-1.5 text-body-large text-on-surface">
-          {["Only photos of yourself, with consent", "Nothing illegal, nobody under 18", "Either of you can report a photo to the Fealty team"].map((t) => (
-            <li key={t} className="flex gap-3">
-              <Icon name="check" size={18} className="mt-1 shrink-0 text-primary" />
-              {t}
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-col text-on-surface">
-          <div className="border-b border-outline-variant py-2">
-            <Checkbox checked={adult} onChange={setAdult} label="I'm 18 or older" />
-          </div>
-          <div className="border-b border-outline-variant py-2">
-            <Checkbox checked={rules} onChange={setRules} label="I'll follow these rules" />
-          </div>
-        </div>
-        <Button
-          className="h-12 w-full"
-          disabled={!adult || !rules}
-          busy={accept.isPending}
-          onClick={() => accept.mutate(undefined, { onSuccess: () => onAccepted(), onError: (e) => snack(errorMessage(e)) })}
-        >
-          Agree
-        </Button>
-      </div>
-    </Dialog>
-  );
+  return <WarmProofTerms open={open} onClose={onClose} onAccepted={onAccepted} />;
 }
 
 /** A proof photo thumbnail, blurred unless this person turned the blur off in Settings. */

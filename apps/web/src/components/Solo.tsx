@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import type { SoloSetup } from "@obey/contracts";
-import { useMenu } from "../lib/menu";
 import { useRel } from "../lib/relationship";
 import { storage } from "../lib/storage";
 import { Button } from "./ui";
@@ -45,25 +43,12 @@ function TodayCard({ title, body, children }: { title: string; body: string; chi
  */
 export function SoloCards() {
   const { rel, me, solo, memberName } = useRel();
-  const menu = useMenu();
   const navigate = useNavigate();
-  const [inviteGone, hideInvite] = useDismissed(`obey.soloInvite.${rel.id}`);
   const [setupGone, hideSetup] = useDismissed(`obey.soloSetup.${rel.id}`);
 
   if (solo) {
     // Round 3: the setup card on Today shows "hasn't joined yet" (board 011) instead.
-    if (isWarm || inviteGone || !menu?.invite) return null;
-    return (
-      <TodayCard
-        title="You're using Fealty on your own"
-        body="Set your own tasks, rules and rewards. Invite a partner whenever you're ready, and everything you've set up comes with you."
-      >
-        <Button onClick={menu.invite}>Invite a partner</Button>
-        <Button variant="text" className="text-on-surface-variant" onClick={hideInvite}>
-          Not now
-        </Button>
-      </TodayCard>
-    );
+    return null;
   }
 
   const s = rel.soloSetup;

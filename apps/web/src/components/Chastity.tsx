@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useChastity, useChastityAsk, useDecideChastityAsk, useEndLock, useKeyboxUrl, useLockTime, useLockUp, usePhotoAsk } from "../api/hooks";
+import { useChastity, useDecideChastityAsk, useEndLock, useLockUp } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { ChastityEvent, ChastityLock } from "../api/types";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { shrinkPhoto } from "./Proof";
-import { Button, Chip, Dialog, Spinner, TextField, cx, useSnackbar } from "./ui";
+import { Button, Chip, cx, useSnackbar } from "./ui";
 import { ListRow, Rows } from "./kit";
-import { isWarm } from "../lib/design";
 import { Lock } from "../screens/ChastityScreen";
 
 export const MIN = 60_000;
@@ -83,18 +82,6 @@ function lockLines(l: ChastityLock, now: number, wearerName: string) {
     return { big: fmtClock(new Date(l.endsAt).getTime() - now), small: `until ${fmtWhen(l.endsAt)}${l.hideTime ? ` · hidden from ${wearerName}` : ""}` };
   }
   return { big: fmtClock(now - started), small: l.timeHidden ? "locked so far · the time left is hidden" : "locked so far · until released" };
-}
-
-function LockClock({ l, page }: { l: ChastityLock; page: boolean }) {
-  const now = useNow();
-  const { memberName } = useRel();
-  const t = lockLines(l, now, memberName(l.wearerId));
-  return (
-    <div className={page ? "py-2 text-center" : ""}>
-      <div className={cx("font-serif leading-none text-on-surface", page ? "text-[88px] tracking-[-0.02em]" : "text-[44px]")}>{t.big}</div>
-      <div className={cx("text-body-medium text-on-surface-variant", page ? "mt-3" : "mt-1")}>{t.small}</div>
-    </div>
-  );
 }
 
 /** Takes or shows a photo of the keybox code; the code itself never goes through the app as text. */
@@ -200,201 +187,11 @@ function LockUp({ l, relock }: { l: ChastityLock; relock?: boolean }) {
   );
 }
 
-function KeyboxDialog({ l, onClose }: { l: ChastityLock; onClose(): void }) {
-  const url = useKeyboxUrl(l.id, true);
-  return (
-    <Dialog open onClose={onClose} title="Keybox code" actions={<Button onClick={onClose}>Close</Button>}>
-      <div className="flex min-h-40 items-center justify-center">
-        {url.isLoading ? (
-          <Spinner />
-        ) : url.data ? (
-          <img src={url.data} alt="Keybox code" className="max-h-[60dvh] w-full rounded-md object-contain" />
-        ) : (
-          "The photo couldn't load."
-        )}
-      </div>
-    </Dialog>
-  );
-}
-
 export const ASK_BREAK = [10, 20, 30];
-
-function AskDialog({ l, kind, onClose }: { l: ChastityLock; kind: "release" | "break"; onClose(): void }) {
-  const { rel, memberName } = useRel();
-  const ask = useChastityAsk(rel.id);
-  const snack = useSnackbar();
-  const [minutes, setMinutes] = useState(20);
-  const [note, setNote] = useState("");
-  const name = memberName(l.keyholderId);
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={kind === "release" ? "Ask to be released" : "Ask for a hygiene break"}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            busy={ask.isPending}
-            onClick={() =>
-              ask.mutate(
-                { lockId: l.id, kind, minutes: kind === "break" ? minutes : undefined, note: note.trim() || undefined },
-                { onSuccess: () => (onClose(), snack(`Asked ${name}`)), onError: (e) => snack(errorMessage(e)) },
-              )
-            }
-          >
-            Ask {name}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        {kind === "break" && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              {ASK_BREAK.map((m) => (
-                <Chip key={m} selected={minutes === m} onClick={() => setMinutes(m)}>
-                  {m} minutes
-                </Chip>
-              ))}
-            </div>
-            <p className="text-body-small">
-              The lock's clock keeps running. When the break is over, you relock{l.keyMode === "keybox" ? " and seal a new code" : ""}.
-            </p>
-          </>
-        )}
-        <TextField label={`Tell ${name} why (optional)`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-      </div>
-    </Dialog>
-  );
-}
 
 export const TIME_CHOICES = [60, 360, 1440, 3 * 1440];
 
-function TimeDialog({ l, sign, onClose }: { l: ChastityLock; sign: 1 | -1; onClose(): void }) {
-  const { rel } = useRel();
-  const change = useLockTime(rel.id);
-  const snack = useSnackbar();
-  const [minutes, setMinutes] = useState(1440);
-  const [note, setNote] = useState("");
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={sign > 0 ? "Add time" : "Take off time"}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            busy={change.isPending}
-            onClick={() =>
-              change.mutate(
-                { lockId: l.id, minutes: sign * minutes, note: note.trim() || undefined },
-                {
-                  onSuccess: () => (onClose(), snack(sign > 0 ? `Added ${fmtMinutes(minutes)}` : `Took off ${fmtMinutes(minutes)}`)),
-                  onError: (e) => snack(errorMessage(e)),
-                },
-              )
-            }
-          >
-            {sign > 0 ? "Add" : "Take off"} {fmtMinutes(minutes)}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          {TIME_CHOICES.map((m) => (
-            <Chip key={m} selected={minutes === m} onClick={() => setMinutes(m)}>
-              {fmtMinutes(m)}
-            </Chip>
-          ))}
-        </div>
-        <TextField label="Why (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
-      </div>
-    </Dialog>
-  );
-}
-
 export const PHOTO_DUE = [30, 60, 180];
-
-function PhotoAskDialog({ l, onClose }: { l: ChastityLock; onClose(): void }) {
-  const { rel, memberName } = useRel();
-  const ask = usePhotoAsk(rel.id);
-  const snack = useSnackbar();
-  const [minutes, setMinutes] = useState(60);
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title="Ask for a photo"
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            busy={ask.isPending}
-            onClick={() =>
-              ask.mutate(
-                { lockId: l.id, dueAt: new Date(Date.now() + minutes * MIN).toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
-                { onSuccess: () => (onClose(), snack(`Asked ${memberName(l.wearerId)}`)), onError: (e) => snack(errorMessage(e)) },
-              )
-            }
-          >
-            Ask
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <div className="text-title-small">Within</div>
-        <div className="flex flex-wrap gap-2">
-          {PHOTO_DUE.map((m) => (
-            <Chip key={m} selected={minutes === m} onClick={() => setMinutes(m)}>
-              {fmtMinutes(m)}
-            </Chip>
-          ))}
-        </div>
-        <p className="text-body-small">{memberName(l.wearerId)} gets a task with photo proof, and you approve it. Missing it counts like any missed task.</p>
-      </div>
-    </Dialog>
-  );
-}
-
-function ReleaseDialog({ l, onClose }: { l: ChastityLock; onClose(): void }) {
-  const { rel, memberName } = useRel();
-  const end = useEndLock(rel.id);
-  const snack = useSnackbar();
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      sheetOnMobile={false}
-      title={`Release ${memberName(l.wearerId)}?`}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Keep locked
-          </Button>
-          <Button
-            variant="text"
-            busy={end.isPending}
-            onClick={() => end.mutate(l.id, { onSuccess: () => (onClose(), snack("Released")), onError: (e) => snack(errorMessage(e)) })}
-          >
-            Release
-          </Button>
-        </>
-      }
-    >
-      The lock ends now{l.keyMode === "keybox" ? ` and ${memberName(l.wearerId)} can see the keybox code` : ""}.
-    </Dialog>
-  );
-}
 
 /** A pending ask, for the keyholder to answer. */
 function AskToAnswer({ e, l }: { e: ChastityEvent; l: ChastityLock }) {
@@ -454,137 +251,6 @@ function AskToAnswer({ e, l }: { e: ChastityEvent; l: ChastityLock }) {
   );
 }
 
-/** One lock, from the side of whoever is looking: the wearer's asks, or the keyholder's controls. */
-export function LockCard({ l, events, page = false }: { l: ChastityLock; events: ChastityEvent[]; page?: boolean }) {
-  const { me, memberName } = useRel();
-  const readOnly = useReadOnly();
-  const [dialog, setDialog] = useState<null | "add" | "remove" | "photo" | "release" | "keybox" | "ask-release" | "ask-break">(null);
-  const wearer = l.wearerId === me.user.id;
-  const keyholder = l.keyholderId === me.user.id;
-  const asks = events.filter((e) => e.lockId === l.id && e.status === "pending" && (e.kind === "break" || e.kind === "release_ask"));
-  const asked = (kind: string) => asks.some((e) => e.kind === kind);
-  const kh = memberName(l.keyholderId);
-
-  if (l.status === "pending") {
-    if (wearer && !readOnly) {
-      const length = l.minutes ? `For ${fmtMinutes(l.minutes)}` : l.timeHidden ? "For a time" : "Until released";
-      return (
-        <div className="flex flex-col gap-4">
-          <div>
-            <h2 className={cx("font-serif text-on-surface", page ? "text-headline-large" : "text-headline-medium")}>{kh} asked you to lock.</h2>
-            <p className="mt-2 text-body-large text-on-surface-variant">
-              {length}
-              {l.keyMode === "keybox" ? ", keybox" : `, ${kh} keeps the key`}.{l.timeHidden ? " The time left will be hidden from you." : ""}
-            </p>
-          </div>
-          <LockUp l={l} />
-        </div>
-      );
-    }
-    return (
-      <Waiting
-        l={l}
-        text={keyholder ? `Waiting for ${memberName(l.wearerId)} to lock up` : `${memberName(l.wearerId)} has been asked to lock up`}
-        canTakeBack={keyholder && !readOnly}
-      />
-    );
-  }
-
-  const keyboxSealed = wearer && l.hasKeybox && !l.canSeeKeybox;
-  const buttons = !readOnly && (
-    <div className={cx("flex gap-2", page && wearer ? "flex-col" : "flex-wrap")}>
-      {wearer && l.status === "active" && (
-        <>
-          <Button variant="outlined" className={cx(page && "h-12")} disabled={asked("break")} onClick={() => setDialog("ask-break")}>
-            {asked("break") ? "Hygiene break asked" : "Ask for a hygiene break"}
-          </Button>
-          <Button variant="outlined" className={cx(page && "h-12")} disabled={asked("release_ask")} onClick={() => setDialog("ask-release")}>
-            {asked("release_ask") ? "Release asked" : "Ask to be released"}
-          </Button>
-        </>
-      )}
-      {keyholder && l.endsAt && (
-        <>
-          <Button variant="outlined" onClick={() => setDialog("add")}>
-            Add time
-          </Button>
-          <Button variant="outlined" onClick={() => setDialog("remove")}>
-            Take off time
-          </Button>
-        </>
-      )}
-      {keyholder && l.status === "active" && (
-        <Button variant="outlined" onClick={() => setDialog("photo")}>
-          Ask for a photo
-        </Button>
-      )}
-      {l.canSeeKeybox && (
-        <Button variant="outlined" onClick={() => setDialog("keybox")}>
-          Show keybox code
-        </Button>
-      )}
-      {keyholder && (
-        <div className="basis-full">
-          <Button onClick={() => setDialog("release")}>Release</Button>
-        </div>
-      )}
-    </div>
-  );
-
-  return (
-    <div className="flex flex-col gap-5">
-      {!page && (
-        <div className="text-body-medium text-on-surface-variant">
-          {wearer ? (l.status === "break" ? "You're on a hygiene break" : "You're locked") : `${memberName(l.wearerId)} is ${l.status === "break" ? "on a hygiene break" : "locked"}`}
-        </div>
-      )}
-      <LockClock l={l} page={page} />
-      {keyholder && !readOnly && asks.map((e) => <AskToAnswer key={e.id} e={e} l={l} />)}
-      {keyboxSealed && (
-        <div className="flex items-center gap-4 rounded-md border border-outline-variant bg-surface-container-lowest p-4">
-          <div aria-hidden className="size-16 shrink-0 rounded-sm bg-outline-variant blur-[3px]" />
-          <div>
-            <div className="text-body-large text-on-surface">Keybox code is sealed.</div>
-            <div className="text-body-medium text-on-surface-variant">Only {kh} can see it until the lock ends.</div>
-          </div>
-        </div>
-      )}
-      {wearer && l.status === "break" && !readOnly && <LockUp l={l} relock />}
-      {buttons}
-      {wearer && asks.length > 0 && <p className="-mt-2 text-body-small text-on-surface-variant">Waiting for {kh} to answer.</p>}
-      {dialog === "add" && <TimeDialog l={l} sign={1} onClose={() => setDialog(null)} />}
-      {dialog === "remove" && <TimeDialog l={l} sign={-1} onClose={() => setDialog(null)} />}
-      {dialog === "photo" && <PhotoAskDialog l={l} onClose={() => setDialog(null)} />}
-      {dialog === "release" && <ReleaseDialog l={l} onClose={() => setDialog(null)} />}
-      {dialog === "keybox" && <KeyboxDialog l={l} onClose={() => setDialog(null)} />}
-      {dialog === "ask-release" && <AskDialog l={l} kind="release" onClose={() => setDialog(null)} />}
-      {dialog === "ask-break" && <AskDialog l={l} kind="break" onClose={() => setDialog(null)} />}
-    </div>
-  );
-}
-
-function Waiting({ l, text, canTakeBack }: { l: ChastityLock; text: string; canTakeBack: boolean }) {
-  const { rel } = useRel();
-  const end = useEndLock(rel.id);
-  const snack = useSnackbar();
-  return (
-    <div className="flex items-center gap-3 border-y border-outline-variant py-3">
-      <div className="min-w-0 flex-1">
-        <div className="text-body-large text-on-surface">{text}</div>
-        <div className="text-body-small text-on-surface-variant">
-          {l.minutes ? `For ${fmtMinutes(l.minutes)}` : "Until released"}
-          {l.keyMode === "keybox" ? " · keybox" : ""}
-        </div>
-      </div>
-      {canTakeBack && (
-        <Button variant="outlined" busy={end.isPending} onClick={() => end.mutate(l.id, { onError: (e) => snack(errorMessage(e)) })}>
-          Take back
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /** On Today: a line per lock that opens the Chastity page, with any ask to answer, an ask to lock up, or a relock. */
 export function ChastityToday() {
   const { rel, me, features, memberName } = useRel();
@@ -596,47 +262,27 @@ export function ChastityToday() {
   const mine = view.data.open.filter((l) => l.wearerId === me.user.id || l.keyholderId === me.user.id);
   if (!mine.length) return null;
   return (
-    <div className={cx("flex flex-col px-4 md:px-6", isWarm ? "gap-3 pb-4" : "gap-4 pb-6")}>
+    <div className={cx("flex flex-col px-4 md:px-6", "gap-3 pb-4")}>
       {mine.map((l) => {
         const wearer = l.wearerId === me.user.id;
         if (l.status === "pending")
           // Round 3 draws an ask to lock up as on the Chastity page; its groups bring their own margin.
-          return isWarm ? (
-            <div key={l.id} className="-mx-4 md:-mx-6">
+          return <div key={l.id} className="-mx-4 md:-mx-6">
               <Lock l={l} events={view.data.events} showWho={false} />
-            </div>
-          ) : (
-            <LockCard key={l.id} l={l} events={view.data.events} />
-          );
+            </div>;
         const t = lockLines(l, now, memberName(l.wearerId));
         const asks = view.data.events.filter((e) => e.lockId === l.id && e.status === "pending" && (e.kind === "break" || e.kind === "release_ask"));
         return (
           <div key={l.id} className="flex flex-col gap-3">
-            {isWarm ? (
-              // Round 3: a kit row in a card, with the time as its value.
-              <Rows>
-                <ListRow
-                  title={wearer ? (l.status === "break" ? "You're on a hygiene break" : "You're locked") : `${memberName(l.wearerId)} is ${l.status === "break" ? "on a hygiene break" : "locked"}`}
-                  sub={t.small}
-                  trailing={<span className="font-serif text-panel-title text-on-surface">{t.big}</span>}
-                  onClick={() => void navigate({ to: "/chastity" })}
-                />
-              </Rows>
-            ) : (
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/chastity" })}
-              className="state-layer state-row flex items-baseline gap-3 border-y border-outline-variant py-3 text-left"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block text-body-large text-on-surface">
-                  {wearer ? (l.status === "break" ? "You're on a hygiene break" : "You're locked") : `${memberName(l.wearerId)} is ${l.status === "break" ? "on a hygiene break" : "locked"}`}
-                </span>
-                <span className="block text-body-medium text-on-surface-variant">{t.small}</span>
-              </span>
-              <span className="font-serif text-[28px] leading-none text-on-surface">{t.big}</span>
-            </button>
-            )}
+            {/* Round 3: a kit row in a card, with the time as its value. */}
+            <Rows>
+              <ListRow
+                title={wearer ? (l.status === "break" ? "You're on a hygiene break" : "You're locked") : `${memberName(l.wearerId)} is ${l.status === "break" ? "on a hygiene break" : "locked"}`}
+                sub={t.small}
+                trailing={<span className="font-serif text-panel-title text-on-surface">{t.big}</span>}
+                onClick={() => void navigate({ to: "/chastity" })}
+              />
+            </Rows>
             {!wearer && !readOnly && asks.map((e) => <AskToAnswer key={e.id} e={e} l={l} />)}
             {wearer && l.status === "break" && !readOnly && <LockUp l={l} relock />}
           </div>

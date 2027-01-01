@@ -15,7 +15,6 @@ import { addDays } from "@obey/recurrence";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ROLE_LABEL, canEditTask, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
-import { isWarm } from "../lib/design";
 import { Panel, PrimaryButton, TextAction } from "../components/kit";
 import { Icon } from "../components/ui";
 
@@ -382,65 +381,8 @@ function Editor({
         : `no more than ${countMax} times`;
   const missedPhrase =
     [features.points && penalty ? `−${penalty} points` : null, features.consequences ? consequence : null].filter(Boolean).join(" and ") || "nothing happens";
-  const timePhrase = form.allDay ? "the end of the day" : fmtClock(form.dueTime || "00:00");
   const giveLabel = approving ? "Approve" : task ? "Save" : asking ? "Suggest it" : mine || solo ? "Add it" : `Give to ${who}`;
   const heading = readOnly ? "Task" : task ? (approving ? "Suggested task" : "Edit task") : asking ? "Suggest a task" : "New task";
-
-  const slot = (p: Panel, text: ReactNode, label: string) =>
-    readOnly ? (
-      <span>{text}</span>
-    ) : (
-      <button
-        type="button"
-        aria-label={label}
-        aria-expanded={panel === p}
-        onClick={() => toggle(p)}
-        className={cx("border-b-[1.5px] border-primary text-left transition-colors", panel === p ? "bg-primary-container/60" : "hover:bg-primary-container/30")}
-      >
-        {text}
-      </button>
-    );
-
-  const sentence = (
-    <p className="font-serif text-[34px] leading-[1.25] tracking-[-0.01em] text-on-surface md:text-[44px] lg:text-[52px] lg:leading-[1.2]">
-      {/* "For Kitten: Tidying, every day by 9 PM": the title stands as a name, so it reads right whether it's a chore or an order. */}
-      For {!solo && !own && rel.members.length > 1 ? slot("who", mine ? "you" : who, "Who it's for") : mine ? "you" : who}:{" "}
-      <span className="inline-grid max-w-full align-baseline">
-        <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden pr-1 whitespace-pre">
-          {form.title || "what"}
-        </span>
-        <input
-          aria-label="Title"
-          data-field
-          size={1}
-          value={form.title}
-          onChange={(e) => set({ title: e.target.value })}
-          placeholder="what"
-          maxLength={200}
-          required
-          readOnly={readOnly}
-          autoFocus={!task && !readOnly}
-          className="col-start-1 row-start-1 w-full min-w-[4ch] border-b-[1.5px] border-primary bg-transparent p-0 text-inherit outline-none placeholder:text-on-surface-variant/50"
-        />
-      </span>
-      {/* The comma tucks in against the title's caret room, so it doesn't read as " ,". */}
-      <span className="-ml-1">,</span>
-      {form.counted && <> {slot("count", bounds, "How many")},</>}
-      {form.quick ? (
-        <> {slot("time", `in ${quickLabel(form.quick)}`, "When it's due")}.</>
-      ) : (
-        <>
-          {" "}
-          {slot("often", sched.errors.length ? "how often?" : form.picker.kind === "once" ? "once" : oftenPhrase(sched.summary), "How often")} by{" "}
-          {slot("time", timePhrase, "Due time")},{" "}
-          {form.picker.kind === "once" ? (form.picker.start === today() || form.picker.start === addDays(today(), 1) ? "" : "on ") : "starting "}
-          {slot("start", dayPhrase(form.picker.start), form.picker.kind === "once" ? "Day" : "First day")}.
-        </>
-      )}
-      {features.points && <> It's worth {slot("points", `${pts} point${Math.abs(pts) === 1 ? "" : "s"}`, "Points")}.</>}
-      {(features.points || features.consequences) && <> If it's missed, {slot("missed", missedPhrase, "If it's missed")}.</>}
-    </p>
-  );
 
   // Round 3 (boards 046-048): the title on its own line, then a chip for each part of the sentence. Each chip opens
   // the same panel the sentence's words do.
@@ -798,12 +740,12 @@ function Editor({
   const [more, setMore] = useState(!!task);
   const main = (
     <>
-      {isWarm ? chips : sentence}
+      {chips}
       {panel && !readOnly && <div className="mt-4 rounded-lg border border-outline-variant bg-surface-container-lowest px-4">{panelBody[panel]()}</div>}
 
       {!readOnly && (
         <section className="mt-8">
-          <h2 className={isWarm ? "mb-2 text-[13px] font-semibold text-outline" : "eyebrow mb-3"}>Also</h2>
+          <h2 className={"mb-2 text-[13px] font-semibold text-outline"}>Also</h2>
           <div className="flex flex-wrap gap-2">
             {also
               .filter((a) => a.show)
@@ -816,14 +758,14 @@ function Editor({
         </section>
       )}
 
-      {showSteps && isWarm && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
-      {isWarm && !more && (
+      {showSteps && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
+      {!more && (
         <button type="button" onClick={() => setMore(true)} className="mt-6 flex items-center gap-1 text-label-large text-primary">
           Details, timing and reminders
           <Icon name="expand_more" size={20} />
         </button>
       )}
-      {(!isWarm || more) && (
+      {(more) && (
         <>
           <section className="mt-8">
             <h2 className="eyebrow mb-1">{mine ? "Details" : `Details ${who} reads`}</h2>
@@ -836,8 +778,6 @@ function Editor({
               compact
             />
           </section>
-
-          {showSteps && !isWarm && !form.counted && !form.placeId && <Steps steps={form.steps} onChange={(steps) => set({ steps })} readOnly={readOnly} />}
 
           {showPlace && !form.counted && <PlaceSection form={form} set={set} readOnly={readOnly} />}
 
