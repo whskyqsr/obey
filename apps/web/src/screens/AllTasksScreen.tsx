@@ -10,6 +10,7 @@ import { Check, EmptyState, Group, ListRow, PrimaryButton, Rows, Status, TextInp
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, useSnackbar } from "../components/ui";
 import { useCurrentOccurrences } from "../lib/currentOccurrences";
 import { fmtClock, localDateOf, today } from "../lib/dates";
+import { everyPhrase as often } from "./TaskPageParts";
 import { useRel } from "../lib/relationship";
 import { useOpenTaskForm } from "../lib/taskForm";
 
@@ -100,7 +101,7 @@ export function AllTasksScreen() {
               const mine = t.assigneeId === me.user.id;
               const occ = byTask.get(t.id) ?? [];
               const bits = [
-                `${t.summary}${t.dueTime ? ` ${fmtClock(t.dueTime)}` : ""}`,
+                `${often(t.summary)}${t.dueTime ? ` ${fmtClock(t.dueTime)}` : ""}`,
                 t.steps.length ? `${t.steps.length} steps` : null,
                 t.countMin != null || t.countMax != null ? "count" : null,
                 !mine && others.length > 1 ? memberName(t.assigneeId) : null,
@@ -168,7 +169,7 @@ function KitReview({ drafts }: { drafts: Task[] }) {
           <ListRow
             key={t.id}
             title={t.title}
-            sub={`${t.summary}${t.dueTime ? ` ${fmtClock(t.dueTime)}` : ""}`}
+            sub={`${often(t.summary)}${t.dueTime ? ` ${fmtClock(t.dueTime)}` : ""}`}
             trailing={
               <>
                 <IconButton icon="edit" label={`Edit “${t.title}”`} onClick={() => openTaskForm({ id: t.id })} />
@@ -199,3 +200,4 @@ function KitReview({ drafts }: { drafts: Task[] }) {
     </Group>
   );
 }
+

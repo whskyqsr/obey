@@ -513,6 +513,31 @@ export function Panel({
       document.body.style.overflow = prev;
     };
   }, [open]);
+  // On phones, dragging the handle or the title row down more than 80px closes the panel, as on Android.
+  const drag = useRef<{ y: number; id: number } | null>(null);
+  const swipe = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest("button")) return;
+      drag.current = { y: e.clientY, id: e.pointerId };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (drag.current?.id !== e.pointerId || !ref.current) return;
+      const dy = Math.max(0, e.clientY - drag.current.y);
+      ref.current.style.transform = dy ? `translateY(${dy}px)` : "";
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (drag.current?.id !== e.pointerId) return;
+      const dy = e.clientY - drag.current.y;
+      drag.current = null;
+      if (ref.current) ref.current.style.transform = "";
+      if (dy > 80) closeRef.current();
+    },
+    onPointerCancel: () => {
+      drag.current = null;
+      if (ref.current) ref.current.style.transform = "";
+    },
+  };
   if (!open) return null;
   return createPortal(
     <div className={cx("fixed inset-0 z-50 flex", wide ? "justify-end" : "items-end justify-center")}>
@@ -529,8 +554,8 @@ export function Panel({
             : "max-h-[92dvh] w-full animate-sheet-up rounded-t-2xl pb-[env(safe-area-inset-bottom)] md:max-w-[560px]",
         )}
       >
-        {!wide && <div className="mx-auto mt-3 h-1 w-9 rounded-full bg-outline-variant" />}
-        <div className={cx("flex items-center gap-2 px-5", wide ? "pt-6 pb-2" : "pt-4 pb-2")}>
+        {!wide && <div {...swipe} className="mx-auto mt-3 h-1 w-9 touch-none rounded-full bg-outline-variant" />}
+        <div {...(wide ? {} : swipe)} className={cx("flex items-center gap-2 px-5", wide ? "pt-6 pb-2" : "pt-4 pb-2 touch-none")}>
           <h2 className="min-w-0 flex-1 font-serif text-panel-title text-on-surface">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
         </div>

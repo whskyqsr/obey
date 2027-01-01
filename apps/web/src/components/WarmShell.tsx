@@ -13,7 +13,6 @@ import { SwapDialog, swapPartner } from "./RoleSwap";
 import { Dialog, Icon, cx } from "./ui";
 import { pageWidth, taskFormOf } from "../lib/design";
 import { useCloseTaskForm, useOpenTaskForm } from "../lib/taskForm";
-import { useMediaQuery } from "../lib/useMediaQuery";
 import { TaskEditorPage } from "../pages/TaskEditor";
 
 /**
@@ -140,7 +139,7 @@ function NewSheet({ open, onClose }: { open: boolean; onClose(): void }) {
   const openTaskForm = useOpenTaskForm();
   const go = (to: NewType["go"]) => {
     onClose();
-    if (to.params?.taskId === "new") return openTaskForm();
+    if (to.params?.taskId === "new") return openTaskForm({ fromNew: true });
     void navigate(to as never);
   };
   const tile = "state-layer flex items-center gap-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-3.5 text-left text-[15px] font-medium text-on-surface outline-none";
@@ -306,7 +305,7 @@ export function WarmShell() {
             <Outlet />
           </div>
         </main>
-        <TaskFormDrawer />
+        <TaskFormDrawer onNew={() => setNewOpen(true)} />
 
         {/* Phone tab bar: Today, Calendar, +, Rewards, More */}
         <nav
@@ -341,12 +340,12 @@ export function WarmShell() {
   );
 }
 
-/** Board 123: on desktop the task form is a right-side drawer over the page it was opened from (see lib/taskForm.ts). */
-function TaskFormDrawer() {
+/** Boards 123 and 046: the task form is a panel over the page it was opened from (see lib/taskForm.ts). */
+function TaskFormDrawer({ onNew }: { onNew(): void }) {
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
-  const wide = useMediaQuery("(min-width: 1024px)");
   const close = useCloseTaskForm();
   const form = taskFormOf(search);
-  if (!form || !wide) return null;
-  return <TaskEditorPage key={form.id} taskId={form.id} start={form.start} drawer={{ onClose: close }} />;
+  if (!form) return null;
+  const back = form.fromNew ? () => (close(), onNew()) : undefined;
+  return <TaskEditorPage key={form.id} taskId={form.id} start={form.start} drawer={{ onClose: close, onNew: back }} />;
 }

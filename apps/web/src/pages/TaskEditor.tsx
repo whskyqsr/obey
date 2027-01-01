@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useDecideSuggestion, useLibrary, usePlaces, useSaveTask, useTasks } from "../api/hooks";
 import { PlaceDialog } from "../components/PlaceMap";
@@ -16,7 +16,7 @@ import { useMediaQuery } from "../lib/useMediaQuery";
 import { ROLE_LABEL, canEditTask, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { isWarm } from "../lib/design";
-import { Panel, PrimaryButton } from "../components/kit";
+import { Panel, PrimaryButton, TextAction } from "../components/kit";
 import { Icon } from "../components/ui";
 
 interface Form {
@@ -215,7 +215,7 @@ const dueDaysLabel = (d: number) => (d === 0 ? "Same day" : d === 1 ? "Next day"
 const num = (v: string) => (v === "" ? NaN : Number(v));
 
 /** `drawer` (round 3 desktop, board 123): the form sits in a right-side drawer over the page it opened from. */
-export function TaskEditorPage({ taskId, start, drawer }: { taskId: string; start?: string; drawer?: { onClose(): void } }) {
+export function TaskEditorPage({ taskId, start, drawer }: { taskId: string; start?: string; drawer?: { onClose(): void; onNew?(): void } }) {
   const state = useRel();
   const { rel, isDom, me, addsTasks } = state;
   const tasks = useTasks(rel.id);
@@ -284,7 +284,7 @@ function Editor({
   readOnly: boolean;
   defaultAssignee: string;
   start?: string;
-  drawer?: { onClose(): void };
+  drawer?: { onClose(): void; onNew?(): void };
 }) {
   const { rel, features: allFeatures, memberName, solo, me, isDom } = useRel();
   // What a submissive adds for themselves is just the task: points, what happens if it's missed and rewards stay a Dominant's.
@@ -301,20 +301,33 @@ function Editor({
   const consequences = useLibrary(rel.id, "consequences");
   const entryKey = useRouterState({ select: (s) => (s.location.state as { __TSR_key?: string }).__TSR_key });
   // The entry this editor opened on: the location changes before the editor goes, and the draft mustn't follow it.
-  const [draftKey] = useState(() => (task ? undefined : entryKey));
-  const [form, setForm] = useState(
-    () => (draftKey && drafts.get(draftKey)) || { ...formFrom(task, defaultAssignee, start), ...(own && !task ? { points: 0 } : {}) },
-  );
+  // In the round 3 panel the draft is kept by task instead, so however the panel closes (Back, a swipe, the scrim, ×)
+  // opening it again finds what was typed. Only saving or "Start over" drops it.
+  const [draftKey] = useState(() => (drawer ? `panel:${task?.id ?? "new"}` : task ? undefined : entryKey));
+  const [restored, setRestored] = useState(() => !!(drawer && draftKey && drafts.has(draftKey)));
+  const fresh = () => ({ ...formFrom(task, defaultAssignee, start), ...(own && !task ? { points: 0 } : {}) });
+  const [form, setForm] = useState(() => (draftKey && drafts.get(draftKey)) || fresh());
+  const touched = useRef(false);
   useEffect(() => {
-    if (draftKey) drafts.set(draftKey, form);
-  }, [draftKey, form]);
+    // A panel that was only opened and closed leaves nothing behind.
+    if (draftKey && (!drawer || touched.current)) drafts.set(draftKey, form);
+  }, [draftKey, form, drawer]);
   const dropDraft = () => draftKey && drafts.delete(draftKey);
+  const startOver = () => {
+    dropDraft();
+    touched.current = false;
+    setRestored(false);
+    setForm(fresh());
+  };
   const [panel, setPanel] = useState<Panel | null>(null);
   const [howOften, setHowOften] = useState(false);
   const [showSteps, setShowSteps] = useState(form.steps.length > 0);
   const [showPlace, setShowPlace] = useState(!!form.placeId);
   const [otherTime, setOtherTime] = useState(!form.allDay && !TIMES.includes(form.dueTime));
-  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
+  const set = (patch: Partial<Form>) => {
+    touched.current = true;
+    setForm((f) => ({ ...f, ...patch }));
+  };
   const toggle = (p: Panel) => setPanel((o) => (o === p ? null : p));
 
   const sched = useMemo(() => {
@@ -325,9 +338,9 @@ function Editor({
   // Back to wherever the editor was opened from: the task's page, or Today, Calendar or Tasks for a new one.
   const goBack = useBack(() => (task ? navigate({ to: "/tasks/$taskId", params: { taskId: task.id } }) : navigate({ to: "/" })));
   const back = () => {
+    if (drawer) return drawer.onClose();
     dropDraft();
-    if (drawer) drawer.onClose();
-    else goBack();
+    goBack();
   };
 
   function submit(e?: React.FormEvent) {
@@ -340,7 +353,7 @@ function Editor({
         onSuccess: (saved) => {
           // Changing a suggestion and approving it is one step for the Dominant.
           if (approving)
-            return decide.mutate({ id: saved.id, approve: true }, { onSuccess: () => (snack("Approved"), back()), onError: (err) => snack(errorMessage(err)) });
+            return decide.mutate({ id: saved.id, approve: true }, { onSuccess: () => (dropDraft(), snack("Approved"), back()), onError: (err) => snack(errorMessage(err)) });
           snack(task ? "Task saved" : asking ? "Suggested" : "Task created");
           dropDraft();
           if (task || drawer) back();
@@ -915,12 +928,25 @@ function Editor({
         title={heading}
         footer={
           !readOnly && (
-            <PrimaryButton busy={save.isPending || decide.isPending} disabled={!canSave} onClick={() => submit()}>
-              {giveLabel}
-            </PrimaryButton>
+            <>
+              <PrimaryButton busy={save.isPending || decide.isPending} disabled={!canSave} onClick={() => submit()}>
+                {giveLabel}
+              </PrimaryButton>
+              {restored && <TextAction onClick={startOver}>Start over</TextAction>}
+            </>
           )
         }
       >
+        {drawer.onNew && (
+          <div className="-mt-4 -ml-1">
+            <TextAction onClick={drawer.onNew}>
+              <span className="inline-flex items-center gap-0.5">
+                <Icon name="chevron_left" size={18} />
+                New
+              </span>
+            </TextAction>
+          </div>
+        )}
         <form onSubmit={submit}>
           <fieldset disabled={readOnly} className="contents">
             {main}
