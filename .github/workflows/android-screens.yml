@@ -52,6 +52,13 @@ jobs:
         run: |
           cd apps/android/build/shots 2>/dev/null || exit 0
           for f in *.png; do n=${f%.png}; echo "===SHOT $n"; base64 -w 8000 "$f" | sed 's/^/B64 /'; echo "===END $n"; done
+      # A missed tap doesn't fail the run (the block stops, the rest still draws); this lists them, and the run fails
+      # only when no screen came out at all.
+      - name: Missed steps
+        if: always()
+        run: |
+          cat apps/android/build/shots/missed.txt 2>/dev/null && echo "::warning::Some plan steps missed; see above" || echo "No missed steps"
+          ls apps/android/build/shots/*.png >/dev/null 2>&1
       - if: always()
         run: tail -40 /tmp/api.log || true
       - if: always()

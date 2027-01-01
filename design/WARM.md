@@ -120,7 +120,7 @@ themselves under `isWarm` (56px rows, the time line, the 5/8 box, +1).
 
 - Page side padding 16px on phone web / 20dp on Android (the kit's `Group`, `Rows`, `PageGutter`), 24px desktop. 24 between groups, 8 between a group title and its card.
 - Rows at least 56 tall. Panels 20 in from the sides and at the bottom, 20 between fields.
-- Action tiles go in `TileGrid` (web and Android): up to five share one row at equal widths, six or more split into even rows (6 as 3 + 3, 7 as 4 + 3), so no tile sits alone on a row. Labels never wrap or get cut: if one won't fit five across (large text, a narrow phone), the row splits evenly instead (5 as 3 + 2). Tighten the gaps before shrinking text.
+- Action tiles go in `TileGrid` (web and Android): up to five share one row at equal widths, six or more split into even rows (6 as 3 + 3, 7 as 4 + 3), so no tile sits alone on a row. Labels never wrap or get cut: if one won't fit five across (large text, a narrow phone), the row splits evenly instead (5 as 3 + 2). Tighten the gaps before shrinking text. On phones the task panel's tiles show the icon alone, with the name kept for screen readers (Jake, Jan 1 2027); desktop and tablets keep the labels.
 - Words: sentence case, no full stops on labels and buttons, "submissive" always lowercase, "Dominant" capitalised.
   Name people alone ("Kitten", "You"), never "Kitten's plan". No explainer text under titles or settings.
   Buttons say the action ("Spend", "Give it", "Save"), not "OK" or "Submit".
