@@ -119,4 +119,13 @@ class PureLogicTest {
         assertEquals("/", PushLink.parse("/?rel=r1").path)
         assertNull(PushLink.parse("/").relationshipId)
     }
+
+    @Test
+    fun plainErrorReadsAsASentence() {
+        assertEquals("Pick a time in the future.", app.obey.api.plainError("pick a time in the future"))
+        assertEquals("That task was already skipped.", app.obey.api.plainError("occurrence is cancelled", 409))
+        assertEquals("Something went wrong. Try again.", app.obey.api.plainError("invalid dueAt"))
+        assertEquals("Assignee is not in this dynamic.", app.obey.api.plainError("assignee is not in this relationship"))
+        assertEquals("Something went wrong on our side. Try again.", app.obey.api.plainError("boom", 500))
+    }
 }

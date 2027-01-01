@@ -1,5 +1,6 @@
 package app.obey.ui.kit
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.CompositionLocalProvider
@@ -639,11 +640,13 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
         confirmValueChange = { v -> if (v == androidx.compose.material3.SheetValue.Hidden && dirtyNow) { asking = true; false } else true },
     )
     val close = { if (dirtyNow) asking = true else onDismiss() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     if (asking) Confirm(
         "Discard changes?",
         "Discard",
         onConfirm = { asking = false; onDismiss() },
-        onDismiss = { asking = false },
+        // Back slides the sheet away before it asks (seen on the emulator, Jan 1 2027), so Keep editing brings it back.
+        onDismiss = { asking = false; scope.launch { sheet.show() } },
         body = "What you've typed here won't be kept.",
         danger = true,
         cancel = "Keep editing",
