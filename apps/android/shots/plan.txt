@@ -1,34 +1,42 @@
-# Plan form: time panel and discard prompt (branch only).
+# What the "Android screens" workflow draws. See README.md for the steps.
+user dom
+shot dom-today
+tapl More
+tap Rules
+shot dom-rules
+tap Show protocols
+shot dom-protocols
+user sub
+shot sub-today
+tapl More
+tap Notes
+shot sub-notes
+user sub classic
+shot sub-today-classic
+# The month view with plans (seed-plans.py)
 user dom
 tap Calendar
+tap Show the month
 wait 2
-tap New
-wait 1
-tap Plan
-wait 2
-shot plan-new
-tapc :00 –
-wait 2
-shot plan-time-start
-tapc Ends
-wait 1
-shot plan-time-end
-tap Me
-wait 1
-shot plan-changed
-tap Close
-wait 1
-shot plan-discard-prompt
-tap Keep editing
-wait 1
-shot plan-kept
-user dom classic
-tap Week
-wait 2
-tap New
-wait 1
-tap Plan
-wait 2
-tapc :00 –
-wait 2
-shot plan-time-classic
+shot dom-month
+# Mood check-ins (seed-mood.py): Sam sees Kitten's mood at the top of Today; Kitten sees their own answer for an hour.
+user dom
+shot dom-today-mood
+tapl More
+shot dom-more-mood
+user sub
+shot sub-today-mood
+tap Your mood: Good, but tired. Change it
+shot sub-mood-change
+# Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
+user dom
+tapl More
+scroll
+scroll
+tap Settings
+tap Your dynamic
+scroll
+scroll
+tap Mood check-ins
+scroll
+shot dom-mood-alerts
