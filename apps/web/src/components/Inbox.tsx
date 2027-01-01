@@ -1,4 +1,7 @@
 import { ReviewCard } from "./ReviewCard";
+import { Avatar } from "./Avatar";
+import { NeedsCard, Tile } from "./kit";
+import { isWarm } from "../lib/design";
 import { planTone } from "../lib/planColors";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -22,7 +25,7 @@ import {
 } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { CalendarEvent, DelayUsed, LibraryChange, RescheduleRequest, Update } from "../api/types";
-import { addDays, fmtClock, fmtDateTime, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
+import { addDays, ago, fmtClock, fmtDateTime, fmtTime, fromLocalInput, localDateOf, toLocalInput, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { useNeedsYou } from "../lib/today";
 import { Clash } from "./CurfewStrip";
@@ -47,6 +50,8 @@ type Group = {
   action?: ReactNode;
   body?: ReactNode;
   cards?: ReactNode[];
+  /** Round 3: who each card is from, the quiet line above its sentence, and whether it's a miss (boards 029–030). */
+  from?: { userId: string; meta?: string; missed?: boolean }[];
   to?: string;
 };
 
@@ -133,6 +138,7 @@ export function TodayInbox() {
         </div>
       ),
       cards: list.map((o) => <ReviewCard key={o.id} o={o} />),
+      from: list.map((o) => ({ userId: o.assigneeId, meta: o.completedAt ? (localDateOf(new Date(o.completedAt)) === today() ? fmtTime(o.completedAt) : fmtDateTime(o.completedAt)) : undefined })),
     });
   }
   if (needs.suggestions.length) {
@@ -145,6 +151,7 @@ export function TodayInbox() {
       sub: names(list.map((t) => t.title)),
       count: list.length,
       cards: list.map((t) => <SuggestionCard key={t.id} t={t} />),
+      from: list.map((t) => ({ userId: t.createdBy, meta: ago(t.createdAt) })),
     });
   }
   if (needs.mySuggestions.length) {
@@ -188,6 +195,11 @@ export function TodayInbox() {
         </RowGroup>
       ),
       cards: list.map((o) => <MissCard key={o.id} o={o} />),
+      from: list.map((o) => ({
+        userId: o.assigneeId,
+        meta: [`Due ${localDateOf(new Date(o.dueAt)) === today() ? "" : "yesterday "}${fmtTime(o.dueAt)}`, o.missConsequence].filter(Boolean).join(" · "),
+        missed: true,
+      })),
     });
   }
   const curfewClashes = isDom && features.location ? (curfew.data?.clashes ?? []) : [];
@@ -286,6 +298,7 @@ export function TodayInbox() {
       sub: names(list.map((e) => e.note)),
       count: list.length,
       cards: list.map((e) => <RedemptionCard key={e.id} e={e} />),
+      from: list.map((e) => ({ userId: e.userId, meta: ago(e.createdAt) })),
     });
   }
   // Updates: nothing to decide, so each kind clears in one tap.
@@ -445,6 +458,36 @@ export function TodayInbox() {
     });
   // Mockups 03 and 11: whatever waits on this person sits on Today as sentence cards, each with its own buttons. The greeting
   // already says how many, so there's no count or heading.
+  if (isWarm)
+    return (
+      <section aria-label={`${isDom ? "Needs you" : "For you"} · ${total}`} className={cx("flex flex-col gap-3 px-4 md:px-6", isDom ? "pb-6" : "pt-2 pb-2")}>
+        {isDom && (
+          <div className="-mb-1 flex items-baseline justify-between text-row-sub text-on-surface-variant">
+            <span>Needs you</span>
+            <span>{total}</span>
+          </div>
+        )}
+        {groups.map((g) =>
+          g.cards ? (
+            <Fragment key={g.key}>
+              {g.cards.map((c, i) => {
+                const f = g.from?.[i];
+                if (!f) return <Tile key={i} className="p-4">{c}</Tile>;
+                const m = rel.members.find((x) => x.userId === f.userId);
+                return (
+                  <NeedsCard key={i} name={memberName(f.userId)} meta={f.meta} missed={f.missed} avatar={<Avatar userId={f.userId} name={memberName(f.userId)} version={m?.avatarVersion ?? null} size={28} />}>
+                    {c}
+                  </NeedsCard>
+                );
+              })}
+              {g.action && <div className="-mt-1 flex justify-end">{g.action}</div>}
+            </Fragment>
+          ) : (
+            <GroupCard key={g.key} g={g} open={isOpen(g.key)} onToggle={() => toggle(g.key)} />
+          ),
+        )}
+      </section>
+    );
   return (
     <section aria-label={`${isDom ? "Needs you" : "For you"} · ${total}`} className={cx("flex flex-col gap-3 px-4 md:px-6", isDom ? "pb-6" : "pt-2 pb-2")}>
       {groups.map((g) =>
@@ -469,7 +512,7 @@ export function TodayInbox() {
 function GroupCard({ g, open, onToggle }: { g: Group; open: boolean; onToggle(): void }) {
   const link = "state-layer -mr-2 shrink-0 rounded-md px-2 py-1 text-body-medium text-primary";
   return (
-    <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4">
+    <div className={cx("border border-outline-variant bg-surface-container-lowest p-4", isWarm ? "rounded-xl" : "rounded-lg")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-body-large text-on-surface">{g.title}</div>

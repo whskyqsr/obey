@@ -82,8 +82,14 @@ export function WarmWeekDesk({
   return (
     <div className="mx-6">
       <div className="grid min-h-[calc(100dvh-12rem)] gap-x-2" style={{ gridTemplateColumns: cols, gridTemplateRows: `auto ${lanes ? `repeat(${lanes}, auto)` : ""} 1fr` }}>
+        {/* Today's whole column is one highlight, label to bottom; the plan bars run across it on top. */}
+        {days.includes(t) && (
+          <div aria-hidden className="pointer-events-none flex" style={{ gridColumn: days.indexOf(t) + 1, gridRow: "1 / -1" }}>
+            <Tile active className="flex-1" />
+          </div>
+        )}
         {days.map((d, i) => (
-          <div key={`head-${d}`} className="flex flex-col px-2 pb-3" style={{ gridColumn: i + 1, gridRow: 1 }}>
+          <div key={`head-${d}`} className={cx("flex flex-col pt-2 pb-3", d === t ? "px-3" : "px-2")} style={{ gridColumn: i + 1, gridRow: 1 }}>
             <span className={cx("text-meta font-semibold tracking-wide uppercase", d === t ? "text-primary" : "text-outline")}>
               {fmtDate(d, { weekday: "short" })}
             </span>
@@ -115,14 +121,15 @@ export function WarmWeekDesk({
           const plans = events.filter((e) => !coversDays(e) && localDateOf(new Date(e.startsAt)) === d);
           return (
             <div key={d} className="mt-1 flex min-w-0" style={{ gridColumn: i + 1, gridRow: lanes + 2 }}>
-              <Tile active={d === t} className="flex min-w-0 flex-1 flex-col gap-2 px-3 py-3">
+              {/* Today sits straight on its column's highlight; the other days are cards. */}
+              <Day today={d === t}>
                 <Summary d={d} t={t} items={items} daily={daily} loading={loading} />
                 {d === t ? (
                   <TodayList items={items} plans={plans} onOpenTask={onOpenTask} onOpenPlan={onOpenPlan} loading={loading} />
                 ) : (
                   <DayList items={items.filter((o) => !daily.has(o.seriesId))} plans={plans} onOpenTask={onOpenTask} onOpenPlan={onOpenPlan} />
                 )}
-              </Tile>
+              </Day>
             </div>
           );
         })}
@@ -224,7 +231,7 @@ function TodayList({
             </button>
             <button type="button" onClick={() => onOpenTask(o)} title={o.title} className="state-layer flex min-w-0 flex-1 items-baseline gap-2 text-left">
               <span className={cx("min-w-0 flex-1 truncate text-row", settled(o) ? "text-outline" : missed(o) ? "text-error" : "text-on-surface")}>{o.title}</span>
-              <span className={cx("shrink-0 text-row-sub tabular-nums", missed(o) && !settled(o) ? "text-error" : "text-outline")}>{fmtTime(o.dueAt)}</span>
+              <span className={cx("shrink-0 text-row-sub", missed(o) && !settled(o) ? "text-error" : "text-outline")}>{fmtTime(o.dueAt)}</span>
             </button>
           </div>
         ),
@@ -233,4 +240,9 @@ function TodayList({
   ].sort((a, b) => a.at.localeCompare(b.at));
   if (!loading && !entries.length) return <p className="text-row-sub text-outline">Nothing today.</p>;
   return <>{entries.map((x) => x.node)}</>;
+}
+
+function Day({ today, children }: { today: boolean; children: React.ReactNode }) {
+  const inner = "flex min-w-0 flex-1 flex-col gap-2 px-3 py-3";
+  return today ? <div className={inner}>{children}</div> : <Tile className={inner}>{children}</Tile>;
 }

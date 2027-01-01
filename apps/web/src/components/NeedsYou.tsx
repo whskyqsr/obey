@@ -1,3 +1,4 @@
+import { isWarm } from "../lib/design";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useDecideSuggestion, useMarkRedeemed, useMoodSeen, useSceneCheckSeen } from "../api/hooks";
@@ -121,9 +122,9 @@ export function RedemptionCard({ e }: { e: LedgerEntry }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {memberName(e.userId)} spent {-e.delta} pts on <span className="font-medium">{e.note}</span>
+        {isWarm ? "Spent" : `${memberName(e.userId)} spent`} {-e.delta} {isWarm ? "points" : "pts"} on <span className="font-medium">{e.note}</span>
         {e.consequenceTitle ? ` to get out of ${e.consequenceTitle}` : ""}.
-        <span className="text-on-surface-variant"> {ago(e.createdAt)}</span>
+        {!isWarm && <span className="text-on-surface-variant"> {ago(e.createdAt)}</span>}
       </p>
       <div>
         <Button onClick={() => setMarking(true)}>Give it</Button>
@@ -212,11 +213,11 @@ export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolea
         </p>
       ) : (
         <p className="text-body-large text-on-surface">
-          {who} suggested{" "}
+          {isWarm ? "Suggested" : `${who} suggested`}{" "}
           <Link to="/tasks/$taskId" params={{ taskId: t.id }} className="font-medium hover:underline">
             {t.title}
           </Link>
-          , {when}.<span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>
+          , {when}.{!isWarm && <span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

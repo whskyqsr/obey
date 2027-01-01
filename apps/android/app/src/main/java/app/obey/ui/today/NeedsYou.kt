@@ -99,11 +99,11 @@ fun RedemptionCard(e: LedgerEntry, name: String, onRedeemed: () -> Unit) {
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("$name spent ${-e.delta} pts on ")
+                append(if (app.obey.ui.theme.Design.warm) "Spent ${-e.delta} points on " else "$name spent ${-e.delta} pts on ")
                 withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) { append(e.note) }
                 append(e.consequenceTitle?.let { " to get out of $it" } ?: "")
                 append(".")
-                withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" ${ago(e.createdAt)}") }
+                if (!app.obey.ui.theme.Design.warm) withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" ${ago(e.createdAt)}") }
             },
             style = MaterialTheme.typography.bodyLarge,
         )

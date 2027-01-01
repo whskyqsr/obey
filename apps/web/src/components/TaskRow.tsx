@@ -414,12 +414,12 @@ export function MissCard({ o }: { o: Occurrence }) {
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {who} missed{" "}
+        {isWarm ? "Missed" : `${who} missed`}{" "}
         <Link to="/tasks/$taskId" params={{ taskId: o.seriesId }} className="font-medium hover:underline">
           {o.title}
-        </Link>{" "}
-        {missedWhen(o)}.
-        {o.missConsequence && (
+        </Link>
+        {isWarm ? "" : ` ${missedWhen(o)}`}.
+        {o.missConsequence && !isWarm && (
           <>
             {" "}
             That costs <em>{o.missConsequence}</em>.
@@ -434,7 +434,7 @@ export function MissCard({ o }: { o: Occurrence }) {
             confirm.mutate(o.id, { onSuccess: () => noteAfter("Kept as missed", target("keeping as missed")), onError: (e) => snack(errorMessage(e)) })
           }
         >
-          Keep as missed
+          {isWarm ? "Keep it" : "Keep as missed"}
         </Button>
         <Button
           variant="outlined"
@@ -448,11 +448,18 @@ export function MissCard({ o }: { o: Occurrence }) {
         >
           Excuse
         </Button>
+        {isWarm && (
+          <Button variant="outlined" disabled={busy} onClick={markDone}>
+            Mark done
+          </Button>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="button" disabled={busy} className="text-label-large text-primary hover:underline disabled:opacity-50" onClick={markDone}>
-          Mark done
-        </button>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
+        {!isWarm && (
+          <button type="button" disabled={busy} className="text-label-large text-primary hover:underline disabled:opacity-50" onClick={markDone}>
+            Mark done
+          </button>
+        )}
         {o.missConsequence && (
           <button
             type="button"

@@ -178,6 +178,29 @@ fun Group(title: String? = null, count: Int? = null, action: (@Composable () -> 
     }
 }
 
+/**
+ * One thing waiting on someone in Today's Needs you (boards 029–033): who it's from and when on a quiet line, then the
+ * sentence, anything they sent, and the buttons. [missed] tints it for a miss.
+ */
+@Composable
+fun NeedsCard(avatar: @Composable () -> Unit, name: String, meta: String? = null, missed: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(if (missed) c.errorContainer.copy(alpha = 0.6f) else c.surfaceContainerLowest)
+            .then(if (missed) Modifier else Modifier.border(1.dp, c.outlineVariant, shape))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            avatar()
+            Text(listOfNotNull(name, meta).joinToString(" · "), style = KitType.rowSub, color = c.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        content()
+    }
+}
+
 /** A card of rows. Put [ListRow]s in it; [RowDivider] between them. */
 @Composable
 fun Rows(modifier: Modifier = Modifier, inset: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
