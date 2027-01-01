@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -82,6 +83,13 @@ class ScreenShots(private val name: String, private val steps: List<String>) {
                 "tap" -> tap(hasText(arg) or hasContentDescription(arg), arg)
                 "tapc" -> tap(hasText(arg, substring = true) or hasContentDescription(arg, substring = true), arg)
                 "tapl" -> tap(hasText(arg) or hasContentDescription(arg), arg, last = true)
+                "type" -> {
+                    // Types into the first text field on screen, for steps that need a changed form.
+                    val field = androidx.compose.ui.test.hasSetTextAction()
+                    if (compose.onAllNodes(field).fetchSemanticsNodes().isEmpty()) throw StepMissed("no text field for \"$arg\"")
+                    compose.onAllNodes(field)[0].performTextInput(arg)
+                    settle()
+                }
                 "back" -> { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle() }
                 "scroll" -> scroll(up = false)
                 "scrollup" -> scroll(up = true)

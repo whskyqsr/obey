@@ -366,12 +366,27 @@ fun PlaceDialog(
         q = draft.address.orEmpty()
     }
 
-    FullScreenDialog(onDismissRequest = onDismiss) {
+    // Back or Cancel asks before dropping a pin, name or radius that's been set (Jake, Jan 1 2027). A new place moves
+    // its pin to where you are by itself, so only a name, an address or a radius counts there.
+    val opened = remember { draft }
+    val dirty = if (place == null) draft.name.isNotBlank() || draft.address != null || draft.radiusM != opened.radiusM else draft != opened
+    var asking by remember { mutableStateOf(false) }
+    val close = { if (dirty) asking = true else onDismiss() }
+    if (asking) app.obey.ui.kit.Confirm(
+        "Discard changes?",
+        "Discard",
+        onConfirm = { asking = false; onDismiss() },
+        onDismiss = { asking = false },
+        body = "What you've typed here won't be kept.",
+        danger = true,
+        cancel = "Keep editing",
+    )
+    FullScreenDialog(onDismissRequest = close) {
         Scaffold(
             topBar = {
                 CenterAlignedTopAppBar(
                     title = { Text(if (place == null) "New place" else "Edit place", style = MaterialTheme.typography.titleMedium) },
-                    navigationIcon = { TextButton(onClick = onDismiss) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+                    navigationIcon = { TextButton(onClick = close) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) } },
                     actions = {
                         val ok = !busy && draft.name.isNotBlank()
                         TextButton(onClick = { onSave(draft.copy(name = draft.name.trim())) }, enabled = ok) {

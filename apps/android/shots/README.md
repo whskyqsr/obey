@@ -30,6 +30,7 @@ One step per line; `#` starts a comment.
 | `tap Text` | Taps the first element whose text or description is exactly `Text`. Waits up to 10 s for it to appear. |
 | `tapl Text` | Same, the last match (the More tab, when task rows also say "More"). |
 | `tapc Text` | Taps the first element whose text contains `Text`. |
+| `type Text` | Types `Text` into the first text field on screen. |
 | `back` | System back. |
 | `scroll` / `scrollup` | One swipe on the biggest scrolling area. |
 | `wait 2` | Waits two seconds. |
