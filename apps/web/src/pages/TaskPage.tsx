@@ -238,14 +238,14 @@ export function TaskHistoryPage({ taskId }: { taskId: string }) {
   const back = useBack(() => navigate({ to: "/tasks/$taskId", params: { taskId } }));
   if (gate) return gate;
   return (
-    <div className="flex flex-col px-4 pb-10 md:px-6 lg:px-16">
+    <div className={cx("flex flex-col px-4 pb-10 md:px-6", !isWarm && "lg:px-16")}>
       <header className="flex min-h-10 items-center gap-1 pt-3 md:pt-6">
         <div className="min-w-0 flex-1">
           <BackLink label={task!.title} onClick={back} />
         </div>
       </header>
-      <h1 className="mt-4 mb-4 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]">History</h1>
-      <div className="max-w-3xl">
+      <h1 className={isWarm ? "mt-4 mb-4 font-serif text-page-title text-on-surface" : "mt-4 mb-4 font-serif text-[46px] leading-[1.05] text-on-surface md:text-[56px]"}>History</h1>
+      <div className={isWarm ? "-mx-4 md:-mx-6" : "max-w-3xl"}>
         <TaskHistory taskId={taskId} />
       </div>
     </div>

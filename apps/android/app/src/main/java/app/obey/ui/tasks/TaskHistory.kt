@@ -94,7 +94,8 @@ fun TaskHistorySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    history.forEach { h ->
+    if (app.obey.ui.theme.Design.warm) WarmHistoryRows(history, showPoints, onOpen = if (onEdit != null) ({ editing = it }) else null)
+    else history.forEach { h ->
         ListItem(
             modifier = if (onEdit != null) Modifier.clickable { editing = h } else Modifier,
             colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
