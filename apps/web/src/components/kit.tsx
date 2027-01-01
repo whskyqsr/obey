@@ -520,9 +520,23 @@ export function SwitchRow({
 // ---------- Panels
 
 /**
+ * Whether [value] differs from what it was when the form opened: pass it everything the form edits, and hand the
+ * answer to `Panel`'s `dirty`. Compared as JSON, so plain objects and arrays work.
+ */
+export function useDirty(value: unknown): boolean {
+  const json = JSON.stringify(value ?? null);
+  const first = useRef(json);
+  return json !== first.current;
+}
+
+/**
  * The slide-up panel for anything you fill in or pick from (forms, pickers, a task's actions). On desktop (1024px and
  * up) it opens as a drawer on the right. A title with a close button, the content, then `footer` (usually a
  * `PrimaryButton`) pinned at the bottom.
+ *
+ * A form passes `dirty` (see `useDirty`) once anything in it has changed: then a tap outside, a swipe down, Escape or
+ * the close button asks "Discard changes?" first, so nothing typed is lost by accident (Jake, Jan 1 2027). The form's
+ * own Save or Cancel still call `onClose` straight away.
  */
 export function Panel({
   open,
@@ -530,20 +544,30 @@ export function Panel({
   title,
   children,
   footer,
+  dirty = false,
 }: {
   open: boolean;
   onClose(): void;
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  dirty?: boolean;
 }) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const ref = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const [asking, setAsking] = useState(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const rawClose = useRef(onClose);
+  rawClose.current = onClose;
+  const closeRef = useRef(() => (dirtyRef.current ? setAsking(true) : rawClose.current()));
+  const guardedClose = () => closeRef.current();
+  useEffect(() => {
+    if (!open) setAsking(false);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("[role=alertdialog]") && closeRef.current();
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -581,7 +605,7 @@ export function Panel({
   if (!open) return null;
   return createPortal(
     <div className={cx("fixed inset-0 z-50 flex", wide ? "justify-end" : "items-end justify-center")}>
-      <div className="absolute inset-0 animate-fade-in bg-scrim/40" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-scrim/40" onClick={guardedClose} />
       <div
         ref={ref}
         role="dialog"
@@ -597,11 +621,24 @@ export function Panel({
         {!wide && <div {...swipe} className="mx-auto mt-3 h-1 w-9 touch-none rounded-full bg-outline-variant" />}
         <div {...(wide ? {} : swipe)} className={cx("flex items-center gap-2 px-5", wide ? "pt-6 pb-2" : "pt-4 pb-2 touch-none")}>
           <h2 className="min-w-0 flex-1 font-serif text-panel-title text-on-surface">{title}</h2>
-          <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
+          <IconButton icon="close" label="Close" onClick={guardedClose} className="-mr-2" />
         </div>
         <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">{children}</div>
         {footer && <div className="flex flex-col gap-2 px-5 pt-2 pb-5">{footer}</div>}
       </div>
+      <Confirm
+        open={asking}
+        title="Discard changes?"
+        body="What you've typed here won't be kept."
+        action="Discard"
+        cancel="Keep editing"
+        danger
+        onConfirm={() => {
+          setAsking(false);
+          rawClose.current();
+        }}
+        onClose={() => setAsking(false)}
+      />
     </div>,
     document.body,
   );
@@ -618,6 +655,7 @@ export function Confirm({
   action,
   danger,
   busy,
+  cancel = "Cancel",
   onConfirm,
   onClose,
 }: {
@@ -627,6 +665,8 @@ export function Confirm({
   action: string;
   danger?: boolean;
   busy?: boolean;
+  /** The button that backs out; "Cancel" unless the question reads better with its own words ("Keep editing"). */
+  cancel?: string;
   onConfirm(): void;
   onClose(): void;
 }) {
@@ -650,7 +690,7 @@ export function Confirm({
         {body && <p className="mt-2 text-row-sub text-on-surface-variant">{body}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="state-layer h-10 rounded-lg px-4 text-label-large text-primary">
-            Cancel
+            {cancel}
           </button>
           <button
             type="button"

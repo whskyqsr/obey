@@ -8,7 +8,7 @@ import { useDeleteLibraryItem, useLibrary, useReorder, useRuleLog, useSaveLibrar
 import { errorMessage } from "../api/client";
 import type { Protocol, Rule } from "../api/types";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, useSnackbar } from "../components/ui";
-import { Chips, EmptyState, Field, Group, ListRow, Panel, PrimaryButton, RowButton, RowValue, Rows, TextAction, TextBox, TextInput, ViewToggle, useAsk } from "../components/kit";
+import { Chips, EmptyState, Field, Group, ListRow, Panel, PrimaryButton, RowButton, RowValue, Rows, TextAction, TextBox, TextInput, ViewToggle, useAsk, useDirty } from "../components/kit";
 import { SortableList } from "../components/SortableList";
 import { importPage } from "../lib/staleBuild";
 import { useOpenOnNew } from "../lib/newParam";
@@ -183,6 +183,7 @@ function RuleEditor({ rule, defaultCategory, onClose }: { rule: Rule | null; def
   const [title, setTitle] = useState(rule?.title ?? "");
   const [body, setBody] = useState(rule?.bodyMd ?? "");
   const [category, setCategory] = useState(rule?.category ?? defaultCategory);
+  const dirty = useDirty([title, body, category]);
   const ok = title.trim() !== "";
   const submit = () =>
     save.mutate(
@@ -190,7 +191,7 @@ function RuleEditor({ rule, defaultCategory, onClose }: { rule: Rule | null; def
       { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={rule ? "Edit rule" : "New rule"}

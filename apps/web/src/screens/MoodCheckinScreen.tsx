@@ -29,6 +29,7 @@ import {
   TextInput,
   Tile,
   ToggleChip,
+  useDirty,
 } from "../components/kit";
 import { fmtClock, fmtDate, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
@@ -435,8 +436,9 @@ function ReplyPanel({ checkin, onClose }: { checkin: MoodCheckin; onClose(): voi
   const reply = useMoodReply(rel.id);
   const snack = useSnackbar();
   const [text, setText] = useState("");
+  const dirty = useDirty([text]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={`Reply to ${memberName(checkin.userId)}`}

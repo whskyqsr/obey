@@ -30,6 +30,7 @@ import {
   TextAction,
   TextInput,
   Tile,
+  useDirty,
 } from "../components/kit";
 import { WarmDynamicsPanel } from "../components/DynamicSwitcher";
 import { NOTIFY_TYPES } from "../components/NotificationTypes";
@@ -310,13 +311,14 @@ function QuietPanel({ onClose }: { onClose(): void }) {
   const [on, setOn] = useState(!!saved);
   const [start, setStart] = useState(saved?.start ?? "22:00");
   const [end, setEnd] = useState(saved?.end ?? "07:00");
+  const dirty = useDirty([on, start, end]);
   const valid = /^\d\d:\d\d$/.test(start) && /^\d\d:\d\d$/.test(end);
   const save = () => {
     const q: QuietHours | null = on ? { start, end, timezone: zone() } : null;
     updateMe.mutate({ quietHours: q }, { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) });
   };
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Quiet hours"

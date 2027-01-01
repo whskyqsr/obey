@@ -27,6 +27,7 @@ import {
   Tile,
   ToggleChip,
   useAsk,
+  useDirty,
 } from "../components/kit";
 import { fmtDateTime } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
@@ -409,9 +410,10 @@ function AskPanel({ l, kind, onClose }: { l: ChastityLock; kind: "release" | "br
   const snack = useSnackbar();
   const [minutes, setMinutes] = useState("20");
   const [note, setNote] = useState("");
+  const dirty = useDirty([minutes, note]);
   const name = memberName(l.keyholderId);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={kind === "release" ? "Ask to be released" : "Ask for a break"}
@@ -448,9 +450,10 @@ function TimePanel({ l, onClose }: { l: ChastityLock; onClose(): void }) {
   const [sign, setSign] = useState<"add" | "off">("add");
   const [minutes, setMinutes] = useState("1440");
   const [note, setNote] = useState("");
+  const dirty = useDirty([sign, minutes, note]);
   const m = Number(minutes);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Add or take off time"
@@ -531,12 +534,13 @@ function StartPanel({ wearers, onClose }: { wearers: Member[]; onClose(): void }
   const [custom, setCustom] = useState(() => toLocalInput(new Date(Date.now() + 3 * DAY)));
   const [hide, setHide] = useState(false);
   const [keybox, setKeybox] = useState(false);
+  const dirty = useDirty([wearerId, length, custom, hide, keybox]);
   const name = wearers.find((w) => w.userId === wearerId)!.displayName;
   const timed = length !== "open";
   const minutes = length === "open" ? null : length === "custom" ? Math.round((new Date(custom).getTime() - Date.now()) / MIN) : Number(length);
   const valid = minutes === null || (minutes >= 15 && minutes <= 90 * 1440);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Start a lock"

@@ -9,7 +9,7 @@ import type { AgreementDrift, AgreementSection, AgreementSectionInput, Agreement
 import { useAgree, useAgreement, useAgreementTemplate, useAgreementVersion, useLibrary, useProposeAgreement, useRequestAgreementChanges, useWithdrawAgreement } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, RowButton, Rows, SwitchRow, SwitchRows, TextAction, TextBox, TextInput, useAsk } from "../components/kit";
+import { EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, RowButton, Rows, SwitchRow, SwitchRows, TextAction, TextBox, TextInput, useAsk, useDirty } from "../components/kit";
 import { SortableList } from "../components/SortableList";
 import { fmtDate, localDateOf, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
@@ -305,9 +305,10 @@ function AskPanel({ v, current, onClose }: { v: AgreementVersion; current: Agree
   const snack = useSnackbar();
   const ask = useRequestAgreementChanges(rel.id);
   const [note, setNote] = useState("");
+  const dirty = useDirty([note]);
   const by = memberName(v.proposedBy);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Ask for changes"
@@ -542,8 +543,9 @@ function SectionPanel({
   const [title, setTitle] = useState(s.title);
   const [body, setBody] = useState(s.body);
   const [noteId, setNoteId] = useState(s.noteId);
+  const dirty = useDirty([title, body, noteId]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={s.kind === "text" ? "Section" : s.title}

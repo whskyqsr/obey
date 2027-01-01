@@ -43,6 +43,7 @@ import {
   TextInput,
   Tile,
   useAsk,
+  useDirty,
 } from "../components/kit";
 import { REASONS } from "../components/Proof";
 import { fmtSwapEnd, swapPartner } from "../components/RoleSwap";
@@ -371,8 +372,9 @@ function PausePanel({ onClose }: { onClose(): void }) {
   const start = useStartPause(rel.id);
   const snack = useSnackbar();
   const [reason, setReason] = useState("");
+  const dirty = useDirty([reason]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={isDom ? "Pause the dynamic?" : "Ask to pause the dynamic?"}
@@ -410,13 +412,14 @@ function SwapPanel({ onClose }: { onClose(): void }) {
   const [timed, setTimed] = useState<"timed" | "open">("timed");
   const [end, setEnd] = useState(defaultEnd);
   const [pause, setPause] = useState(true);
+  const dirty = useDirty([timed, end, pause]);
   if (!partner || !self || self.role === "switch") return null;
   const sub = self.role === "submissive" ? self : partner;
   const endsAt = timed === "timed" && end ? new Date(end) : null;
   const valid = timed === "open" || (endsAt !== null && endsAt.getTime() > Date.now());
   const flip = (r: Role): "dominant" | "submissive" => (r === "dominant" ? "submissive" : "dominant");
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={`Swap roles with ${partner.displayName}`}
@@ -545,10 +548,11 @@ function DatePanel({ value, onClose, onSave, onDelete }: { value: DynamicDate; o
   const [kind, setKind] = useState(value.label ? preset(value.label) : "Anniversary");
   const [other, setOther] = useState(value.label && !DATE_PRESETS.includes(value.label) ? value.label : "");
   const [date, setDate] = useState(value.date);
+  const dirty = useDirty([kind, other, date]);
   const label = kind === "Other" ? other.trim() : kind;
   const valid = label.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={value.id ? value.label : "Add a date"}
@@ -584,8 +588,9 @@ export function ReportPanel({ person, photoId, onClose }: { person: Member; phot
   const snack = useSnackbar();
   const [reason, setReason] = useState<ReportReason>("other");
   const [details, setDetails] = useState("");
+  const dirty = useDirty([reason, details]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={`Report ${person.displayName}`}

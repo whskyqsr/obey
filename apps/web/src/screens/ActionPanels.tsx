@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from "react";
 import type { Occurrence } from "../api/types";
 import { useAcceptProofTerms, useCompleteOccurrence, useCountOccurrence, useReschedule, useReviewOccurrence } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import { Chips, Field, GhostButton, Panel, PrimaryButton, Rows, TextAction, TextBox, TickRow } from "../components/kit";
+import { Chips, Field, GhostButton, Panel, PrimaryButton, Rows, TextAction, TextBox, TickRow, useDirty } from "../components/kit";
 import { ProofPhotos } from "../components/Proof";
 import { countBounds, countState, isCounted } from "../components/Count";
 import { Scale } from "./MoodCheckinScreen";
@@ -27,6 +27,7 @@ export function WarmComplete({ o, open, onClose }: { o: Occurrence; open: boolea
   const [note, setNote] = useState("");
   const [mood, setMood] = useState<number | null>(null);
   const [entry, setEntry] = useState("");
+  const dirty = useDirty([note, mood, entry]);
   const mine = o.assigneeId === me.user.id;
   const asksMood = o.askMood && mine;
   const asksJournal = o.asksJournal && mine;
@@ -46,7 +47,7 @@ export function WarmComplete({ o, open, onClose }: { o: Occurrence; open: boolea
       },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open={open}
       onClose={onClose}
       title={title}
@@ -126,6 +127,7 @@ export function WarmCount({ o, open, onClose, onSend }: { o: Occurrence; open: b
   const count = useCountOccurrence(rel.id);
   const snack = useSnackbar();
   const [n, setN] = useState(o.count);
+  const dirty = useDirty([n]);
   const state = countState(o, n);
   const partner = partners[0]?.displayName;
   const met = state === "ok" && o.countMin != null && n >= o.countMin;
@@ -143,7 +145,7 @@ export function WarmCount({ o, open, onClose, onSend }: { o: Occurrence; open: b
   const step = "state-layer flex size-14 items-center justify-center rounded-full bg-surface-container-high text-on-surface disabled:opacity-40";
   const goal = o.countMax ?? o.countMin;
   return (
-    <Panel
+    <Panel dirty={dirty}
       open={open}
       onClose={onClose}
       title={o.title}
@@ -195,6 +197,7 @@ export function WarmSendBack({ o, open, onClose, onReport }: { o: Occurrence; op
   const reschedule = useReschedule(rel.id);
   const [comment, setComment] = useState("");
   const [again, setAgain] = useState<Again>(new Date(o.dueAt).getTime() > Date.now() ? "same" : "hour");
+  const dirty = useDirty([comment, again]);
   const who = memberName(o.assigneeId);
   const dueAt = () => {
     if (again === "hour") return new Date(Date.now() + 3_600_000).toISOString();
@@ -219,7 +222,7 @@ export function WarmSendBack({ o, open, onClose, onReport }: { o: Occurrence; op
       },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open={open}
       onClose={onClose}
       title={`Send back ${o.title}`}
