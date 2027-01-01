@@ -228,7 +228,8 @@ function useMyMood() {
 
 /**
  * My mood beside "Today", all day (Jake, Jan 1 2027: a line on Today clutters it; "exactly how I was picturing it"):
- * today's latest answer as a face and battery, or an empty face before the first one. A dot while a check-in is due.
+ * today's latest answer as a face and battery, or an empty face before the first one. A check-in that's due shows its
+ * own card below (Jake: no dot).
  * Tapping changes the answer within the hour it can be changed, or else adds a new one; while one is due, it's the card.
  */
 export function MoodHeaderButton() {
@@ -243,11 +244,10 @@ export function MoodHeaderButton() {
       onClick={() => (due ? document.getElementById("mood-ask")?.scrollIntoView({ behavior: "smooth", block: "center" }) : setOpen(changeable ? "change" : "new"))}
       aria-label={label}
       title={label}
-      className={cx("state-layer relative flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-outline-variant px-2.5", todays ? "text-primary" : "text-outline")}
+      className={cx("state-layer flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-outline-variant px-2.5", todays ? "text-primary" : "text-outline")}
     >
       <Icon name={todays ? FACE[todays.mood - 1]! : "sentiment_neutral"} size={22} />
       {todays?.energy != null && <Icon name={BATTERY[todays.energy - 1]!} size={22} filled />}
-      {due && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-primary" aria-hidden />}
     </button>
   );
 }

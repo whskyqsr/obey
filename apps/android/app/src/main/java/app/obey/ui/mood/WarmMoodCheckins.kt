@@ -317,7 +317,7 @@ private fun isToday(iso: String) = runCatching { Instant.parse(iso).atZone(ZoneI
 
 /**
  * My mood beside "Today", all day (Jake, Jan 1 2027: a line on Today clutters it): today's latest answer as a face
- * and battery, or an empty face before the first one, with a dot while a check-in is due. Tapping changes the answer
+ * and battery, or an empty face before the first one (a check-in that's due shows its own card below; Jake: no dot). Tapping changes the answer
  * within the hour it can be changed, or else adds a new one. While one is due, its card is already just below.
  */
 @Composable
@@ -355,7 +355,6 @@ fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TOD
             Icon(if (todays != null) FACES[todays.mood - 1] else Icons.Outlined.SentimentNeutral, null, tint = tint, modifier = Modifier.size(22.dp))
             todays?.energy?.let { Icon(BATTERIES[it - 1], null, tint = tint, modifier = Modifier.size(22.dp)) }
         }
-        if (due != null) Box(Modifier.align(Alignment.TopEnd).size(12.dp).clip(CircleShape).background(c.surface).padding(2.dp).clip(CircleShape).background(c.primary))
     }
 }
 
