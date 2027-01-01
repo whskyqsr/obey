@@ -38,8 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.obey.api.CalendarEvent
 import app.obey.api.Occurrence
-import app.obey.ui.common.Diamond
-import app.obey.ui.common.DiamondState
 import app.obey.ui.common.formatTime
 import app.obey.ui.common.local
 import app.obey.ui.common.parseInstant
@@ -103,14 +101,14 @@ internal fun DoneFold(done: List<Occurrence>, open: Boolean, onToggle: () -> Uni
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Diamond(DiamondState.Done)
+            app.obey.ui.kit.Check(on = true)
             Text("Done · ${done.size}", style = MaterialTheme.typography.labelLarge)
             Text(done.joinToString(", ") { it.title }, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = c.outline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (open) "Fold" else "Show", Modifier.size(20.dp), tint = c.outline)
         }
         if (open) done.forEach { o ->
             HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = c.outlineVariant)
-            Box(Modifier.padding(horizontal = 4.dp)) { row(o) }
+            Box(Modifier.padding(horizontal = 14.dp)) { row(o) }
         }
     }
 }
@@ -150,7 +148,7 @@ internal fun ComingUpRow(item: ComingItem, showDay: Boolean, dot: Color?, onOpen
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(if (showDay) day else "", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), modifier = Modifier.width(64.dp))
-        if (dot != null) Box(Modifier.width(4.dp).height(20.dp).clip(RoundedCornerShape(2.dp)).background(dot)) else Diamond(DiamondState.Open)
+        if (dot != null) Box(Modifier.width(4.dp).height(20.dp).clip(RoundedCornerShape(2.dp)).background(dot)) else app.obey.ui.kit.Check(on = false, size = 20.dp)
         Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(item.time, style = MaterialTheme.typography.bodySmall, color = c.outline, maxLines = 1)
     }

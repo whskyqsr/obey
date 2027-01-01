@@ -4,6 +4,14 @@ import androidx.compose.foundation.border
 import app.obey.ui.common.Sheet
 import app.obey.ui.common.DatePickerSheet
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -140,7 +148,7 @@ private fun dayPhrase(d: LocalDate): String = when (d) {
 /** The editor (mockups 04, 52 and 53): the task as one sentence with tappable parts, then what else it asks. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskEditorViewModel = hiltViewModel()) {
+fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: (() -> Unit)? = null, vm: TaskEditorViewModel = hiltViewModel()) {
     val data by vm.data.collectAsStateWithLifecycle()
     val form by vm.form.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
@@ -149,7 +157,8 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
     MessageEffect(message, snackbar, vm::messageShown)
     LaunchedEffect(Unit) { vm.done.collect { onDone() } }
 
-    var panel by rememberSaveable { mutableStateOf(if (vm.isNew) Panel.Title else null) }
+    // Round 3 writes the title in its own line at the top, so nothing opens below it.
+    var panel by rememberSaveable { mutableStateOf(if (vm.isNew && !app.obey.ui.theme.Design.warm) Panel.Title else null) }
     var howOften by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
@@ -166,57 +175,13 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
     val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
     val toggle = { p: Panel -> panel = if (panel == p) null else p }
 
-    Scaffold(
-        topBar = {
-            // A hand-made bar, so it has to keep clear of the status bar itself (TopAppBar does this on its own).
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    TextButton(onClick = onDone) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                val original = (data as? Load.Ready)?.value?.original
-                Text(
-                    when {
-                        vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
-                        vm.approving(original) -> "Suggested task"
-                        else -> "Edit task"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (vm.isNew && onKits != null && !vm.own) IconButton(onClick = onKits) { Icon(Icons.Outlined.Layers, "Start from a kit") }
-                }
-            }
-        },
-        bottomBar = {
-            val d = data
-            if (d is Load.Ready) {
-                val mine = form.assigneeId == vm.myId
-                val who = d.value.members.firstOrNull { it.userId == form.assigneeId }?.displayName ?: "them"
-                Button(
-                    onClick = vm::save,
-                    enabled = !busy,
-                    shape = MaterialTheme.shapes.small,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).height(52.dp),
-                ) {
-                    Text(
-                        when {
-                            vm.approving(d.value.original) -> "Approve"
-                            !vm.isNew -> "Save"
-                            vm.asking(null) -> "Suggest it"
-                            mine || d.value.members.size == 1 -> "Add it"
-                            else -> "Give to $who"
-                        },
-                    )
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
+    // Round 3 (board 046): the form is a panel over the page it was opened from.
+    val sheet = app.obey.ui.theme.Design.warm
+    val body: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit = { padding ->
         when (val d = data) {
             Load.Loading -> LoadingBox(Modifier.padding(padding))
             is Load.Failed -> ErrorBox(d.message, vm::load, Modifier.padding(padding))
-            is Load.Ready -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            is Load.Ready -> Box(Modifier.padding(padding).then(if (sheet) Modifier.fillMaxWidth() else Modifier.fillMaxSize()), contentAlignment = Alignment.TopCenter) {
                 // Points and what happens if it's missed stay a Dominant's.
                 val features = LocalFeatures.current.let { if (vm.own) it.copy(points = false, consequences = false) else it }
                 val members = d.value.members
@@ -522,6 +487,85 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
             }
         }
     }
+    if (sheet) {
+        val restored by vm.restored.collectAsStateWithLifecycle()
+        val original = (data as? Load.Ready)?.value?.original
+        WarmEditorFrame(
+            title = when {
+                vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
+                vm.approving(original) -> "Suggested task"
+                else -> "Edit task"
+            },
+            onClose = onDone,
+            onNew = onNew?.takeIf { vm.fromNew },
+            snackbar = snackbar,
+            footer = {
+                val d = data
+                if (d is Load.Ready) {
+                    val mine = form.assigneeId == vm.myId
+                    val who = d.value.members.firstOrNull { it.userId == form.assigneeId }?.displayName ?: "them"
+                    app.obey.ui.kit.PrimaryButton(
+                        when {
+                            vm.approving(d.value.original) -> "Approve"
+                            !vm.isNew -> "Save"
+                            vm.asking(null) -> "Suggest it"
+                            mine || d.value.members.size == 1 -> "Add"
+                            else -> "Give to $who"
+                        },
+                        onClick = vm::save,
+                        busy = busy,
+                    )
+                    if (restored) app.obey.ui.kit.TextAction("Start over", onClick = vm::startOver)
+                }
+            },
+        ) { body(androidx.compose.foundation.layout.PaddingValues()) }
+    } else Scaffold(
+        topBar = {
+            // A hand-made bar, so it has to keep clear of the status bar itself (TopAppBar does this on its own).
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    TextButton(onClick = onDone) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                val original = (data as? Load.Ready)?.value?.original
+                Text(
+                    when {
+                        vm.isNew -> if (vm.asking(null)) "Suggest a task" else "New task"
+                        vm.approving(original) -> "Suggested task"
+                        else -> "Edit task"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    if (vm.isNew && onKits != null && !vm.own) IconButton(onClick = onKits) { Icon(Icons.Outlined.Layers, "Start from a kit") }
+                }
+            }
+        },
+        bottomBar = {
+            val d = data
+            if (d is Load.Ready) {
+                val mine = form.assigneeId == vm.myId
+                val who = d.value.members.firstOrNull { it.userId == form.assigneeId }?.displayName ?: "them"
+                Button(
+                    onClick = vm::save,
+                    enabled = !busy,
+                    shape = MaterialTheme.shapes.small,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(16.dp).height(52.dp),
+                ) {
+                    Text(
+                        when {
+                            vm.approving(d.value.original) -> "Approve"
+                            !vm.isNew -> "Save"
+                            vm.asking(null) -> "Suggest it"
+                            mine || d.value.members.size == 1 -> "Add it"
+                            else -> "Give to $who"
+                        },
+                    )
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding -> body(padding) }
 
     if (howOften) {
         ModalBottomSheet(onDismissRequest = { howOften = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -624,13 +668,16 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, vm: TaskE
 @Composable
 private fun WarmTitle(title: String, onChange: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
+    // A new task starts with the keyboard up on its title, as on the web.
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (title.isEmpty()) runCatching { focus.requestFocus() } }
     androidx.compose.foundation.text.BasicTextField(
         value = title,
         onValueChange = onChange,
         singleLine = true,
         textStyle = MaterialTheme.typography.headlineSmall.copy(color = c.onSurface),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(focus),
         decorationBox = { inner ->
             Column {
                 Box(Modifier.padding(bottom = 12.dp)) {
@@ -950,4 +997,72 @@ private fun PlaceSection(form: TaskForm, members: List<app.obey.api.Member>, upd
         }
     }
     if (adding) app.obey.ui.location.PlaceEditor(location, null, busy) { adding = false }
+}
+
+/**
+ * Round 3's task form as a panel sliding up over the page under it (board 046; the kit's Panel look, in a window of its
+ * own so the form's pickers can open over it). Back, the scrim, × and a swipe down on the handle or title close it.
+ */
+@Composable
+private fun WarmEditorFrame(
+    title: String,
+    onClose: () -> Unit,
+    onNew: (() -> Unit)?,
+    snackbar: SnackbarHostState,
+    footer: @Composable ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(view) { (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0.32f) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var drag by remember { mutableStateOf(0f) }
+    val swipe = Modifier.draggable(
+        orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+        state = androidx.compose.foundation.gestures.rememberDraggableState { d -> drag = (drag + d).coerceAtLeast(0f) },
+        onDragStopped = { if (drag > with(density) { 80.dp.toPx() }) onClose() else drag = 0f },
+    )
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClose,
+            ),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .wrapContentHeight(Alignment.Bottom)
+                .offset { androidx.compose.ui.unit.IntOffset(0, drag.toInt()) }
+                .background(c.surfaceContainerLowest, MaterialTheme.shapes.extraLarge.copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)))
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
+            Column(swipe.fillMaxWidth()) {
+                Box(Modifier.padding(top = 12.dp, bottom = 8.dp).align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).background(c.outlineVariant, MaterialTheme.shapes.small))
+                Row(Modifier.fillMaxWidth().padding(start = app.obey.ui.kit.PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = app.obey.ui.kit.KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
+                    IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") }
+                }
+                if (onNew != null) Row(
+                    Modifier.padding(start = app.obey.ui.kit.PageGutter - 4.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onNew).padding(vertical = 4.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, Modifier.size(18.dp), tint = c.primary)
+                    Text("New", style = app.obey.ui.kit.KitType.rowSub, color = c.primary)
+                }
+            }
+            Box(Modifier.weight(1f, fill = false)) { content() }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = app.obey.ui.kit.PageGutter).padding(top = 4.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = footer,
+            )
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding())
+    }
 }

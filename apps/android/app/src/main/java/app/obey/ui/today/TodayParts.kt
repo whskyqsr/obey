@@ -147,7 +147,8 @@ fun SwipeableRow(start: SwipeAction?, end: SwipeAction?, content: @Composable ()
                 }
             }
         }
-        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(colors.surface)) { content() }
+        // Round 3 rows sit in a white card, so the row's own fill is the card's.
+        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(if (app.obey.ui.theme.Design.warm) colors.surfaceContainerLowest else colors.surface)) { content() }
     }
 }
 

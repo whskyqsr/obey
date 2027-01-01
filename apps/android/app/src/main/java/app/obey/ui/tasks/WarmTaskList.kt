@@ -90,7 +90,7 @@ fun LazyListScope.warmTaskList(
             Box(Modifier.rowSlice(first = i == 0, last = i == drafts.lastIndex)) {
                 ListRow(
                     t.title,
-                    sub = listOfNotNull(t.summary, t.dueTime?.let { formatClock(it) }).joinToString(" "),
+                    sub = listOfNotNull(everyPhrase(t.summary), t.dueTime?.let { formatClock(it) }).joinToString(" "),
                     trailing = {
                         IconButton(onClick = { onOpen(t.id) }) { Icon(Icons.Outlined.Edit, "Edit “${t.title}”") }
                         IconButton(onClick = { onDropDraft(t) }) { Icon(Icons.Outlined.Delete, "Drop “${t.title}”") }
@@ -117,7 +117,7 @@ fun LazyListScope.warmTaskList(
     itemsIndexed(shown, key = { _, t -> t.id }) { i, t ->
         val mine = t.assigneeId == me
         val bits = listOfNotNull(
-            t.summary + (t.dueTime?.let { " ${formatClock(it)}" } ?: ""),
+            everyPhrase(t.summary) + (t.dueTime?.let { " ${formatClock(it)}" } ?: ""),
             if (t.steps.isNotEmpty()) "${t.steps.size} steps" else null,
             if (t.countMin != null || t.countMax != null) "count" else null,
             if (!mine && others.size > 1) session?.nameOf(t.assigneeId) else null,
@@ -165,3 +165,9 @@ private fun TodayBox(t: Task, occurrences: List<Occurrence>, mine: Boolean, onCo
         else -> box(false)
     }
 }
+
+/** Round 3 says "Every day 7:00 AM" (boards 051 and 052), not the summary's "Daily". */
+internal fun everyPhrase(summary: String): String = summary
+    .replaceFirst(Regex("^Daily\\b"), "Every day")
+    .replaceFirst(Regex("^Weekly\\b"), "Every week")
+    .replaceFirst(Regex("^Monthly\\b"), "Every month")

@@ -75,6 +75,18 @@ const rules = [
     allow: ["ui/today/WarmToday.kt", "ui/WarmChrome.kt"],
   },
   {
+    name: "Old design's shared part in a round 3 screen on Android (use the kit: ListRow, Check, Rows, Panel, …)",
+    files: androidScreens,
+    test: /\b(OccurrenceRow|ListItem|Diamond|DiamondCheckbox|TonalButton|PillRow|LettersChip)\(/,
+    allow: [],
+  },
+  {
+    name: "Old design's shared part in a round 3 screen on web (use the kit: ListRow, Check, Rows, Panel, …)",
+    files: webScreens,
+    test: /<(TaskRow|RowGroup|RowLink|Diamond|DiamondCheckbox|ListItem|PillRow|Chip)\b/,
+    allow: [],
+  },
+  {
     name: "Boxed text field on Android (use LettersField)",
     files: android,
     test: /\b(OutlinedTextField|material3\.TextField)\b|^import androidx\.compose\.material3\.TextField$/m,
@@ -176,6 +188,18 @@ for (const f of android) {
   }
 }
 // Allowlist entries that no longer match anything should be removed, so the list stays a true record of drift.
+// An old shared part that round 3 pages still reach through older screens hands over to its round 3 twin while the
+// preview is on, so no list can show the old one by mistake (design/WARM.md "Old parts").
+const handovers = [
+  ["apps/android/app/src/main/java/app/obey/ui/today/OccurrenceRow.kt", /if \(app\.obey\.ui\.theme\.Design\.warm\) \{\s*[^\n]*WarmOccurrenceRow\(/],
+];
+for (const [file, test] of handovers) {
+  if (!test.test(readFileSync(join(root, file), "utf8"))) {
+    console.log(`✗ Old part without its round 3 hand-over\n    ${file}`);
+    failed++;
+  }
+}
+
 for (const r of rules)
   for (const a of r.allow) {
     const hits = r.files.filter((f) => relative(root, f).includes(a) && readFileSync(f, "utf8").split("\n").some((l) => r.test.test(l)));

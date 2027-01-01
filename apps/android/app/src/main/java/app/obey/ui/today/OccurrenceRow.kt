@@ -90,6 +90,11 @@ fun OccurrenceRow(
     /** Runs into a plan that nobody has sorted out yet: the title turns oxblood. */
     clash: Boolean = false,
 ) {
+    // Round 3 draws its own row from the kit (board 012), wherever a list shows due dates.
+    if (app.obey.ui.theme.Design.warm) {
+        androidx.compose.foundation.layout.Box(modifier) { WarmOccurrenceRow(occurrence, assigneeName, actions, onOpen, clash) }
+        return
+    }
     var menu by remember { mutableStateOf(false) }
     val done = occurrence.status == OccurrenceStatus.Completed || occurrence.status == OccurrenceStatus.Excused
     // Today's time sits at the row's end, as in the mockups; other days keep the day in the line under the title.
