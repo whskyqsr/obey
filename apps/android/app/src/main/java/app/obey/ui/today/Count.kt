@@ -99,7 +99,8 @@ fun CountRing(o: Occurrence, onTap: (() -> Unit)?, onHold: (() -> Unit)?, modifi
 
 /** Sets the count outright, for a mis-tap or one marked late. */
 @Composable
-fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit, partner: String? = null, onSend: ((Int) -> Unit)? = null) {
+    if (app.obey.ui.theme.Design.warm) return WarmCount(o, onDismiss, onSave, partner, onSend)
     var n by rememberSaveable(o.id) { mutableIntStateOf(o.count) }
     val state = o.countState(n)
     val left = (o.countMin ?: 0) - n

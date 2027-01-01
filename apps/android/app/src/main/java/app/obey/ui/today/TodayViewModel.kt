@@ -667,8 +667,10 @@ class TodayViewModel @Inject constructor(
         refresh()
     }
 
-    fun review(o: Occurrence, approve: Boolean, comment: String? = null) = action {
+    fun review(o: Occurrence, approve: Boolean, comment: String? = null, dueAt: String? = null) = action {
         api.review(o.id, ReviewOccurrenceInput(approve = approve, comment = comment))
+        // Round 3: sent back with a new deadline (board 033).
+        if (!approve && dueAt != null) runCatching { api.reschedule(o.id, RescheduleInput(dueAt = dueAt)) }
         say(if (approve) "Approved" else "Sent back")
         refresh()
     }

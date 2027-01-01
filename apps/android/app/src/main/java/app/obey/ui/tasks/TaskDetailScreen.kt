@@ -167,8 +167,10 @@ class TaskDetailViewModel @Inject constructor(
         refresh()
     }
 
-    fun review(o: Occurrence, approve: Boolean, comment: String? = null) = action {
+    fun review(o: Occurrence, approve: Boolean, comment: String? = null, dueAt: String? = null) = action {
         api.review(o.id, app.obey.api.ReviewOccurrenceInput(approve = approve, comment = comment))
+        // Round 3: sent back with a new deadline (board 033).
+        if (!approve && dueAt != null) runCatching { api.reschedule(o.id, RescheduleInput(dueAt = dueAt)) }
         say(if (approve) "Approved" else "Sent back")
         refresh()
     }
@@ -469,7 +471,7 @@ fun TaskDetailScreen(
         EditHistoryDialog(entry, onDismiss = { changing = null }) { fix -> vm.edit(entry, fix); changing = null }
     }
     sendingBack?.let { o ->
-        SendBackDialog(o, onDismiss = { sendingBack = null }, onConfirm = { vm.review(o, false, it); sendingBack = null })
+        SendBackDialog(o, onDismiss = { sendingBack = null }, onConfirm = { comment, dueAt -> vm.review(o, false, comment, dueAt); sendingBack = null })
     }
     rescheduling?.let { o -> RescheduleSheet(o, onDismiss = { rescheduling = null }, onSubmit = { vm.reschedule(o, it) }, session = vm.session) }
     running?.let { o -> app.obey.ui.today.RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }

@@ -3,6 +3,8 @@ import type { Occurrence, ProofPhoto, ReportReason } from "../api/types";
 import { useAcceptProofTerms, useAddProofPhoto, useDeleteProofPhoto, useProofPhotoUrl, useProofPhotos, useReport } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { WarmProofTerms } from "../screens/ActionPanels";
 import { Button, Checkbox, Diamond, Dialog, Icon, Select, Spinner, TextArea, cx, useSnackbar } from "./ui";
 
 /**
@@ -22,6 +24,11 @@ export async function shrinkPhoto(file: File, max = 2000): Promise<Blob> {
 
 /** The one-time 18+ and rules check before a first proof photo. Both boxes, no way around them. */
 export function ProofTermsDialog({ open, onClose, onAccepted }: { open: boolean; onClose(): void; onAccepted(): void }) {
+  if (isWarm) return <WarmProofTerms open={open} onClose={onClose} onAccepted={onAccepted} />;
+  return <LettersProofTerms open={open} onClose={onClose} onAccepted={onAccepted} />;
+}
+
+function LettersProofTerms({ open, onClose, onAccepted }: { open: boolean; onClose(): void; onAccepted(): void }) {
   const accept = useAcceptProofTerms();
   const snack = useSnackbar();
   const [adult, setAdult] = useState(false);

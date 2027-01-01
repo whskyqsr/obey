@@ -193,7 +193,7 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
 // ---------- The five faces and batteries
 
 @Composable
-private fun Scale(energy: Boolean, value: Int?, onPick: (Int) -> Unit, size: Dp = 48.dp) {
+internal fun Scale(energy: Boolean, value: Int?, onPick: (Int) -> Unit, size: Dp = 48.dp) {
     val c = MaterialTheme.colorScheme
     val labels = if (energy) ENERGIES else MOODS
     val icons: List<ImageVector> = if (energy) BATTERIES else FACES

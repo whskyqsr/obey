@@ -41,6 +41,7 @@ val Occurrence.needsDoneDialog get() = proofRequired || askMood || asksJournal
  */
 @Composable
 fun DoneDialog(o: Occurrence, onDismiss: () -> Unit, sendTo: String? = null, onDone: (note: String, mood: Int?, entry: String?) -> Unit) {
+    if (app.obey.ui.theme.Design.warm) return WarmDone(o, onDismiss, sendTo, onDone)
     var note by remember(o.id) { mutableStateOf("") }
     var mood by remember(o.id) { mutableStateOf<Int?>(null) }
     var entry by remember(o.id) { mutableStateOf("") }

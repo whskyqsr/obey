@@ -206,6 +206,19 @@ export function ListRow({
 }
 
 /** A plain value at the end of a row ("On", "3 days", "Jan 4"). */
+/** One row in `Rows` that ticks on and off: a checkbox, its words and nothing else ("Everyone in it is 18 or over"). */
+export function TickRow({ on, onChange, title, sub }: { on: boolean; onChange(on: boolean): void; title: ReactNode; sub?: ReactNode }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} onClick={() => onChange(!on)} className="state-layer flex min-h-14 w-full items-center gap-3 py-3 text-left">
+      <Check on={on} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-row text-on-surface">{title}</span>
+        {sub && <span className="block text-row-sub text-outline">{sub}</span>}
+      </span>
+    </button>
+  );
+}
+
 export function RowValue({ children }: { children: ReactNode }) {
   return <span className="shrink-0 text-row-sub text-outline">{children}</span>;
 }

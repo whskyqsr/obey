@@ -838,7 +838,7 @@ fun TodayScreen(
         )
     }
     sendingBack?.let { o ->
-        SendBackDialog(o, onDismiss = { sendingBack = null }, onConfirm = { vm.review(o, false, it); sendingBack = null })
+        SendBackDialog(o, onDismiss = { sendingBack = null }, who = session?.nameOf(o.assigneeId), onConfirm = { comment, dueAt -> vm.review(o, false, comment, dueAt); sendingBack = null })
     }
     rescheduling?.let { o ->
         val mine = (state as? Load.Ready)?.value?.let { myOpenToday(it, session?.userId) }.orEmpty()
@@ -902,7 +902,15 @@ fun TodayScreen(
         app.obey.ui.tasks.EditHistoryDialog(entry, initial = changingTo, onDismiss = { changing = null; changingTo = null }) { fix -> vm.edit(entry, fix); changing = null; changingTo = null }
     }
     running?.let { o -> RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
-    counting?.let { o -> CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
+    counting?.let { o ->
+        CountDialog(
+            o,
+            onDismiss = { counting = null },
+            onSave = { n -> vm.count(o, to = n); counting = null },
+            partner = askWho,
+            onSend = { n -> if (n != o.count) vm.count(o, to = n); counting = null; noting = o.copy(count = n) },
+        )
+    }
     // "I'm here" needs the phone's location once; the full setup lives on the Location screen.
     val askLocation by vm.askLocation.collectAsStateWithLifecycle()
     val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {

@@ -238,6 +238,7 @@ fun ReportDialog(photo: Boolean, onDismiss: () -> Unit, onSubmit: (ReportReason,
 /** The one-time 18+ and rules check before a first proof photo (mockup 92). Both boxes, no way around them. */
 @Composable
 fun ProofTermsDialog(onDismiss: () -> Unit, onAgree: () -> Unit) {
+    if (app.obey.ui.theme.Design.warm) return app.obey.ui.today.WarmProofTerms(onDismiss, onAgree)
     var adult by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme

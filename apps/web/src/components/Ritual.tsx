@@ -7,6 +7,8 @@ import { useRel } from "../lib/relationship";
 import { CompleteDialog, isOpen, opensLabel } from "./OccurrenceCard";
 import { useQuickComplete } from "./TaskRow";
 import { Button, Diamond, IconButton, cx, useSnackbar } from "./ui";
+import { PrimaryButton, TextAction } from "./kit";
+import { isWarm } from "../lib/design";
 
 export const isRitual = (o: Occurrence) => o.steps.length > 0;
 
@@ -76,24 +78,36 @@ export function RitualDialog({ o, open, onClose }: { o: Occurrence; open: boolea
           </div>
           <div className="mt-4 flex gap-1.5" aria-hidden>
             {o.steps.map((s, i) => (
-              <span key={s.id} className={cx("h-[3px] flex-1", i <= index ? "bg-on-surface" : "bg-outline-variant")} />
+              <span
+                key={s.id}
+                className={cx(isWarm ? "h-1 flex-1 rounded-full" : "h-[3px] flex-1", i <= index ? (isWarm ? "bg-primary" : "bg-on-surface") : "bg-outline-variant")}
+              />
             ))}
           </div>
           <div className="flex flex-1 flex-col pt-[14dvh] pb-10">
             {current ? (
               <>
                 <div className="eyebrow">Step {stepWord(index + 1)}</div>
-                <h2 className="mt-3 font-serif text-[44px] leading-[1.1] text-on-surface md:text-[52px]">{current.title}</h2>
+                <h2 className={cx("mt-3 font-serif text-on-surface", isWarm ? "text-page-title" : "text-[44px] leading-[1.1] md:text-[52px]")}>{current.title}</h2>
+                {isWarm && <StepTimer key={current.id} title={current.title} />}
+                {isWarm && ready && (
+                  <div className="mt-8 flex items-center gap-4">
+                    <div className="flex-1">
+                      <PrimaryButton onClick={() => toggle(current.id, true)}>{last ? "Done" : "Done, next step"}</PrimaryButton>
+                    </div>
+                    {previous && <TextAction onClick={() => toggle(previous.id, false)}>Back a step</TextAction>}
+                  </div>
+                )}
               </>
             ) : (
               <>
                 <div className="eyebrow">{stepProgress(o)}</div>
-                <h2 className="mt-3 font-serif text-[44px] leading-[1.1] text-on-surface md:text-[52px]">Every step done.</h2>
+                <h2 className={cx("mt-3 font-serif text-on-surface", isWarm ? "text-page-title" : "text-[44px] leading-[1.1] md:text-[52px]")}>Every step done.</h2>
               </>
             )}
             {!ready && <p className="mt-4 text-body-large text-on-surface-variant">This one {opensLabel(o)}.</p>}
           </div>
-          <div className="flex flex-col gap-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <div className={cx("flex flex-col gap-3 pb-[max(16px,env(safe-area-inset-bottom))]", isWarm && current && ready && "hidden")}>
             {current ? (
               <Button disabled={!ready} onClick={() => toggle(current.id, true)} className="h-12 w-full">
                 {last ? "Done" : "Done, next"}
@@ -127,6 +141,28 @@ export function RitualDialog({ o, open, onClose }: { o: Occurrence; open: boolea
         />
       )}
     </>
+  );
+}
+
+const NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30 };
+
+/** Round 3 (board 020): a step that names its minutes ("Kneel by the bed for five minutes") counts them down. */
+function StepTimer({ title }: { title: string }) {
+  const m = /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty)[ -]minutes?\b/i.exec(title);
+  const total = m ? (Number(m[1]) || NUMBERS[m[1]!.toLowerCase()] || 0) * 60 : 0;
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    if (!total) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [total]);
+  if (!total) return null;
+  const left = Math.max(0, total - Math.floor((now - start) / 1000));
+  return (
+    <div className="mt-6 font-serif text-stat text-on-surface tabular-nums" aria-label={`${Math.ceil(left / 60)} minutes left`}>
+      {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+    </div>
   );
 }
 
