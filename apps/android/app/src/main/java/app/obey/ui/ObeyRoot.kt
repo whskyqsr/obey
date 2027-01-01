@@ -320,7 +320,8 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val features = LocalFeatures.current
-    val warm = app.obey.ui.theme.Design.warm
+    // The navigation follows the look: Classic keeps Today / Week / Us around the round 3 pages.
+    val warm = app.obey.ui.theme.Design.warmLook
     val sections = remember(features) { if (warm) warmSections(features) else sections(features) }
     val tabs = if (warm) listOfNotNull(TodayTab, CalendarTab, RewardsTab.takeIf { features.points }, MoreTab) else listOf(TodayTab, WeekTab, UsTab)
     // The tab a section page belongs to when nothing behind it says otherwise: Us, or in round 3 More (Rewards for Consequences).
@@ -351,6 +352,8 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
                 nav.navigate(TodayRoute) { popUpTo(nav.graph.findStartDestination().id) }
                 return@collect
             }
+            // The Quick widget's Safe call: the sheet below opens it.
+            if (target == app.obey.push.PendingNav.SAFE_CALL) return@collect
             app.obey.push.PendingNav.target.value = null
             if (!target.startsWith(app.obey.push.PendingNav.LINK)) return@collect
             val link = app.obey.push.PushLink.parse(target.removePrefix(app.obey.push.PendingNav.LINK))
@@ -398,6 +401,14 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     var safeOpen by remember { mutableStateOf(false) }
     val openSafe = remember { { safeOpen = true } }
     if (safeOpen) SafeWordSheet(safeVm) { safeOpen = false }
+    // The Quick widget (board 120) opens the Safe call sheet; a tap on the home screen never sends one by itself.
+    LaunchedEffect(lifecycle) {
+        app.obey.push.PendingNav.target.flowWithLifecycle(lifecycle, androidx.lifecycle.Lifecycle.State.STARTED).collect { target ->
+            if (target != app.obey.push.PendingNav.SAFE_CALL) return@collect
+            app.obey.push.PendingNav.target.value = null
+            if (safeVm.canCall()) safeOpen = true
+        }
+    }
     // A failed call must never pass silently.
     val safeError by safeVm.message.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current

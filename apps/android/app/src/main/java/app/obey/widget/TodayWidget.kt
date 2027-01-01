@@ -59,7 +59,7 @@ class TodayWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = TodayWidget()
 }
 
-private val OccurrenceKey = ActionParameters.Key<String>("occurrence")
+internal val OccurrenceKey = ActionParameters.Key<String>("occurrence")
 
 private val Occurrence.settled: Boolean
     get() = status == OccurrenceStatus.Completed || status == OccurrenceStatus.Submitted || status == OccurrenceStatus.Excused

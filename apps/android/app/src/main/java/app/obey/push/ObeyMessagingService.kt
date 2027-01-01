@@ -1,5 +1,6 @@
 package app.obey.push
 
+import kotlinx.coroutines.flow.first
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -86,6 +87,7 @@ class ObeyMessagingService : FirebaseMessagingService() {
         // Pushes about the same thing (one plan, rule changes, location) share a tag: the newest replaces the last one,
         // and doesn't buzz again while that one is still showing.
         val tag = message.data["tag"]
+        val notifId = if (tag != null) TAGGED_ID else message.messageId?.hashCode() ?: 0
         val notification = NotificationCompat.Builder(this, channel)
             .setSilent(quiet)
             .setSmallIcon(smallIcon)
@@ -104,10 +106,17 @@ class ObeyMessagingService : FirebaseMessagingService() {
                     setGroup(GROUP)
                     setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                 }
+                // Round 3 (board 119): buttons that do the job without opening the app, while the preview is on.
+                app.obey.ui.theme.Design.load(this@ObeyMessagingService)
+                if (app.obey.ui.theme.Design.warm) {
+                    val locked = runCatching { kotlinx.coroutines.runBlocking { settings.appLock.first() } }.getOrDefault(true)
+                    val discreet = appIcons.current() != app.obey.data.AppIcon.Default
+                    PushActions.add(this@ObeyMessagingService, this, message.data, tag, notifId, pending, discreet, locked)
+                }
             }
             .build()
         val manager = NotificationManagerCompat.from(this)
-        if (tag != null) manager.notify(tag, TAGGED_ID, notification) else manager.notify(message.messageId?.hashCode() ?: 0, notification)
+        if (tag != null) manager.notify(tag, notifId, notification) else manager.notify(notifId, notification)
         if (!urgent) {
             // Everything else is bundled under one summary once there are two or more. Tapping the bundle without
             // opening it up fires the summary, so it opens what the newest one is about rather than plain Today.

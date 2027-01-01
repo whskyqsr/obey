@@ -38,7 +38,7 @@ import { FEATURE_ROWS, useDynamicTitle } from "../pages/Dynamic";
 import { endedOn } from "../components/PastDynamics";
 import { clearPin, setLockAfter, setPin, useLockConfig } from "../lib/appLock";
 import { fmtClock } from "../lib/dates";
-import { setDesign } from "../lib/design";
+import { look, setLook, type Look } from "../lib/design";
 import { pastDynamics, relTitle, useRel } from "../lib/relationship";
 import { type PushState, lastReceived, myTokenTail, pushState, registerPush } from "../push";
 import { type ThemeMode, useTheme } from "../theme/ThemeProvider";
@@ -238,12 +238,12 @@ function LookPanel({ onClose }: { onClose(): void }) {
       <Field label="Look">
         <Chips
           label="Look"
-          value="warm"
+          value={look}
           options={[
             { value: "warm", label: "Warm" },
-            { value: "letters", label: "Classic" },
+            { value: "classic", label: "Classic" },
           ]}
-          onChange={(v) => v === "letters" && setDesign("letters")}
+          onChange={(v) => v !== look && setLook(v as Look)}
         />
       </Field>
       <Field label="Theme">

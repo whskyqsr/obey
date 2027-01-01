@@ -90,7 +90,7 @@ import app.obey.ui.theme.WarmGold
 
 /** Gold for points and severity; the accent where a look has no gold. */
 val ColorScheme.warn: Color
-    @Composable @ReadOnlyComposable get() = if (Design.warm) WarmGold else primary
+    @Composable @ReadOnlyComposable get() = if (Design.warmLook) WarmGold else primary
 
 /** Type roles. Screens use these (or MaterialTheme.typography), never a raw sp size. */
 object KitType {
@@ -236,6 +236,17 @@ enum class CheckTone { Accent, Missed, Off }
 @Composable
 fun Check(on: Boolean, tone: CheckTone = CheckTone.Accent, size: androidx.compose.ui.unit.Dp = 22.dp) {
     val c = MaterialTheme.colorScheme
+    // Classic: the current design's diamond in the same place.
+    if (!Design.warmLook) {
+        val state = when {
+            tone == CheckTone.Missed -> app.obey.ui.common.DiamondState.Owed
+            tone != CheckTone.Accent -> app.obey.ui.common.DiamondState.Off
+            on -> app.obey.ui.common.DiamondState.Done
+            else -> app.obey.ui.common.DiamondState.Open
+        }
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) { app.obey.ui.common.Diamond(state, size = size * 0.6f) }
+        return
+    }
     val shape = RoundedCornerShape(6.dp)
     val filled = on || tone != CheckTone.Accent
     Box(

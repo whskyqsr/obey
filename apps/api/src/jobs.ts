@@ -113,7 +113,8 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
     // A reminder in the Dominant's words goes on its own, but only to someone who lets partners' words onto their lock screen.
     const words = await wantsDetails(db, userId);
     const own = words ? due.filter((r) => r.series.reminder === "custom" && r.series.reminderText) : [];
-    for (const { occ, series } of own) await notifier.send([userId], { title: "Fealty", body: series.reminderText!, data: { type: "reminder", occurrenceId: occ.id } });
+    for (const { occ, series } of own)
+      await notifier.send([userId], { title: "Fealty", body: series.reminderText!, data: { type: "reminder", occurrenceId: occ.id, ...(oneTap(series) && { quick: "1" }) } });
     const rest = due.filter((r) => !own.includes(r));
     if (!rest.length) continue;
     // Tasks with no time are due by the end of the day, so their reminder comes in the evening and says so.
@@ -126,14 +127,19 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
       : n === 1
         ? "A task is due soon"
         : `${n} tasks are due soon`;
-    await notifier.send([userId], { title: "Fealty", body, data: { type: "reminder", ...(n === 1 && { occurrenceId: rest[0]!.occ.id }) } });
+    await notifier.send([userId], {
+      title: "Fealty",
+      body,
+      data: { type: "reminder", ...(n === 1 && { occurrenceId: rest[0]!.occ.id, ...(oneTap(rest[0]!.series) && { quick: "1" }) }) },
+    });
   }
   const nudges = await db.transaction((tx) => claimCurfewNudges(tx, now));
   for (const { occ, series } of nudges) {
     await notifier.send([series.assigneeId], {
       title: "Fealty",
       body: `Curfew at ${clockTime(occ.dueAt, series.timezone)}. Time to head home.`,
-      data: { type: "curfew", relationshipId: series.relationshipId },
+      // The phone offers "I'm home" on this one (round 3, board 119).
+      data: { type: "curfew", relationshipId: series.relationshipId, occurrenceId: occ.id, ask: "home" },
     });
   }
   const reviews = await promptMonthReviews(db, notifier, now);
@@ -149,3 +155,11 @@ async function nameOf(db: Db, userId: string): Promise<string> {
 
 const lockAdded = (minutes: number, hidden: boolean) =>
   hidden ? ", and time was added to your lock" : `, and ${fmtLength(minutes)} ${minutes === 60 || minutes === 1440 ? "was" : "were"} added to your lock`;
+
+/**
+ * A task that one tap on its reminder can finish (round 3 Android notification, board 119): nothing to add when it's
+ * done (no proof, mood, entry, steps or count) and no place to be.
+ */
+function oneTap(s: { proofRequired: boolean; askMood: boolean; asksJournal: boolean; steps: unknown[]; countMin: number | null; countMax: number | null; placeId: string | null }) {
+  return !s.proofRequired && !s.askMood && !s.asksJournal && !s.steps.length && s.countMin === null && s.countMax === null && !s.placeId;
+}

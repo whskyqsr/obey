@@ -24,8 +24,13 @@ governs the live (Letters) design.
 Each person can pick "Classic" instead: the current (Letters) colours, fonts, icons and navigation (Today / Week / Us,
 the raised +, the current sidebar), with the round 3 page layouts. It is one choice for style and navigation together,
 not a second copy of the old screens. So the switch-over PR keeps the Letters tokens, fonts, icons and navigation, and
-pages must not assume one navigation (back links, where + and Calendar live, Us or More). Today `isWarm` (web) and
-`Design.warm` (Android) gate both; they will split into a look and a navigation flag when the setting is built.
+pages must not assume one navigation (back links, where + and Calendar live, Us or More).
+
+Two flags, on both platforms: `isWarm` (web) / `Design.warm` (Android) means the round 3 page layouts are on;
+`warmLook` / `Design.warmLook` means they wear round 3's look (colours, fonts, checkboxes, buttons, tab bar and
+sidebar). Classic is `isWarm && !warmLook`. Pages branch on `isWarm` only, for layout; anything that is style or
+navigation (theme, shell, `Diamond`, the kit's `Check`, button shapes, back arrow, widgets) branches on `warmLook`.
+Settings > Theme > Look sets it (`setLook` / `Design.setClassic`), per device, and reloads.
 
 ## Look
 
@@ -162,5 +167,5 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Kits | 103–104 | thread 3 | done | built; emulator check pending |
 | Your dynamic, pause, switcher, ended | 105–111 | thread 3 | done (pause takes a reason) | built; emulator check pending |
 | Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | thread 3 | done (Look: Warm / Classic in Theme; board 117's per-dynamic Connect Claude box not built, AI approval is per account) | built (Look row; no Light/Dark setting on Android); emulator check pending |
-| Android notifications and widgets | 119–120 | build | n/a | — |
+| Android notifications and widgets | 119–120 | build | n/a | buttons on reminders (Done, More time), approvals (Approve, Send back), curfew (I'm home) and asks for more time (Allow, Keep it) via `push/PushActions.kt`; widgets wear the Warm colours. Buttons need the phone unlocked (Android 12+; older versions open the app instead), none show with app lock on, and discreet mode uses plain labels (OK, Yes, Later, Open). Board 120's "Quick" widget: Done next ticks the next one-tap task; Safe call only opens the Safe call sheet (a home-screen tap never sends one), shown as the hand alone unless widget names are on. Not run on a device |
 | Mood (and energy) check-ins, built last | `mood-energy/mood-energy.png` | thread 3 | done (setting, chart, and `MoodAskCard` / `PartnerMoodCard` / `MoodNeedsYou` for the build thread to mount on Today) | built, with the two-step reminder notification; emulator check pending |

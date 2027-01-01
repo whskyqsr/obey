@@ -23,15 +23,33 @@ function initial(): Design {
 
 export const design: Design = initial();
 
-/** True while the round 3 redesign is switched on. */
+/** True while the round 3 redesign is switched on: its page layouts, whichever look they wear. */
 export const isWarm = design === "warm";
+
+/**
+ * The look the round 3 pages wear, chosen per person in Settings > Theme: "warm" (round 3's colours, fonts, checkboxes
+ * and tab bar) or "classic" (the current design's colours, fonts, diamonds and Today / Week / Us navigation, Jake,
+ * Dec 31: "I just want the navigation and style (including icons) to match the current design. Everything else should
+ * use the new."). Pages never ask which: layouts follow `isWarm`, style and navigation follow `warmLook`.
+ */
+export type Look = "warm" | "classic";
+const LOOK_KEY = "fealty.look";
+export const look: Look = storage.get(LOOK_KEY) === "classic" ? "classic" : "warm";
+
+/** Round 3 pages in round 3's own look. False in Classic, and with the preview off. */
+export const warmLook = isWarm && look === "warm";
+
+export function setLook(next: Look): void {
+  storage.set(LOOK_KEY, next === "classic" ? "classic" : null);
+  window.location.reload();
+}
 
 export function setDesign(next: Design): void {
   storage.set(KEY, next === "warm" ? "warm" : null);
   window.location.reload();
 }
 
-if (typeof document !== "undefined") document.documentElement.dataset.design = design;
+if (typeof document !== "undefined") document.documentElement.dataset.design = warmLook ? "warm" : "letters";
 
 /**
  * How wide a page's content runs on desktop, decided by the shell, never by the page (round 3). "standard" (one column:

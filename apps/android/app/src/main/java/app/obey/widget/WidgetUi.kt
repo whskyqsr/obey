@@ -38,11 +38,13 @@ import app.obey.ui.theme.DarkColors
 import app.obey.ui.theme.LightColors
 
 private val FealtyColors = ColorProviders(light = LightColors, dark = DarkColors)
+private val WarmColors = ColorProviders(light = app.obey.ui.theme.WarmLightColors, dark = app.obey.ui.theme.WarmDarkColors)
 
-/** The app's colours: paper and ink, as in the app, on every Android version. */
+/** The app's colours, as in the app, on every Android version: round 3's cream and plum while its preview is on (board 120). */
 @Composable
 fun WidgetTheme(content: @Composable () -> Unit) {
-    GlanceTheme(colors = FealtyColors, content = content)
+    app.obey.ui.theme.Design.load(LocalContext.current)
+    GlanceTheme(colors = if (app.obey.ui.theme.Design.warmLook) WarmColors else FealtyColors, content = content)
 }
 
 /** The rounded card every widget sits in; tapping anywhere not otherwise tappable opens the app on Today. */
