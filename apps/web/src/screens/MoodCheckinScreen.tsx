@@ -63,7 +63,7 @@ function when(iso: string) {
 
 // ---------- The five faces and batteries
 
-function Scale({ kind, value, onPick, size = 48 }: { kind: "mood" | "energy"; value: number | null; onPick(v: number): void; size?: number }) {
+export function Scale({ kind, value, onPick, size = 48 }: { kind: "mood" | "energy"; value: number | null; onPick(v: number): void; size?: number }) {
   const labels = kind === "mood" ? MOODS : ENERGIES;
   const icons = kind === "mood" ? FACE : BATTERY;
   return (

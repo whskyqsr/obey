@@ -200,7 +200,8 @@ private fun InlineComments(targetId: String, vm: CommentsViewModel, modifier: Mo
 
 /** Sending a task back to be redone, with an optional note on what to fix that's posted as a comment. */
 @Composable
-fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, onConfirm: (comment: String?) -> Unit) {
+fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, who: String? = null, onConfirm: (comment: String?, dueAt: String?) -> Unit) {
+    if (app.obey.ui.theme.Design.warm) return app.obey.ui.today.WarmSendBack(occurrence, onDismiss, who, onConfirm)
     var text by remember(occurrence.id) { mutableStateOf("") }
     Sheet(
         onDismissRequest = onDismiss,
@@ -218,7 +219,7 @@ fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, onConfirm: (co
                 )
             }
         },
-        confirmButton = { Button(onClick = { onConfirm(text.trim().ifEmpty { null }) }) { Text("Send back") } },
+        confirmButton = { Button(onClick = { onConfirm(text.trim().ifEmpty { null }, null) }) { Text("Send back") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

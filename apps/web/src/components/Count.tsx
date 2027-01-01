@@ -6,6 +6,8 @@ import { useRel } from "../lib/relationship";
 import { fmtTime } from "../lib/dates";
 import { isOpen } from "./OccurrenceCard";
 import { Button, Dialog, Icon, cx, useSnackbar } from "./ui";
+import { isWarm } from "../lib/design";
+import { WarmCount } from "../screens/ActionPanels";
 
 type Counted = Pick<Occurrence, "countMin" | "countMax">;
 
@@ -143,7 +145,12 @@ export function useCountTap() {
 }
 
 /** Sets the count outright, for a mis-tap or one marked late. */
-export function CountSheet({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
+export function CountSheet({ o, open, onClose, onSend }: { o: Occurrence; open: boolean; onClose(): void; onSend?(): void }) {
+  if (isWarm) return <WarmCount o={o} open={open} onClose={onClose} onSend={onSend} />;
+  return <LettersCount o={o} open={open} onClose={onClose} />;
+}
+
+function LettersCount({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
   const { rel } = useRel();
   const count = useCountOccurrence(rel.id);
   const snack = useSnackbar();

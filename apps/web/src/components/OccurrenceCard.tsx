@@ -17,6 +17,7 @@ import { CheckInButton, PlaceRing, canCheckIn, isPlaced, placeLine, usePlaceLook
 import { StreakStrip } from "./StreakStrip";
 import { Badge, Button as UiButton, Dialog, Diamond, type DiamondState, Icon, Spinner, TextArea, cx, useSnackbar } from "./ui";
 import { importPage } from "../lib/staleBuild";
+import { WarmComplete } from "../screens/ActionPanels";
 import { isWarm } from "../lib/design";
 import { WarmDueRow, WarmButton } from "../screens/TaskPageParts";
 import type { ReactNode } from "react";
@@ -203,7 +204,7 @@ export function OccurrenceCard({
           {canCheckIn(o, mine) && <CheckInButton o={o} />}
         </div>
       )}
-      {counting && <CountSheet o={o} open onClose={() => setCounting(false)} />}
+      {counting && <CountSheet o={o} open onClose={() => setCounting(false)} onSend={() => setCompleting(true)} />}
       {isRitual(o) && (
         <div className="flex flex-col gap-2">
           <div className="text-label-large text-on-surface-variant">{stepProgress(o)}</div>
@@ -350,6 +351,11 @@ function TitleWrap({ linkTask, taskId, children }: { linkTask: boolean; taskId: 
 
 /** Marks an occurrence done, with an optional note. */
 export function CompleteDialog({ o, open, onClose }: { o: Occurrence; open: boolean; onClose: () => void }) {
+  if (isWarm) return <WarmComplete o={o} open={open} onClose={onClose} />;
+  return <LettersComplete o={o} open={open} onClose={onClose} />;
+}
+
+function LettersComplete({ o, open, onClose }: { o: Occurrence; open: boolean; onClose: () => void }) {
   const { rel } = useRel();
   const snack = useSnackbar();
   const complete = useCompleteOccurrence(rel.id);
