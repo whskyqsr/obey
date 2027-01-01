@@ -98,7 +98,7 @@ describe("app smoke test (dev auth, mocked API)", () => {
       </QueryClientProvider>,
     );
 
-    await screen.findByText(/^(Good (morning|afternoon|evening), Jake|\w+ (morning|afternoon|evening|night))\.$/);
+    await screen.findByRole("heading", { name: "Today" });
     await screen.findByText(/waiting on you\./);
     expect(await screen.findByLabelText(/^Needs you · /)).toBeTruthy();
     expect(fetchMock.mock.calls.some(([, init]) => (init?.headers as Record<string, string> | undefined)?.["X-Dev-User"] === ME)).toBe(true);
@@ -108,10 +108,10 @@ describe("app smoke test (dev auth, mocked API)", () => {
       await act(() => router.navigate({ to } as never));
       await waitFor(() => expect(screen.getAllByText(text).length).toBeGreaterThan(0));
     };
-    await visit("/calendar", "Week");
-    await visit("/us", "Your dynamic");
-    await visit("/tasks", /Every 2 weeks on Mon, Thu at 9:00\s?PM/);
-    await visit("/tasks/t1", "streak");
+    await visit("/calendar", "Calendar");
+    await visit("/more", "All tasks");
+    await visit("/tasks", /Every 2 weeks on Mon, Thu/);
+    await visit("/tasks/t1", "in a row");
     await visit("/tasks/t1", /, all day$/);
     await visit("/tasks/t1/edit", "Edit task");
     await visit("/tasks/t1/history", "History");
@@ -121,8 +121,8 @@ describe("app smoke test (dev auth, mocked API)", () => {
     await visit("/rules", "Ask before sweets");
     await visit("/notes", "Aftercare");
     await visit("/notes/n1", "blanket");
-    await visit("/settings", "Theme and accent");
-    await visit("/settings/look", "Accent");
+    await visit("/settings", "Theme");
+    await visit("/settings/look", "Theme");
     await visit("/settings/features", "Limits");
 
     // Kits from a new task, then Back: the task as it was left, not Us (Jake, 2026-12-30).
@@ -130,7 +130,7 @@ describe("app smoke test (dev auth, mocked API)", () => {
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fold laundry" } });
     fireEvent.click(screen.getByLabelText("Start from a kit"));
     await screen.findByText("Starter kits");
-    fireEvent.click(await screen.findByRole("button", { name: "New task" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to New task" }));
     await waitFor(() => expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Fold laundry"));
     // Cancelling drops what was typed, so the next new task starts empty.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));

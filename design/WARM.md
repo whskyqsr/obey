@@ -1,9 +1,9 @@
-# Round 3 redesign ("Warm"): build plan and status
+# Round 3 redesign ("Warm"): rules and status
 
-The round 3 redesign (Dec 2026) is being built behind a preview switch, so the live app never shows a mix of the two looks.
-When every row below is done on web and Android, and Jake has approved it, one PR makes Warm the default, deletes the
-Letters code, and replaces `DESIGN.md` and `scripts/design-check.mjs` with Warm's rules. Until then `DESIGN.md` still
-governs the live (Letters) design.
+Round 3 (Dec 2026) is the app's design. It was built behind a preview switch and became the default in the
+switch-over PR (Jan 2027). This file is binding for every screen; `DESIGN.md` still holds the Letters rules, which now
+apply only to the Classic look's colours, fonts, icons and navigation (below). The old Letters page layouts are dead
+code behind `isWarm` / `Design.warm` (always true) and are being deleted in follow-up PRs with no visible change.
 
 ## The spec
 
@@ -16,8 +16,8 @@ governs the live (Letters) design.
 
 ## Turning it on
 
-- Web: open any page with `?design=new` (`?design=old` turns it off). Settings > Look has a switch while it's on.
-- Android: Settings > You, tap the version line at the bottom seven times, then turn on "New design". It stays shown while on.
+It is always on. The old preview switches (`?design=new`, the seven taps on Android's version line) are gone; the web
+clears the old `fealty.design` flag on load.
 
 ## Classic option (Jake, 2026-12-31)
 

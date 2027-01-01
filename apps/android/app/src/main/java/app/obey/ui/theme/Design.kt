@@ -4,19 +4,18 @@ import android.app.Activity
 import android.content.Context
 
 /**
- * Which look the app wears: Letters (live) or the round 3 redesign ("Warm"), which is built screen by screen behind this
- * switch so nobody sees a half-finished mix. Read once at launch (a plain SharedPreferences read, so the first frame is
- * already right); switching recreates the activity. Settings > App shows the switch after seven taps on the version line.
+ * Round 3 (Dec 2026) is the app's design: [warm] is always true since the switch-over, and stays only so the pages
+ * that branched on it keep compiling until the old layouts are deleted. What people still choose is the look around
+ * those pages, Warm or Classic ([warmLook]). Read once at launch (a plain SharedPreferences read, so the first frame is
+ * already right); switching recreates the activity.
  */
 object Design {
     private const val PREFS = "design"
-    private const val KEY = "warm"
 
     private const val LOOK = "classic"
 
     /** True while the round 3 redesign is switched on: its page layouts, whichever look they wear. */
-    var warm: Boolean = false
-        private set
+    val warm: Boolean = true
 
     /**
      * Round 3 pages in round 3's own look (colours, fonts, checkboxes, tab bar). False in Classic, the per-person choice
@@ -31,8 +30,7 @@ object Design {
 
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        warm = prefs.getBoolean(KEY, false)
-        warmLook = warm && !prefs.getBoolean(LOOK, false)
+        warmLook = !prefs.getBoolean(LOOK, false)
     }
 
     /** Warm or Classic, for round 3 pages. */
@@ -43,11 +41,4 @@ object Design {
         activity.recreate()
     }
 
-    fun set(activity: Activity, on: Boolean) {
-        activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
-        load(activity)
-        // The widgets wear the same look (board 120).
-        app.obey.widget.Widgets.refresh(activity)
-        activity.recreate()
-    }
 }

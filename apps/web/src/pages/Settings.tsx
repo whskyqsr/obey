@@ -23,7 +23,7 @@ import { DeleteAccount } from "../components/DeleteAccount";
 import { type PushState, pushState, registerPush } from "../push";
 import { type ThemeMode, useTheme } from "../theme/ThemeProvider";
 import { ACCENTS, WARM_ACCENTS } from "../theme/tokens";
-import { isWarm, setDesign } from "../lib/design";
+import { isWarm } from "../lib/design";
 import { SettingsScreen } from "../screens/SettingsScreen";
 
 /** Settings' own pages. "Your dynamic" is a page of its own, linked from the list. */
@@ -443,12 +443,6 @@ function LookSection() {
           </button>
         ))}
       </div>
-      {isWarm && (
-        <>
-          <Eyebrow>Preview</Eyebrow>
-          <Switch checked onChange={() => setDesign("letters")} label="New design" />
-        </>
-      )}
       <Eyebrow>Privacy</Eyebrow>
       <Rows>
         {session && <AppLockSetting uid={session.uid} />}
