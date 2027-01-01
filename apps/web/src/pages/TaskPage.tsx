@@ -9,6 +9,7 @@ import { TaskHistory } from "../components/TaskHistory";
 import { BackLink, Button, Diamond, type DiamondState, ErrorBox, IconButton, Loading, OverflowMenu, useSnackbar, cx } from "../components/ui";
 import { addDays, daysBetween, fmtClock, fmtDate, fmtRelative, localDateOf, startOfWeek, today } from "../lib/dates";
 import { canEditTask, useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 import { SuggestionCard } from "../components/NeedsYou";
 import { useBack } from "../lib/useBack";
 import { useConfirm } from "../lib/useConfirm";
@@ -44,6 +45,7 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
   // A submissive takes back a suggestion rather than deleting a task.
   const withdraw = task.suggested && !isDom;
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const snack = useSnackbar();
   const del = useDeleteTask(rel.id);
   const pause = usePauseTask(rel.id);
@@ -58,7 +60,7 @@ function TaskView({ task, onClose, occurrenceId }: { task: Task; onClose?: () =>
   const back = useBack(() => navigate({ to: "/" }));
 
   const menu = [
-    ...(editable ? [{ label: "Edit", icon: "edit", onClick: () => navigate({ to: "/tasks/$taskId/edit", params: { taskId: task.id } }) }] : []),
+    ...(editable ? [{ label: "Edit", icon: "edit", onClick: () => openTaskForm({ id: task.id }) }] : []),
     ...(isDom && !task.suggested
       ? [task.pausedAt ? { label: "Resume", icon: "play_arrow", onClick: () => setPaused(false) } : { label: "Pause", icon: "pause", onClick: () => setPaused(true) }]
       : []),

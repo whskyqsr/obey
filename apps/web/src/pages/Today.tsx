@@ -19,6 +19,7 @@ import { PartnerColumn } from "../components/PartnerColumn";
 import { KitPrompt } from "./Kits";
 import { Button, Diamond, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, cx } from "../components/ui";
 import { isWarm } from "../lib/design";
+import { useOpenTaskForm } from "../lib/taskForm";
 import { SetupCard } from "../screens/SetupCard";
 import { MoodAskCard, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
 import { planTone } from "../lib/planColors";
@@ -103,7 +104,8 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
         : myLeft === 0
           ? "All done for today."
           : `${cap(tasks(myLeft))} left ${tonight}.`;
-  const newTask = () => navigate({ to: "/tasks/$taskId", params: { taskId: "new" } });
+  const openTaskForm = useOpenTaskForm();
+  const newTask = () => openTaskForm();
   useRowShortcuts(addsTasks ? newTask : undefined);
 
   if (isWarm)

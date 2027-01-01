@@ -17,6 +17,7 @@ import { InvitePanel } from "./DynamicScreen";
 import { endedOn } from "../components/PastDynamics";
 import { parseInvite } from "../lib/invite";
 import { ROLE_LABEL, relTitle, useRel } from "../lib/relationship";
+import { useOpenTaskForm } from "../lib/taskForm";
 import { storage } from "../lib/storage";
 import { browserTimeZone, fmtClock, fmtDate, today } from "../lib/dates";
 import { pushState, registerPush } from "../push";
@@ -305,6 +306,7 @@ function FeaturesPanel({ onClose }: { onClose(): void }) {
 function FirstPanel({ onClose, onAdded }: { onClose(): void; onAdded(title: string): void }) {
   const { rel, partners } = useRel();
   const navigate = useNavigate();
+  const openTaskForm = useOpenTaskForm();
   const snack = useSnackbar();
   const kits = useKits();
   const apply = useApplyKit(rel.id);
@@ -324,7 +326,7 @@ function FirstPanel({ onClose, onAdded }: { onClose(): void; onAdded(title: stri
         await apply.mutateAsync({ kit: k.id, items: k.items.map((i) => i.key), assigneeId: assignee, timezone: browserTimeZone(), start: today() });
       if (chosen[0]) onAdded(chosen.length === 1 ? chosen[0].title : "Starter");
       onClose();
-      if (own) void navigate({ to: "/tasks/$taskId", params: { taskId: "new" } });
+      if (own) openTaskForm();
     } catch (e) {
       snack(errorMessage(e));
     }
