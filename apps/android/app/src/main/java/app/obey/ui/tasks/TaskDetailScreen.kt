@@ -550,7 +550,7 @@ fun TaskHistoryScreen(onBack: () -> Unit, vm: TaskHistoryViewModel = hiltViewMod
             is Load.Ready -> Column(
                 Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             ) {
-                Text("History", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(bottom = 8.dp))
+                Text("History", style = if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displayMedium, modifier = Modifier.padding(bottom = if (app.obey.ui.theme.Design.warm) 16.dp else 8.dp))
                 TaskHistorySection(s.value.second, if (vm.canManage) vm::edit else null, if (vm.canManage) vm::unskip else null)
                 Spacer(Modifier.height(32.dp))
             }

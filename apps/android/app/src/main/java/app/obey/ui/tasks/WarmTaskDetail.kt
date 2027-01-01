@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.obey.api.HistoryEntry
 import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
 import app.obey.api.Task
@@ -53,6 +54,9 @@ import app.obey.ui.comments.CommentsViewModel
 import app.obey.ui.comments.whenLabel
 import app.obey.ui.kit.Field
 import app.obey.ui.kit.GhostButton
+import app.obey.ui.kit.ListRow
+import app.obey.ui.kit.RowDivider
+import app.obey.ui.kit.Rows
 import app.obey.ui.kit.RowButton
 import app.obey.ui.kit.TextInput
 import app.obey.ui.today.skipLabel
@@ -254,6 +258,57 @@ fun WarmComments(o: Occurrence, vm: CommentsViewModel = hiltViewModel(key = "tas
                     RowButton("Send", { vm.add(text) { text = "" } }, enabled = !busy)
                 }
             }
+        }
+    }
+}
+
+/** Board 053: one row a day, newest first; a tick box for how it went, the day, and what happened under it. */
+@Composable
+fun WarmHistoryRows(history: List<HistoryEntry>, showPoints: Boolean, onOpen: ((HistoryEntry) -> Unit)?) {
+    if (history.isEmpty()) return
+    val now = Instant.now()
+    val today = LocalDate.now()
+    Rows(inset = false) {
+        history.forEachIndexed { i, h ->
+            if (i > 0) RowDivider()
+            val day = LocalDate.parse(h.originalDate)
+            val title = when {
+                day == today -> "Today"
+                day.year == today.year -> java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d").format(day)
+                else -> java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d, yyyy").format(day)
+            }
+            val clock = java.time.format.DateTimeFormatter.ofPattern("h:mm a")
+            val at = h.completedAt?.let { clock.format(parseInstant(it).local()) }
+            val late = h.completedAt != null && parseInstant(h.completedAt).isAfter(parseInstant(h.dueAt))
+            val what = when (h.status) {
+                OccurrenceStatus.Completed -> listOfNotNull("Done" + (at?.let { " $it" } ?: ""), if (late) "late" else null).joinToString(" · ")
+                OccurrenceStatus.Submitted -> "Sent" + (at?.let { " $it" } ?: "") + ", waiting for approval"
+                OccurrenceStatus.Missed -> "Missed"
+                OccurrenceStatus.Excused -> "Excused"
+                OccurrenceStatus.Cancelled -> "Skipped"
+                else -> "Due " + clock.format(parseInstant(h.dueAt).local())
+            }
+            val sub = listOfNotNull(
+                what,
+                h.noteMd?.takeIf { it.isNotBlank() },
+                if (showPoints && h.pointsDelta != 0) "${if (h.pointsDelta > 0) "+" else ""}${h.pointsDelta} points" else null,
+                if (h.syncedAt != null) "sent offline" else null,
+                if (h.editedBy != null) "changed" else null,
+            ).joinToString(" · ")
+            val overdue = h.status == OccurrenceStatus.Pending && parseInstant(h.dueAt).isBefore(now)
+            ListRow(
+                title = title,
+                sub = sub,
+                lead = {
+                    when {
+                        h.status == OccurrenceStatus.Completed -> Check(true)
+                        h.status == OccurrenceStatus.Missed || overdue -> Check(false, CheckTone.Missed)
+                        h.status == OccurrenceStatus.Excused || h.status == OccurrenceStatus.Cancelled -> Check(false, CheckTone.Off)
+                        else -> Check(false)
+                    }
+                },
+                onClick = onOpen?.let { open -> { open(h) } },
+            )
         }
     }
 }
