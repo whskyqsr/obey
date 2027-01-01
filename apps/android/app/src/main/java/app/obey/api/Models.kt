@@ -777,6 +777,9 @@ data class MoodCheckinSetting(
     val days: List<Int>? = null,
     val energy: Boolean = true,
     val setBy: String? = null,
+    /** The zone the times are in, and whose it is: the person's own once their app has reported it. */
+    val timezone: String? = null,
+    val zoneOf: String? = null,
 )
 
 @Serializable

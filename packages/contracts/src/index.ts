@@ -674,6 +674,9 @@ export const moodCheckinSetting = z.object({
   energy: z.boolean().default(true),
   /** A Dominant who turned it on for them; then only that Dominant can change it. */
   setBy: id.nullable().default(null),
+  /** The zone the times are in, and whose it is: the person's own once their app has reported it. */
+  timezone: z.string().nullable().default(null),
+  zoneOf: id.nullable().default(null),
 });
 export type MoodCheckinSetting = z.infer<typeof moodCheckinSetting>;
 

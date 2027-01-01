@@ -46,7 +46,20 @@ export function dueSlot(s: Pick<Row, "times" | "days" | "timezone">, now: Date):
   return slot ? { date, slot } : null;
 }
 
-const settingDto = (r: Row): MoodCheckinSetting => ({ userId: r.userId, on: true, times: [...r.times].sort(), days: r.days ?? null, energy: r.energy, setBy: r.setBy });
+const settingDto = (r: Row): MoodCheckinSetting => ({
+  userId: r.userId,
+  on: true,
+  times: [...r.times].sort(),
+  days: r.days ?? null,
+  energy: r.energy,
+  setBy: r.setBy,
+  timezone: r.timezone,
+  // Whose clock the times follow: theirs once their own app has reported it, else the Dominant's who set it up.
+  zoneOf: r.ownZone ? r.userId : (r.setBy ?? r.userId),
+});
+
+/** A valid IANA zone, or null. */
+const validZone = (zone: unknown) => (typeof zone === "string" && zone && safeZone(zone) === zone ? zone : null);
 
 const answerDto = (a: Answer): MoodCheckin => ({
   id: a.id,
@@ -70,11 +83,35 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
 
   const settingsOf = (relationshipId: string) => db.select().from(moodCheckinSettings).where(eq(moodCheckinSettings.relationshipId, relationshipId));
 
-  app.get<{ Params: { id: string }; Querystring: { days?: string } }>("/relationships/:id/mood-checkins", async (req): Promise<MoodCheckins> => {
+  /**
+   * The times follow the clock of the person being asked, travel included: their own app reports its zone when it
+   * loads or answers, and that replaces whatever was saved (at first, the Dominant's who set it up).
+   */
+  async function adoptZone(setting: Row | undefined, zone: unknown): Promise<Row | undefined> {
+    const z = validZone(zone);
+    if (!setting || !z || (setting.ownZone && setting.timezone === z)) return setting;
+    const moved = { ...setting, timezone: z, ownZone: true };
+    // Whatever time has already passed in the new zone today doesn't fire on arrival.
+    const slot = dueSlot(moved, deps.now());
+    const lastSent = setting.timezone === z ? setting.lastSent : slot ? `${slot.date} ${slot.slot}` : setting.lastSent;
+    const [row] = await db
+      .update(moodCheckinSettings)
+      .set({ timezone: z, ownZone: true, lastSent })
+      .where(and(eq(moodCheckinSettings.relationshipId, setting.relationshipId), eq(moodCheckinSettings.userId, setting.userId)))
+      .returning();
+    return row ?? setting;
+  }
+
+  app.get<{ Params: { id: string }; Querystring: { days?: string; zone?: string } }>("/relationships/:id/mood-checkins", async (req): Promise<MoodCheckins> => {
     const relationshipId = req.params.id;
     await requireMember(db, relationshipId, req.user.id);
     const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 400);
-    const settings = await settingsOf(relationshipId);
+    let settings = await settingsOf(relationshipId);
+    const own = settings.find((s) => s.userId === req.user.id);
+    if (own && req.query.zone && !requestScope.getStore()?.ai) {
+      const moved = await adoptZone(own, req.query.zone);
+      if (moved !== own) settings = settings.map((s) => (s === own ? moved! : s));
+    }
     const recent = await db
       .select()
       .from(moodCheckins)
@@ -107,7 +144,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const input = moodCheckinSettingInput.parse(req.body);
     if (!input.on) {
       await db.delete(moodCheckinSettings).where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, userId)));
-      return { userId, on: false, times: [], days: null, energy: true, setBy: null };
+      return { userId, on: false, times: [], days: null, energy: true, setBy: null, timezone: null, zoneOf: null };
     }
     const times = [...new Set(input.times)].sort();
     // A time that has already passed today doesn't fire on saving.
@@ -115,7 +152,9 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       times,
       days: input.days ?? null,
       energy: input.energy,
-      timezone: own ? safeZone(input.timezone) : (current?.timezone ?? safeZone(input.timezone)),
+      // Their own app's zone when they set it themselves; a Dominant's zone only until theirs is known.
+      timezone: own ? safeZone(input.timezone) : current?.ownZone ? current.timezone : safeZone(input.timezone),
+      ownZone: own || (current?.ownZone ?? false),
       setBy: own ? null : req.user.id,
       updatedAt: deps.now(),
     };
@@ -127,7 +166,8 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       .values({ relationshipId, userId, ...values, lastSent })
       .onConflictDoUpdate({ target: [moodCheckinSettings.relationshipId, moodCheckinSettings.userId], set: { ...values, lastSent } })
       .returning();
-    if (!own) {
+    // Only when it goes from off to on, not on every change of time or day.
+    if (!own && !current) {
       await notifier.send([userId], {
         title: "Fealty",
         body: `${req.user.displayName} turned on mood check-ins for you`,
@@ -141,10 +181,11 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const relationshipId = req.params.id;
     await requireMember(db, relationshipId, req.user.id);
     const input = moodCheckinInput.parse(req.body);
-    const [setting] = await db
+    const [saved] = await db
       .select()
       .from(moodCheckinSettings)
       .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, req.user.id)));
+    const setting = requestScope.getStore()?.ai ? saved : await adoptZone(saved, input.timezone);
     const zone = safeZone(setting?.timezone ?? input.timezone);
     const due = setting ? dueSlot(setting, deps.now()) : null;
     const slot = input.slot ?? due?.slot ?? null;

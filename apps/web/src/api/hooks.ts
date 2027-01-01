@@ -144,7 +144,8 @@ export function useMoods(rel: string, days: number) {
 export function useMoodCheckins(rel: string, days = 30) {
   return useQuery({
     queryKey: ["rel", rel, "mood-checkins", days],
-    queryFn: () => api<MoodCheckins>(`/relationships/${rel}/mood-checkins?days=${days}`),
+    // The zone lets my own check-in times follow my clock when I travel.
+    queryFn: () => api<MoodCheckins>(`/relationships/${rel}/mood-checkins?days=${days}&zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
     staleTime: 30_000,
   });
 }

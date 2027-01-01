@@ -214,7 +214,7 @@ interface ObeyApi {
     suspend fun saveMonthReview(@Path("id") relationshipId: String, @Path("month") month: String, @Body body: MonthReviewInput, @Query("zone") zone: String): MonthReview
 
     @GET("relationships/{id}/mood-checkins")
-    suspend fun moodCheckins(@Path("id") relationshipId: String, @Query("days") days: Int = 30): MoodCheckins
+    suspend fun moodCheckins(@Path("id") relationshipId: String, @Query("days") days: Int = 30, @Query("zone") zone: String? = null): MoodCheckins
 
     @PUT("relationships/{id}/mood-checkins/settings/{userId}")
     suspend fun setMoodCheckin(@Path("id") relationshipId: String, @Path("userId") userId: String, @Body body: MoodCheckinSettingInput): MoodCheckinSetting

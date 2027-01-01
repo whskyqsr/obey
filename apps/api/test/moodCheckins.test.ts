@@ -54,4 +54,30 @@ describe("mood check-ins", () => {
       [1, 1],
     ]);
   });
+
+  it("the times follow the submissive's own clock once their app reports it; the 'turned on' push goes once", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z"); // 8:00 in New York, 5:00 in Los Angeles
+    const { dom, sub, relId, domId, subId } = await ctx.pair();
+    const before = ctx.notifier.sent.length;
+    const turnedOn = () => pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin_setting");
+    const put = (times: string[]) => dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times, timezone: "America/New_York" });
+    expect((await put(["09:00"])).body).toMatchObject({ timezone: "America/New_York", zoneOf: domId });
+    await put(["09:00", "21:00"]);
+    expect(turnedOn()).toHaveLength(1);
+
+    // The submissive's app opens in Los Angeles: from then on it's their zone, and a Dominant's save keeps it.
+    const opened = await sub.get(`/relationships/${relId}/mood-checkins?zone=America/Los_Angeles`);
+    expect(opened.body.settings[0]).toMatchObject({ timezone: "America/Los_Angeles", zoneOf: subId });
+    expect((await put(["10:00"])).body).toMatchObject({ timezone: "America/Los_Angeles", zoneOf: subId });
+
+    // 9:05 in New York is 6:05 in Los Angeles: nothing is due yet.
+    ctx.clock.now = new Date("2026-12-29T14:05:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(0);
+    // 10:05 in Los Angeles.
+    ctx.clock.now = new Date("2026-12-29T18:05:00Z");
+    await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
+    expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(1);
+    expect(turnedOn()).toHaveLength(1);
+  });
 });

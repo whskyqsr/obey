@@ -1205,6 +1205,8 @@ export const moodCheckinSettings = pgTable(
     days: integer("days").array(),
     energy: boolean("energy").notNull().default(true),
     timezone: text("timezone").notNull(),
+    /** True once `timezone` is this person's own (from their own app); until then it's the Dominant's who set it up. */
+    ownZone: boolean("own_zone").notNull().default(false),
     /** A Dominant who turned it on for this person; they alone can change it then. Null when it's their own. */
     setBy: uuid("set_by").references(() => users.id, { onDelete: "set null" }),
     /** The last time a reminder went out ("YYYY-MM-DD HH:MM" local), so each one goes once. */

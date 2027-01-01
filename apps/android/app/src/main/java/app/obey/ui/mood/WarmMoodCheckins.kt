@@ -161,7 +161,8 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
     fun load(days: Int = this.days) {
         this.days = days
         viewModelScope.launch {
-            runCatching { api.moodCheckins(sessions.requireRelationshipId(), days) }.onSuccess { if (days == this@MoodCheckinViewModel.days) _data.value = it }
+            // The zone lets my own check-in times follow my clock when I travel.
+            runCatching { api.moodCheckins(sessions.requireRelationshipId(), days, ZoneId.systemDefault().id) }.onSuccess { if (days == this@MoodCheckinViewModel.days) _data.value = it }
         }
     }
 
@@ -370,6 +371,13 @@ private fun PersonSetting(vm: MoodCheckinViewModel, userId: String, title: Strin
     var choosingDays by remember { mutableStateOf(false) }
     fun save(on: Boolean = setting?.on == true, times: List<String> = setting?.times ?: listOf("09:00", "21:00"), days: List<Int>? = setting?.days, energy: Boolean = setting?.energy ?: true) =
         vm.set(userId, on, times, days, energy)
+    // Only when the two clocks differ: whose time the times are in.
+    val s = vm.session
+    val zoneNote = setting?.timezone?.takeIf { it != ZoneId.systemDefault().id }?.let {
+        val of = setting?.zoneOf?.takeIf { o -> o != s?.userId } ?: return@let null
+        val name = s?.relationship?.members?.firstOrNull { m -> m.userId == of }?.displayName ?: return@let null
+        "Times are in $name's time zone"
+    }
     val dayText = when {
         days == null || days.size == 7 -> "Every day"
         days.size == 5 && (1..5).all { it in days } -> "Weekdays"
@@ -382,6 +390,7 @@ private fun PersonSetting(vm: MoodCheckinViewModel, userId: String, title: Strin
             RowDivider()
             Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Times", style = KitType.rowSub, color = c.outline)
+                zoneNote?.let { Text(it, style = KitType.rowSub, color = c.outline) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     times.forEach { t -> ToggleChip(fmt(t), on = false, onClick = { if (lock == null) picking = t }) }
                     if (lock == null && times.size < 6) ToggleChip("Add", on = false, onClick = { picking = "" }, icon = Icons.Outlined.Add)
