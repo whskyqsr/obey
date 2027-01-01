@@ -127,11 +127,11 @@ function PanelRow({ icon, label, onClick, disabled }: { icon: string; label: str
 }
 
 function Tile({ icon, label, onClick, to, params }: { icon: string; label: string; onClick?(): void; to?: string; params?: Record<string, string> }) {
-  const cls = "state-layer flex h-[68px] min-w-0 flex-col items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-outline-variant bg-surface-container-lowest px-0 text-[13px] text-on-surface";
+  const cls = "state-layer flex h-14 min-w-0 flex-col md:h-[68px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-outline-variant bg-surface-container-lowest px-0 text-[13px] text-on-surface";
   const body = (
     <>
       <Icon name={icon} size={22} className="text-primary" />
-      <span data-tile-label className="tracking-[-0.02em]">{label}</span>
+      <span data-tile-label className="max-md:sr-only">{label}</span>
     </>
   );
   return to ? (

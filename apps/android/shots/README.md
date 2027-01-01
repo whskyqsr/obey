@@ -35,7 +35,7 @@ One step per line; `#` starts a comment.
 | `wait 2` | Waits two seconds. |
 | `shot name` | Saves `name.png` (the whole screen, with any open panel or dialog). |
 
-A tap that finds nothing fails that block and lists the text that was on screen.
+A tap that finds nothing ends that block only: the screens it already saved stay, the other blocks still run, and the miss is listed (with the text that was on screen) in the log's "Missed steps" step and in `missed.txt`. The run itself fails only if the app doesn't build or no screen comes out.
 
 ## Sample data
 

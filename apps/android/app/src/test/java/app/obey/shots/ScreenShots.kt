@@ -61,6 +61,23 @@ class ScreenShots(private val name: String, private val steps: List<String>) {
         for (line in steps.drop(1)) {
             val (cmd, arg) = line.substringBefore(' ') to line.substringAfter(' ', "")
             println("> $line")
+            // A step that can't find its text ends this block only: the screens already saved stay, the rest of the
+            // plan still runs, and the miss is named in the log and in missed.txt, so one typo doesn't fail the run.
+            try { step(cmd, arg, line) } catch (e: StepMissed) {
+                val note = "MISSED in block \"${steps.first()}\" at \"$line\": ${e.message}"
+                println(note)
+                out.mkdirs()
+                File(out, "missed.txt").appendText(note + "\n")
+                break
+            }
+        }
+        scenario.close()
+    }
+
+    private class StepMissed(message: String) : Exception(message)
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun step(cmd: String, arg: String, line: String) {
             when (cmd) {
                 "tap" -> tap(hasText(arg) or hasContentDescription(arg), arg)
                 "tapc" -> tap(hasText(arg, substring = true) or hasContentDescription(arg, substring = true), arg)
@@ -77,8 +94,6 @@ class ScreenShots(private val name: String, private val steps: List<String>) {
                 }
                 else -> error("Unknown step: $line")
             }
-        }
-        scenario.close()
     }
 
     /** Lets network replies land and the screen redraw. The API is real, so this waits in real time. */
@@ -105,7 +120,7 @@ class ScreenShots(private val name: String, private val steps: List<String>) {
         val seen = compose.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()
             .flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }
             .distinct().take(60)
-        error("Not found: \"$text\". On screen: $seen")
+        throw StepMissed("not found: \"$text\". On screen: $seen")
     }
 
     /** One screen's worth, on the biggest scrolling area. */

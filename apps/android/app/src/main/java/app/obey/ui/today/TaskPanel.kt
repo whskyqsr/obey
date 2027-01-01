@@ -138,7 +138,8 @@ fun TaskPanel(
                 add(Triple(Icons.Outlined.History, "History", onHistory))
                 onPause?.let { add(Triple(Icons.Outlined.Pause, "Pause", it)) }
             }
-            app.obey.ui.kit.TileGrid(tiles.map { it.second }, MaterialTheme.typography.bodySmall) { i, m ->
+            val iconsOnly = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+            app.obey.ui.kit.TileGrid(tiles.map { if (iconsOnly) "" else it.second }, MaterialTheme.typography.bodySmall) { i, m ->
                 val (icon, label, run) = tiles[i]
                 PanelTile(icon, label, m, close(run))
             }
@@ -159,16 +160,18 @@ private fun PanelChip(label: String, onClick: () -> Unit) {
 @Composable
 private fun PanelTile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val phone = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
         color = c.surfaceContainerLowest,
         border = androidx.compose.foundation.BorderStroke(1.dp, c.outlineVariant),
-        modifier = modifier.height(68.dp),
+        modifier = modifier.height(if (phone) 56.dp else 68.dp),
     ) {
+        // Phones show the icon alone (Jake, Jan 1): five labels across were too tight. Its name is still read aloud.
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = c.primary, modifier = Modifier.size(22.dp))
-            Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
+            Icon(icon, if (phone) label else null, tint = c.primary, modifier = Modifier.size(22.dp))
+            if (!phone) Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false)
         }
     }
 }
