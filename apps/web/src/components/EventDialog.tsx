@@ -7,6 +7,8 @@ import { useRel } from "../lib/relationship";
 import { afterEvent } from "./RescheduleSheet";
 import { useAskWho } from "./CurfewStrip";
 import { createPortal } from "react-dom";
+import { isWarm } from "../lib/design";
+import { WarmPlanEditor } from "../screens/PlanEditorScreen";
 import { Button, Checkbox, Chip, Diamond, Dialog, Icon, SegmentedButtons, TextArea, TextField, cx, useSnackbar } from "./ui";
 
 /** "Sat, Oct 18, 7:00 – 11:00 PM", or the dates for an all-day plan (its end is the next midnight, so show the day before). */
@@ -29,8 +31,8 @@ export function eventOn(e: CalendarEvent, day: string) {
   return localDateOf(new Date(e.startsAt)) <= day && localDateOf(new Date(new Date(e.endsAt).getTime() - 1)) >= day;
 }
 
-type Every = NonNullable<CalendarEvent["repeat"]>["every"];
-type Draft = {
+export type Every = NonNullable<CalendarEvent["repeat"]>["every"];
+export type Draft = {
   title: string;
   allDay: boolean;
   withPartner: boolean;
@@ -45,9 +47,9 @@ type Draft = {
   applyTo: "one" | "following";
 };
 
-const EVERY: Record<Every, string> = { day: "Every day", week: "Every week", "2weeks": "Every 2 weeks", month: "Every month" };
+export const EVERY: Record<Every, string> = { day: "Every day", week: "Every week", "2weeks": "Every 2 weeks", month: "Every month" };
 /** How far a new repeat runs before they pick an end. */
-const DEFAULT_RUN: Record<Every, number> = { day: 13, week: 49, "2weeks": 98, month: 151 };
+export const DEFAULT_RUN: Record<Every, number> = { day: 13, week: 49, "2weeks": 98, month: 151 };
 
 /** "Every week until Fri, Dec 18". */
 export function repeatLine(r: { every: Every; until: string }) {
@@ -235,8 +237,9 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
   }
 
   if (!open) return null;
+  const Editor = isWarm ? WarmPlanEditor : PlanEditor;
   return (
-    <PlanEditor
+    <Editor
       draft={draft}
       set={set}
       title={current ? "Edit plan" : "New plan"}
@@ -256,14 +259,14 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
 type Slot = "day" | "start" | "end" | "from" | "until" | "repeat";
 
 /** "7:00" before "11:30 PM", "11 AM" before "1:00 PM": the first time drops its AM/PM when the second has the same. */
-function timePair(startIso: string, endIso: string) {
+export function timePair(startIso: string, endIso: string) {
   const a = fmtTime(startIso);
   const b = fmtTime(endIso);
   return a.slice(-2) === b.slice(-2) ? [a.slice(0, -3), b] : [a, b];
 }
 
 /** "today", "tomorrow", "Friday" within the week, else "Fri, Dec 4". */
-function dayWord(d: string) {
+export function dayWord(d: string) {
   if (d === today()) return "today";
   if (d === addDays(today(), 1)) return "tomorrow";
   if (d > today() && d < addDays(today(), 7)) return fmtDate(d, { weekday: "long" });
@@ -642,7 +645,7 @@ function PlanEditor({
  * A plan of mine that runs past one of my curfew nights: end it at curfew, or ask for that night's curfew to move to the
  * plan's end (sent once the plan is saved). Once a night is asked about, the plan shows it's waiting.
  */
-function useCurfewWarning(active: boolean, draft: Draft, current: CalendarEvent | null) {
+export function useCurfewWarning(active: boolean, draft: Draft, current: CalendarEvent | null) {
   const { rel, me, features } = useRel();
   const who = useAskWho();
   const curfewQ = useCurfew(rel.id, features.location);

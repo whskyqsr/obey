@@ -496,7 +496,72 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         (current == null || !current.pauseTasks || current.pauseStatus == "declined" || moved || current.withPartner != draft.withPartner)
     var choosingRepeat by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    app.obey.ui.common.FullScreenDialog(
+    val savePlan: () -> Unit = {
+        val ask = if (willAsk && n != null) n to askReason.trim().ifEmpty { null } else null
+        vm.save(current?.id, draft.toInput(current == null, current?.seriesId != null), ask, askWho, asksPause) { e ->
+            onChanged()
+            if (e.conflictIds.isEmpty()) onDismiss()
+            else {
+                // Stay open on the clashes, so they can be moved right away.
+                saved = e
+                editing = false
+            }
+        }
+    }
+    val closeEditor: () -> Unit = { if (current == null) onDismiss() else editing = false }
+    // Round 3 (board 049): a slide-up panel with the name, then chips for who, the day, the time and whether it repeats.
+    if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel(
+        title = if (current == null) "New plan" else "Edit plan",
+        onDismiss = closeEditor,
+        footer = {
+            if (n != null) app.obey.ui.kit.GhostButton("End at ${shortTime(n.dueAt)}", { endedAt = n.dueAt; draft = draft.copy(end = parseInstant(n.dueAt).local().toLocalDateTime()) })
+            val verb = if (current == null) "Add" else "Save"
+            app.obey.ui.kit.PrimaryButton(if (willAsk || asksPause) "$verb and ask $askWho" else verb, savePlan, enabled = draft.valid, busy = busy)
+        },
+    ) {
+        app.obey.ui.kit.TextInput(draft.title, { draft = draft.copy(title = it.take(80)) }, label = "What's the plan?", placeholder = "What's the plan?")
+        val d = draft.start.toLocalDate()
+        fun cap(w: String) = w.replaceFirstChar { it.uppercase() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (partner != null) app.obey.ui.kit.ToggleChip(if (draft.withPartner) "Us" else "Me", false, { draft = draft.copy(withPartner = !draft.withPartner) })
+            app.obey.ui.kit.ToggleChip(
+                when {
+                    !draft.allDay -> cap(dayWord(d))
+                    draft.startDay == draft.endDay -> cap(dayWord(draft.startDay))
+                    else -> "${formatDate(draft.startDay)} – ${formatDate(draft.endDay)}"
+                },
+                false,
+                { picking = if (draft.allDay) "startDay" else "startDate" },
+            )
+            if (!draft.allDay) {
+                val a = formatTime(draft.start.atZone(zone).iso())
+                val b = formatTime(draft.end.atZone(zone).iso())
+                app.obey.ui.kit.ToggleChip("${if (a.takeLast(2) == b.takeLast(2)) shortTime(draft.start.atZone(zone).iso()) else a} – $b", false, { picking = "startTime" })
+            }
+            if (current == null) app.obey.ui.kit.ToggleChip(draft.every?.let { EVERY[it] } ?: "Once", draft.every != null, { choosingRepeat = true })
+            // Plans made before per-task choices (Dec 21) may still skip everything; that can be switched off here.
+            if (draft.pause) app.obey.ui.kit.ToggleChip("Skip tasks during it", true, { draft = draft.copy(pause = false) })
+        }
+        app.obey.ui.kit.SwitchRows {
+            app.obey.ui.kit.SwitchRow("All day", draft.allDay, { on ->
+                draft = if (!on) draft.copy(allDay = false) else draft.copy(allDay = true, startDay = d, endDay = if (draft.endDay.isBefore(d)) d else draft.endDay)
+            })
+        }
+        if (!draft.allDay) TextButton(onClick = { picking = "endTime" }) { Text("Ends ${formatTime(draft.end.atZone(zone).iso())}${if (draft.end.toLocalDate().isAfter(d)) " the next day" else ""}", color = c.primary) }
+        when {
+            !onCurfew || draft.allDay -> {}
+            pending != null -> WaitingOn(askWho, pending)
+            n != null -> {
+                CurfewNotice(n, draft.end.atZone(zone).toInstant(), canAsk, askWho)
+                if (canAsk) app.obey.ui.kit.Field("Why, for $askWho (optional)") { app.obey.ui.kit.TextInput(askReason, { askReason = it.take(280) }, label = "Why") }
+            }
+            endedAt?.let { parseInstant(it).local().toLocalDateTime() == draft.end } == true -> EndsAtCurfew(endedAt!!)
+        }
+        if (current?.seriesId != null) app.obey.ui.kit.Field("Change") {
+            app.obey.ui.kit.Chips(draft.following, listOf(false to "This one", true to "This and later ones"), { draft = draft.copy(following = it) })
+        }
+        app.obey.ui.kit.Field("Note") { app.obey.ui.kit.TextInput(draft.note, { draft = draft.copy(note = it.take(2000)) }, label = "Note", lines = 2) }
+    } else app.obey.ui.common.FullScreenDialog(
         onDismissRequest = { if (current == null) onDismiss() else editing = false },
     ) {
         androidx.compose.material3.Scaffold(
@@ -522,18 +587,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     Button(
                         enabled = draft.valid && !busy,
                         modifier = Modifier.weight(1.3f).height(48.dp),
-                        onClick = {
-                            val ask = if (willAsk && n != null) n to askReason.trim().ifEmpty { null } else null
-                            vm.save(current?.id, draft.toInput(current == null, current?.seriesId != null), ask, askWho, asksPause) { e ->
-                                onChanged()
-                                if (e.conflictIds.isEmpty()) onDismiss()
-                                else {
-                                    // Stay open on the clashes, so they can be moved right away.
-                                    saved = e
-                                    editing = false
-                                }
-                            }
-                        },
+                        onClick = savePlan,
                     ) { Text(if (willAsk || asksPause) "Save and ask $askWho" else "Save", maxLines = 1) }
                 }
             },

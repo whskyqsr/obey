@@ -650,7 +650,7 @@ function WarmWeek({
                 className="block px-4 pt-2 text-left text-meta font-semibold"
                 style={{ color: `var(--md-${planTone(long, rel).rule.replace("border-", "")})` }}
               >
-                {long.title} · {fmtDate(localDateOf(new Date(long.startsAt)), { weekday: "short" })}–{fmtDate(lastDay(long), { weekday: "short" })}
+                {long.title} · {planSpan(localDateOf(new Date(long.startsAt)), lastDay(long), d, days[days.length - 1]!)}
               </button>
             )}
             <button
@@ -697,4 +697,14 @@ function WarmWeek({
       })}
     </div>
   );
+}
+
+/**
+ * The words after a long plan's name on the phone week: "since Wed, Dec 23" when it began before the week shows it,
+ * "until Tue, Jan 5" when it runs past it, else its days ("Wed–Fri").
+ */
+function planSpan(first: string, last: string, shownFrom: string, shownTo: string) {
+  if (first < shownFrom) return `since ${fmtDate(first)}`;
+  if (last > shownTo) return `until ${fmtDate(last)}`;
+  return first === last ? fmtDate(first, { weekday: "short" }) : `${fmtDate(first, { weekday: "short" })}–${fmtDate(last, { weekday: "short" })}`;
 }
