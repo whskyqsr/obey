@@ -121,7 +121,7 @@ function PastLock({ l }: { l: ChastityLock }) {
 }
 
 /** One lock, from the side of whoever is looking. */
-function Lock({ l, events, showWho }: { l: ChastityLock; events: ChastityEvent[]; showWho: boolean }) {
+export function Lock({ l, events, showWho }: { l: ChastityLock; events: ChastityEvent[]; showWho: boolean }) {
   const { rel, me, memberName } = useRel();
   const readOnly = useReadOnly();
   const now = useNow();

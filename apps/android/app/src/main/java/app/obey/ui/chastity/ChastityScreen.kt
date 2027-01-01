@@ -175,9 +175,9 @@ fun ChastityTodayCard(session: Session, onOpen: () -> Unit = {}, vm: ChastityVie
     val mine = v.open.filter { it.wearerId == session.userId || it.keyholderId == session.userId }
     if (mine.isEmpty()) return
     if (app.obey.ui.theme.Design.warm) {
-        // Round 3: each lock is a kit row in a card, opening the Chastity page; an ask to lock up stays its own card.
+        // Round 3: each lock is a kit row in a card, opening the Chastity page; an ask to lock up is drawn as on the Chastity page.
         Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            mine.filter { it.status == "pending" }.forEach { l -> Box(Modifier.padding(horizontal = app.obey.ui.kit.PageGutter)) { LockCard(l, v.events, session, busy, vm, page = false) } }
+            mine.filter { it.status == "pending" }.forEach { l -> WarmLock(l, v.events, session, busy, vm, showWho = false) }
             val locked = mine.filter { it.status != "pending" }
             if (locked.isNotEmpty()) app.obey.ui.kit.Rows {
                 locked.forEachIndexed { i, l ->

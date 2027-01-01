@@ -8,6 +8,7 @@ import { shrinkPhoto } from "./Proof";
 import { Button, Chip, Diamond, Dialog, Spinner, Switch, TextField, cx, useSnackbar } from "./ui";
 import { ListRow, Rows } from "./kit";
 import { isWarm } from "../lib/design";
+import { Lock } from "../screens/ChastityScreen";
 
 export const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -608,7 +609,15 @@ export function ChastityToday() {
     <div className={cx("flex flex-col px-4 md:px-6", isWarm ? "gap-3 pb-4" : "gap-4 pb-6")}>
       {mine.map((l) => {
         const wearer = l.wearerId === me.user.id;
-        if (l.status === "pending") return <LockCard key={l.id} l={l} events={view.data.events} />;
+        if (l.status === "pending")
+          // Round 3 draws an ask to lock up as on the Chastity page; its groups bring their own margin.
+          return isWarm ? (
+            <div key={l.id} className="-mx-4 md:-mx-6">
+              <Lock l={l} events={view.data.events} showWho={false} />
+            </div>
+          ) : (
+            <LockCard key={l.id} l={l} events={view.data.events} />
+          );
         const t = lockLines(l, now, memberName(l.wearerId));
         const asks = view.data.events.filter((e) => e.lockId === l.id && e.status === "pending" && (e.kind === "break" || e.kind === "release_ask"));
         return (
