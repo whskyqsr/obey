@@ -397,6 +397,8 @@ fun TaskDetailScreen(
                                     onCountHold = if (o.canCount(mine, canManage)) ({ counting = o }) else null,
                                 )
                             },
+                            // Not in a card, so the row keeps the page's margin on both sides.
+                            modifier = Modifier.padding(horizontal = 16.dp),
                         )
                         if (o.isRitual && o.status == OccurrenceStatus.Pending) app.obey.ui.today.StepList(o, Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp))
                         o.journalNoteId?.let { id ->

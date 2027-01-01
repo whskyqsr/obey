@@ -373,7 +373,8 @@ private fun LazyListScope.dayItems(
     items(long, key = { "pl-$day-${it.id}" }) { planChip(it, day) }
     val rows: List<Pair<Instant, Any>> = (timed.map { parseInstant(it.startsAt) to it } + occs.map { parseInstant(it.dueAt) to it }).sortedBy { it.first }
     items(rows, key = { (_, v) -> if (v is CalendarEvent) "pt-$day-${v.id}" else (v as Occurrence).id }) { (_, v) ->
-        if (v is CalendarEvent) planRow(v, day) else occurrenceRow(v as Occurrence)
+        // The month's open day isn't in a card: its tasks keep the page margin, lined up with the plans and "All month" (Jake, Jan 1 2027).
+        if (v is CalendarEvent) planRow(v, day) else androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp)) { occurrenceRow(v as Occurrence) }
     }
 }
 
