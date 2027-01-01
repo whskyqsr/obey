@@ -436,10 +436,11 @@ private fun WarmAskPanel(kind: String, l: ChastityLock, kh: String, busy: Boolea
     var minutes by remember { mutableStateOf(20) }
     var note by remember { mutableStateOf("") }
     val isBreak = kind == "break"
+    val dirty = app.obey.ui.kit.rememberDirty(minutes, note)
     Panel(
         if (isBreak) "Ask for a break" else "Ask to be released",
         onDismiss,
-        footer = { PrimaryButton("Ask $kh", { onAsk(if (isBreak) minutes else null, note) }, busy = busy) },
+        footer = { PrimaryButton("Ask $kh", { onAsk(if (isBreak) minutes else null, note) }, busy = busy) }, dirty = dirty,
     ) {
         if (isBreak) {
             Field("How long", hint = "The lock's clock keeps running. When the break is over, you relock${if (l.keyMode == "keybox") " and seal a new code" else ""}.") {
@@ -455,10 +456,11 @@ private fun WarmTimePanel(busy: Boolean, onDismiss: () -> Unit, onSave: (Int, St
     var add by remember { mutableStateOf(true) }
     var minutes by remember { mutableStateOf(1440) }
     var note by remember { mutableStateOf("") }
+    val dirty = app.obey.ui.kit.rememberDirty(add, minutes, note)
     Panel(
         "Add or take off time",
         onDismiss,
-        footer = { PrimaryButton("${if (add) "Add" else "Take off"} ${fmtMinutes(minutes)}", { onSave((if (add) 1 else -1) * minutes, note) }, busy = busy) },
+        footer = { PrimaryButton("${if (add) "Add" else "Take off"} ${fmtMinutes(minutes)}", { onSave((if (add) 1 else -1) * minutes, note) }, busy = busy) }, dirty = dirty,
     ) {
         Chips(add, listOf(true to "Add", false to "Take off")) { add = it }
         Field("How much") { Chips(minutes, TIME_CHOICES.map { it to fmtMinutes(it) }) { minutes = it } }
@@ -495,6 +497,7 @@ private fun WarmStartPanel(wearers: List<Member>, busy: Boolean, onDismiss: () -
         else -> length
     }
     val valid = minutes == null || minutes in 15..90 * 1440
+    val dirty = app.obey.ui.kit.rememberDirty(wearerId, length, custom, hide, keybox)
     Panel(
         "Start a lock",
         onDismiss,
@@ -502,7 +505,7 @@ private fun WarmStartPanel(wearers: List<Member>, busy: Boolean, onDismiss: () -
             PrimaryButton("Ask $name to lock", {
                 onStart(ChastityLockInput(wearerId, minutes, minutes != null && hide, if (keybox) "keybox" else "keyholder"), name)
             }, enabled = valid, busy = busy)
-        },
+        }, dirty = dirty,
     ) {
         if (wearers.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -295,10 +295,11 @@ private fun WarmEditPanel(kit: Kit, onDismiss: () -> Unit, onSave: (String, Stri
     var description by rememberSaveable { mutableStateOf(kit.description) }
     var keep by remember { mutableStateOf(kit.items.map { it.key }.toSet()) }
     val items = sorted(kit.items)
+    val dirty = app.obey.ui.kit.rememberDirty(title, description, keep)
     Panel(
         "Edit kit",
         onDismiss = onDismiss,
-        footer = { PrimaryButton("Save", { onSave(title.trim(), description.trim(), keep.toList()) }, enabled = title.isNotBlank() && keep.isNotEmpty()) },
+        footer = { PrimaryButton("Save", { onSave(title.trim(), description.trim(), keep.toList()) }, enabled = title.isNotBlank() && keep.isNotEmpty()) }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Field("Name") { TextInput(title, { title = it.take(60) }, "Name") }

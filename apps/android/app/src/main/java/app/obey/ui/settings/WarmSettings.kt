@@ -281,6 +281,7 @@ private fun QuietPanel(s: Session, vm: SettingsViewModel, onDismiss: () -> Unit)
     var end by remember { mutableStateOf(saved?.end ?: "07:00") }
     var picking by remember { mutableStateOf<String?>(null) }
     val fmt = { t: String -> LocalTime.parse(t).format(DateTimeFormatter.ofPattern("h:mm a")) }
+    val dirty = app.obey.ui.kit.rememberDirty(on, start, end)
     Panel(
         "Quiet hours",
         onDismiss = onDismiss,
@@ -289,7 +290,7 @@ private fun QuietPanel(s: Session, vm: SettingsViewModel, onDismiss: () -> Unit)
                 if (on) vm.setQuietHours(start, end) else if (saved != null) vm.setQuietHours(null, null)
                 onDismiss()
             })
-        },
+        }, dirty = dirty,
     ) {
         SwitchRows { SwitchRow("Quiet hours", checked = on, onChange = { on = it }, sub = "No sound or vibration") }
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

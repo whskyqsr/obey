@@ -494,9 +494,10 @@ private fun WarmTogether(s: MonthSummary, session: Session, vm: MonthReviewViewM
 private fun WarmFocusPanel(month: String, focus: MonthFocus?, tasks: List<Task>, busy: Boolean, onDismiss: () -> Unit, onSave: (String, List<String>) -> Unit) {
     var goal by remember { mutableStateOf(focus?.goal.orEmpty()) }
     var picked by remember { mutableStateOf(focus?.taskIds.orEmpty()) }
+    val dirty = app.obey.ui.kit.rememberDirty(goal, picked)
     Panel("${monthName(month)}'s focus", onDismiss = onDismiss, footer = {
         PrimaryButton("Save", { onSave(goal, picked) }, enabled = goal.isNotBlank(), busy = busy)
-    }) {
+    }, dirty = dirty) {
         Field("Focus") { TextInput(goal, { goal = it.take(200) }, "Focus", placeholder = "Be on time without being reminded") }
         if (tasks.isNotEmpty()) Field("Tasks that count towards it") {
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -507,9 +507,10 @@ fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs"
     replying?.let { a ->
         var text by remember { mutableStateOf("") }
         val name = s.relationship?.members?.firstOrNull { it.userId == a.userId }?.displayName ?: ""
+        val dirty = app.obey.ui.kit.rememberDirty(text)
         Panel("Reply to $name", onDismiss = { replying = null }, footer = {
             PrimaryButton("Send", enabled = text.isNotBlank(), onClick = { vm.reply(a.id, text) { replying = null } })
-        }) { TextInput(text, { if (it.length <= 300) text = it }, "Reply", lines = 3) }
+        }, dirty = dirty) { TextInput(text, { if (it.length <= 300) text = it }, "Reply", lines = 3) }
     }
 }
 

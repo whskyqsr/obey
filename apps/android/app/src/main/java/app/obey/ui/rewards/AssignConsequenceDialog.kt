@@ -54,10 +54,11 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
         )
     }
     // Round 3 (board 069): a Panel built from the kit.
+    val dirty = app.obey.ui.kit.rememberDirty(assigneeId, date, anyTime, time, reason, approval)
     app.obey.ui.kit.Panel(
         title = "Assign “${consequence.title}”",
         onDismiss = onDismiss,
-        footer = { app.obey.ui.kit.PrimaryButton("Assign", onClick = assign) },
+        footer = { app.obey.ui.kit.PrimaryButton("Assign", onClick = assign) }, dirty = dirty,
     ) {
         app.obey.ui.kit.TextInput(reason, { reason = it.take(2000) }, label = "Why", lines = 2, placeholder = "Optional")
         if (lockTime != null) {

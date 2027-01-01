@@ -258,7 +258,8 @@ internal fun WarmItemStep(
 @Composable
 internal fun WarmNotePanel(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var note by remember { mutableStateOf(initial) }
-    Panel(title, onDismiss, footer = { PrimaryButton("Save", { onSave(note.trim()) }) }) {
+    val dirty = app.obey.ui.kit.rememberDirty(note)
+    Panel(title, onDismiss, footer = { PrimaryButton("Save", { onSave(note.trim()) }) }, dirty = dirty) {
         Field("Note") { TextInput(note, { note = it.take(500) }, "Note", lines = 2, placeholder = "Only soft ones, and not for long") }
     }
 }
@@ -268,7 +269,8 @@ internal fun WarmNotePanel(title: String, initial: String, onDismiss: () -> Unit
 internal fun WarmAddPanel(busy: Boolean, onDismiss: () -> Unit, onAdd: (category: String, title: String) -> Unit) {
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(LIMIT_CATEGORIES.last()) }
-    Panel("Add your own", onDismiss, footer = { PrimaryButton("Add", { onAdd(category, title.trim()) }, enabled = title.isNotBlank() && !busy) }) {
+    val dirty = app.obey.ui.kit.rememberDirty(title, category)
+    Panel("Add your own", onDismiss, footer = { PrimaryButton("Add", { onAdd(category, title.trim()) }, enabled = title.isNotBlank() && !busy) }, dirty = dirty) {
         Field("What") { TextInput(title, { title = it.take(80) }, "What") }
         Field("Category") {
             Rows(inset = false) {

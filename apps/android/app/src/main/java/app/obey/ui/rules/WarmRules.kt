@@ -212,13 +212,14 @@ private fun RuleEditorPanel(rule: Rule?, defaultCategory: String, onDismiss: () 
     var body by remember(rule) { mutableStateOf(rule?.bodyMd.orEmpty()) }
     var category by remember(rule) { mutableStateOf(rule?.category ?: defaultCategory) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val dirty = app.obey.ui.kit.rememberDirty(title, body, category)
     Panel(
         if (rule == null) "New rule" else "Edit rule",
         onDismiss,
         footer = {
             PrimaryButton("Save", { onSave(RuleInput(title.trim(), body, category.trim().ifEmpty { null })) }, enabled = title.isNotBlank())
             if (rule != null) TextAction("Delete this rule", { confirmDelete = true }, danger = true)
-        },
+        }, dirty = dirty,
     ) {
         Field("Rule") { TextInput(title, { title = it.take(200) }, "Rule") }
         Field("Details") { TextInput(body, { body = it.take(5000) }, "Details", lines = 3, placeholder = "Optional") }

@@ -409,7 +409,8 @@ private fun WarmAgreePanel(v: AgreementVersion, current: AgreementVersion?, last
 @Composable
 private fun WarmAskPanel(by: String, current: AgreementVersion?, busy: Boolean, onDismiss: () -> Unit, onSend: (String) -> Unit) {
     var note by remember { mutableStateOf("") }
-    Panel("Ask for changes", onDismiss, footer = { PrimaryButton("Send", { onSend(note.trim()) }, enabled = note.isNotBlank(), busy = busy) }) {
+    val dirty = app.obey.ui.kit.rememberDirty(note)
+    Panel("Ask for changes", onDismiss, footer = { PrimaryButton("Send", { onSend(note.trim()) }, enabled = note.isNotBlank(), busy = busy) }, dirty = dirty) {
         Field("To $by", hint = current?.let { "Version ${it.number} stays in force meanwhile" }) { TextInput(note, { note = it.take(1000) }, "To $by", lines = 4) }
     }
 }
@@ -638,13 +639,14 @@ private fun WarmSectionPanel(s: DraftSection, canRemove: Boolean, onDismiss: () 
     var title by remember { mutableStateOf(s.title) }
     var body by remember { mutableStateOf(s.body) }
     var noteId by remember { mutableStateOf(s.noteId) }
+    val dirty = app.obey.ui.kit.rememberDirty(title, body, noteId)
     Panel(
         if (s.kind == "text") "Section" else s.title,
         onDismiss,
         footer = {
             PrimaryButton("Save", { onSave(s.copy(title = title, body = body, noteId = noteId)) }, enabled = title.isNotBlank())
             if (canRemove) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Remove section", onRemove, danger = true) }
-        },
+        }, dirty = dirty,
     ) {
         Field("Title") { TextInput(title, { title = it.take(80) }, "Title") }
         if (s.kind == "text") {
