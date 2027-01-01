@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { Relationship } from "../api/types";
-import { ROLE_LABEL, relTitle, useRel } from "../lib/relationship";
+import { ROLE_LABEL, pastDynamics, relTitle, useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { ListRow, Panel, Rows } from "./kit";
 import { Avatar } from "./Avatar";
 import { Icon, cx } from "./ui";
 
@@ -120,6 +122,8 @@ export function DynamicSwitcher({
   }, [open, inline]);
   const name = label(rel, me.user.id);
   const toggle = () => {
+    // Round 3's phone header always opens the list (board 109): it also holds Join or start another and Past dynamics.
+    if (isWarm && chip) return setOpen(true);
     if (!many) return void navigate({ to: "/dynamic" });
     const r = ref.current?.getBoundingClientRect();
     if (r) setAt({ top: r.top, left: r.right + 8 });
@@ -144,7 +148,7 @@ export function DynamicSwitcher({
         <button type="button" onClick={toggle} aria-expanded={many ? open : undefined} className="state-layer flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-left">
           <DynamicMark rel={rel} size={36} />
           <span className="truncate text-body-large text-on-surface-variant">{chipLabel(rel, me.user.id)}</span>
-          {many && <Icon name="expand_more" size={18} className="text-on-surface-variant" />}
+          {(many || isWarm) && <Icon name="expand_more" size={18} className="text-on-surface-variant" />}
         </button>
       ) : compact ? (
         <button type="button" onClick={toggle} title={name} aria-expanded={many ? open : undefined} className="state-layer relative rounded-2xl p-1">
@@ -165,7 +169,9 @@ export function DynamicSwitcher({
           {many && <Icon name={inline && open ? "expand_less" : "unfold_more"} className="text-on-surface-variant" />}
         </button>
       )}
-      {open &&
+      {open && isWarm && chip ? (
+        <WarmDynamicsPanel onClose={() => setOpen(false)} />
+      ) : open &&
         (inline ? (
           <div className="mt-1 mb-2 rounded-3xl bg-surface-container p-1.5">
             <DynamicList onPick={() => (setOpen(false), onSwitched?.())} />
@@ -179,5 +185,41 @@ export function DynamicSwitcher({
           </div>
         ))}
     </div>
+  );
+}
+
+/** Round 3 (board 109): every live dynamic, the current one ticked (tap it for Your dynamic), then joining and past ones. */
+export function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
+  const { me, rel, select } = useRel();
+  const navigate = useNavigate();
+  const past = pastDynamics(me);
+  const go = (to: "/" | "/dynamic" | "/onboarding" | "/settings/past") => (onClose(), void navigate({ to: to as "/" }));
+  return (
+    <Panel open onClose={onClose} title="Your dynamics">
+      <Rows>
+        {me.relationships
+          .filter((r) => !r.endedAt || r.id === rel.id)
+          .sort((a, b) => Number(b.id === rel.id) - Number(a.id === rel.id))
+          .map((r) => {
+            const self = r.members.find((m) => m.userId === me.user.id);
+            return (
+              <ListRow
+                key={r.id}
+                lead={<DynamicMark rel={r} size={32} />}
+                title={relTitle(r, me.user.id)}
+                sub={r.endedAt ? "Ended" : r.members.length === 1 ? "On your own" : self ? ROLE_LABEL[self.role] : undefined}
+                trailing={r.id === rel.id ? <Icon name="check" size={20} className="text-primary" /> : <span />}
+                onClick={() => {
+                  if (r.id === rel.id) return go("/dynamic");
+                  select(r.id);
+                  go("/");
+                }}
+              />
+            );
+          })}
+        <ListRow lead={<Icon name="add" size={22} className="text-primary" />} title="Join or start another" trailing={<span />} onClick={() => go("/onboarding")} />
+        {past.length > 0 && <ListRow title="Past dynamics" sub={String(past.length)} onClick={() => go("/settings/past")} />}
+      </Rows>
+    </Panel>
   );
 }

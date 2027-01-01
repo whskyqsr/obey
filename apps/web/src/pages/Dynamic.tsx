@@ -17,6 +17,7 @@ import { inviteLink } from "../lib/invite";
 import { ROLE_LABEL, isCollared, relTitle, useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
 import { aiAccessState } from "./AiAccess";
+import { DynamicScreen, HowItWorksScreen } from "../screens/DynamicScreen";
 
 export const FEATURE_ROWS: { key: keyof Features; label: string; help: string }[] = [
   { key: "points", label: "Points and rewards", help: "Tasks earn points that can be spent on rewards." },
@@ -167,6 +168,10 @@ export function Row({
 
 /** Everything about the relationship itself: who's in it, inviting and how it works. */
 export function DynamicPage() {
+  return isWarm ? <DynamicScreen /> : <LettersDynamicPage />;
+}
+
+function LettersDynamicPage() {
   const { me, rel, isDom: dom, memberName } = useRel();
   // Nothing in an ended dynamic can change, so nobody gets the controls.
   const isDom = dom && rel.endedAt === null;
@@ -752,6 +757,10 @@ function anytimeTimes(current: string) {
 }
 
 export function HowItWorksPage() {
+  return isWarm ? <HowItWorksScreen /> : <LettersHowItWorksPage />;
+}
+
+function LettersHowItWorksPage() {
   const { rel, me, isDom: dom, memberName } = useRel();
   const isDom = dom && rel.endedAt === null;
   const navigate = useNavigate();

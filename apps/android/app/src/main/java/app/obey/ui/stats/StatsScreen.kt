@@ -156,6 +156,7 @@ private fun pct(rate: Double) = "${(rate * 100).roundToInt()}%"
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StatsScreen(onOpenSettings: () -> Unit, onOpenTask: (String) -> Unit, onOpenCurfew: () -> Unit, onOpenReview: () -> Unit, vm: StatsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmStatsScreen(onOpenTask, onOpenCurfew, onOpenReview, vm)
     LaunchedEffect(Unit) {
         vm.load()
         vm.loadReview()

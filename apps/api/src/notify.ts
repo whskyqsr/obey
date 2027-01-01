@@ -59,6 +59,7 @@ const CATEGORY: Record<string, NotifyCategory> = {
   reward_honored: "rewards",
   delay_used: "requests",
   month_review_open: "reminders",
+  mood_checkin: "reminders",
   month_review: "comments",
 };
 export const categoryOf = (type: string | undefined): NotifyCategory | null => (type ? (CATEGORY[type] ?? null) : null);

@@ -41,6 +41,7 @@ import app.obey.ui.settings.SettingsViewModel
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun RelationshipSetupScreen(vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmFirstSetupScreen(vm)
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }

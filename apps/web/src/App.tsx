@@ -10,6 +10,8 @@ import { RelationshipProvider, pastDynamics } from "./lib/relationship";
 import { pendingInvite } from "./lib/invite";
 import { AcceptInvite } from "./pages/AcceptInvite";
 import { Onboarding } from "./pages/Onboarding";
+import { FirstSetupScreen } from "./screens/SetupCard";
+import { isWarm } from "./lib/design";
 import { SignInPage } from "./pages/SignIn";
 import { VerifyEmailPage } from "./pages/VerifyEmail";
 import { ConfirmEmailPage } from "./pages/ConfirmEmail";
@@ -64,10 +66,10 @@ function SignedIn() {
         )}
       </div>
     );
-  if (invite) return <AcceptInvite code={invite} onDone={() => setInvite(null)} />;
+  if (invite) return <AcceptInvite code={invite} me={me.data.user} onDone={() => setInvite(null)} />;
   return (
     // With no live dynamic, start or join one; ended ones stay reachable from there.
-    <RelationshipProvider me={me.data} fallback={(openPast) => <Onboarding past={pastDynamics(me.data!)} me={me.data!} onOpenPast={openPast} />}>
+    <RelationshipProvider me={me.data} fallback={(openPast) => (isWarm ? <FirstSetupScreen me={me.data!} past={pastDynamics(me.data!)} onOpenPast={openPast} /> : <Onboarding past={pastDynamics(me.data!)} me={me.data!} onOpenPast={openPast} />)}>
       <RouterProvider router={router} />
     </RelationshipProvider>
   );

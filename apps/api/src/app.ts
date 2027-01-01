@@ -29,6 +29,7 @@ import { kitRoutes } from "./routes/kits.js";
 import { chastityRoutes } from "./routes/chastity.js";
 import { roleSwapRoutes } from "./routes/roleSwaps.js";
 import { pauseRoutes } from "./routes/pauses.js";
+import { moodCheckinRoutes, moodReplyRoutes } from "./routes/moodCheckins.js";
 import { updateRoutes } from "./routes/updates.js";
 import { verificationRoutes } from "./routes/verification.js";
 import { eventRoutes } from "./routes/events.js";
@@ -188,6 +189,8 @@ export function buildApp(deps: Deps) {
   app.register(kitRoutes(deps));
   app.register(roleSwapRoutes(deps));
   app.register(pauseRoutes(deps));
+  app.register(moodCheckinRoutes(deps));
+  app.register(moodReplyRoutes(deps));
   app.register(updateRoutes(deps));
   app.register(chastityRoutes(deps));
   app.register(verificationRoutes(deps));

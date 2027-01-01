@@ -2,6 +2,10 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey 
 import { api, apiObjectUrl } from "./client";
 import { localPlan } from "../lib/dates";
 import type {
+  MoodCheckin,
+  MoodCheckins,
+  MoodCheckinSetting,
+  MoodCheckinSettingInput,
   ApplyKitResult,
   ChastityEvent,
   ChastityLock,
@@ -134,6 +138,39 @@ export function useStreaks(rel: string) {
 export function useMoods(rel: string, days: number) {
   return useQuery({ queryKey: ["rel", rel, "moods", days], queryFn: () => api<MoodEntry[]>(`/relationships/${rel}/moods?days=${days}`), staleTime: 60_000 });
 }
+
+// ---- Mood check-ins (round 3)
+
+export function useMoodCheckins(rel: string, days = 30) {
+  return useQuery({
+    queryKey: ["rel", rel, "mood-checkins", days],
+    queryFn: () => api<MoodCheckins>(`/relationships/${rel}/mood-checkins?days=${days}`),
+    staleTime: 30_000,
+  });
+}
+
+function useMoodMutation<T>(rel: string, fn: (v: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["rel", rel, "mood-checkins"] });
+      void qc.invalidateQueries({ queryKey: ["rel", rel, "moods"] });
+    },
+  });
+}
+
+export const useSetMoodCheckin = (rel: string) =>
+  useMoodMutation(rel, ({ userId, ...body }: MoodCheckinSettingInput & { userId: string }) =>
+    api<MoodCheckinSetting>(`/relationships/${rel}/mood-checkins/settings/${userId}`, { method: "PUT", body }),
+  );
+export const useAnswerMood = (rel: string) =>
+  useMoodMutation(rel, (body: { mood: number; energy: number | null; note: string | null; slot?: string | null }) =>
+    api<MoodCheckin>(`/relationships/${rel}/mood-checkins`, { method: "POST", body: { ...body, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
+  );
+export const useMoodCheckinSeen = (rel: string) => useMoodMutation(rel, (id: string) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/seen`, { method: "POST" }));
+export const useMoodReply = (rel: string) =>
+  useMoodMutation(rel, ({ id, text }: { id: string; text: string }) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/reply`, { method: "POST", body: { text } }));
 
 /** Stats over the last `days` days, or over a calendar `month` ("2026-10") when one is given. */
 export function useStats(rel: string, days: number, userId: string | null, month?: string) {
@@ -1253,7 +1290,7 @@ export function useEndRoleSwap(rel: string) {
 /** Pauses the dynamic (a Dominant) or asks to (a submissive). */
 export function useStartPause(rel: string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: () => api<DynamicPause>(`/relationships/${rel}/pause`, { method: "POST" }), onSuccess: () => qc.invalidateQueries() });
+  return useMutation({ mutationFn: (reason?: string | null) => api<DynamicPause>(`/relationships/${rel}/pause`, { method: "POST", body: { reason: reason?.trim() || null } }), onSuccess: () => qc.invalidateQueries() });
 }
 
 /** A Dominant agrees to a submissive's ask. */

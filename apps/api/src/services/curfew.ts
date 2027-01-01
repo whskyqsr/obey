@@ -167,6 +167,15 @@ async function nightsBetween(db: Tx, relationshipId: string, from: Date, to: Dat
     .orderBy(desc(occurrences.dueAt));
 }
 
+/** The last seven nights that have started, oldest first: kept, broken, excused or still under way. */
+export async function recentNights(db: Tx, relationshipId: string, now: Date): Promise<{ dueAt: string; status: Occurrence["status"] }[]> {
+  const rows = await nightsBetween(db, relationshipId, new Date(now.getTime() - 7 * 86_400_000), now);
+  return rows
+    .slice(0, 7)
+    .reverse()
+    .map(({ occ }) => ({ dueAt: occ.dueAt.toISOString(), status: occ.status }));
+}
+
 /** The night Today shows: one about to start or under way, else a broken one nobody has settled yet. */
 export async function curfewNightNow(db: Tx, relationshipId: string, now: Date, viewerId?: string): Promise<CurfewNight | null> {
   const rows = await nightsBetween(db, relationshipId, new Date(now.getTime() - BROKEN_SHOWS_HOURS * 3_600_000), new Date(now.getTime() + CURFEW_TAP_LEAD_MINUTES * 60_000));

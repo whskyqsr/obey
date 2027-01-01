@@ -62,6 +62,9 @@ class ObeyMessagingService : FirebaseMessagingService() {
         ) return
 
         // The API links every push to what it's about (the task that was done, the plan that was added), as a web path.
+        // A mood check-in asks with its own buttons and answers without opening the app.
+        if (message.data["type"] == "mood_checkin") return MoodCheckinNotification.show(this, message.data, appIcons)
+
         val url = message.data["url"]
         // Single top: an app already open takes the link in onNewIntent. Clear top alone rebuilt the activity, and the
         // old one, still closing, took the link and left the new one on Today.

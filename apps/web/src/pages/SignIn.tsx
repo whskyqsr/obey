@@ -1,3 +1,5 @@
+import { isWarm } from "../lib/design";
+import { SignInScreen } from "../screens/SignInScreen";
 import { useState } from "react";
 import { FIREBASE_ENABLED, API_URL } from "../env";
 import { UUID_RE, authErrorMessage, createAccount, signInDev, signInWithEmail, signInWithGoogle } from "../auth/session";
@@ -6,6 +8,10 @@ import { Button, Icon, TextField } from "../components/ui";
 import { pendingInvite } from "../lib/invite";
 
 export function SignInPage() {
+  return isWarm ? <SignInScreen /> : <LettersSignInPage />;
+}
+
+function LettersSignInPage() {
   const [uid, setUid] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

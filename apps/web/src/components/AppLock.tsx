@@ -1,3 +1,4 @@
+import { isWarm } from "../lib/design";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { signOut } from "../auth/session";
 import { checkPin, clearPin, setLockAfter, setPin, useLockConfig } from "../lib/appLock";
@@ -64,6 +65,7 @@ function LockScreen({ uid, onUnlock }: { uid: string; onUnlock(): void }) {
     setPinText((p) => (p.length < 8 ? p + d : p));
   };
 
+  if (isWarm) return <WarmLockScreen pin={pin} waiting={waiting} error={waiting ? `Too many tries. Wait ${Math.ceil((waitUntil - now) / 1000)} s.` : error} press={press} submit={submit} erase={() => setPinText((p) => p.slice(0, -1))} uid={uid} />;
   // Mockup 39: a diamond per digit (four, or more once a longer PIN is typed), then a keypad of serif numbers.
   const dots = Math.max(4, pin.length);
   return (
@@ -219,5 +221,59 @@ function PinDialog({ open, onClose, onSave }: { open: boolean; onClose(): void; 
         />
       </div>
     </Dialog>
+  );
+}
+
+/** Board 010: "Enter your PIN", a dot per digit, round keys, and Forgot PIN. Four digits or Enter unlocks. */
+function WarmLockScreen({ pin, waiting, error, press, submit, erase, uid }: { pin: string; waiting: boolean; error: string; press(d: string): void; submit(v: string): Promise<void>; erase(): void; uid: string }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === "Backspace") erase();
+      else if (e.key === "Enter") void submit(pin);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [pin, press, erase, submit]);
+  const dots = Math.max(4, pin.length);
+  const key = "state-layer flex size-[72px] items-center justify-center rounded-full bg-surface-container-high text-headline-small text-on-surface";
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-surface p-6">
+      <div className="flex flex-col items-center gap-5">
+        <h1 className="text-title-large text-on-surface">Enter your PIN</h1>
+        <div className="flex gap-4" aria-label={`${pin.length} digits entered`}>
+          {Array.from({ length: dots }, (_, i) => (
+            <span key={i} className={cx("size-3.5 rounded-full border-2 border-on-surface", i < pin.length && "bg-on-surface")} />
+          ))}
+        </div>
+        <div className="h-5 text-row-sub text-error">{error}</div>
+      </div>
+      <div className="grid grid-cols-3 gap-x-6 gap-y-4">
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
+          <button key={d} type="button" disabled={waiting} onClick={() => press(d)} className={key}>
+            {d}
+          </button>
+        ))}
+        <button type="button" aria-label="Unlock" disabled={pin.length < 4 || waiting} onClick={() => void submit(pin)} className={cx(key, "bg-transparent disabled:opacity-0")}>
+          <Icon name="arrow_forward" size={26} />
+        </button>
+        <button type="button" disabled={waiting} onClick={() => press("0")} className={key}>
+          0
+        </button>
+        <button type="button" aria-label="Delete" onClick={erase} className={key}>
+          <Icon name="backspace" size={26} />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          clearPin(uid);
+          void signOut();
+        }}
+        className="state-layer rounded-lg px-3 py-2 text-label-large text-primary"
+      >
+        Forgot PIN
+      </button>
+    </div>
   );
 }

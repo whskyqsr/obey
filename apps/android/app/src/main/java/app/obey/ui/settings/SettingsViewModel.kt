@@ -160,7 +160,8 @@ class SettingsViewModel @Inject constructor(
     /** A new dynamic opens on its setup steps (see WelcomeScreen). */
     fun createRelationship(name: String, role: Role) = action {
         val rel = api.createRelationship(CreateRelationshipInput(name.trim().ifEmpty { null }, role))
-        settings.setWelcome(rel.id)
+        // Round 3 replaces these steps with the setup list on Today.
+        if (!app.obey.ui.theme.Design.warm) settings.setWelcome(rel.id)
         sessions.onRelationshipChanged(rel)
     }
 
@@ -222,7 +223,8 @@ class SettingsViewModel @Inject constructor(
 
     fun join(code: String, role: Role) = action {
         val rel = api.joinRelationship(JoinRelationshipInput(parseInviteCode(code), role))
-        settings.setWelcome(rel.id)
+        // Round 3 replaces these steps with the setup list on Today.
+        if (!app.obey.ui.theme.Design.warm) settings.setWelcome(rel.id)
         sessions.onRelationshipChanged(rel)
         say("Joined")
     }
