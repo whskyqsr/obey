@@ -555,7 +555,7 @@ function WarmWeek({
               className={cx("state-layer flex w-full items-start gap-4 py-3 pr-4 text-left", past && !open ? "min-h-[48px]" : "min-h-[60px]")}
               style={{ paddingLeft: inset }}
             >
-              <span className={cx("flex w-9 shrink-0", past && !open ? "items-baseline gap-1.5" : "flex-col")}>
+              <span className={cx("flex shrink-0", past && !open ? "min-w-14 items-baseline gap-1.5 whitespace-nowrap" : "w-9 flex-col")}>
                 <span className={cx("text-meta font-semibold tracking-wide uppercase", d === t ? "text-primary" : "text-outline")}>
                   {fmtDate(d, { weekday: "short" })}
                 </span>
