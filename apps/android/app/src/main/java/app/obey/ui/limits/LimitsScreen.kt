@@ -274,12 +274,16 @@ class LimitsViewModel @Inject constructor(private val api: ObeyApi, private val 
 }
 
 /** The theme's colours, read in the composable and handed to the picture drawn off the main thread. */
-data class ChartColors(val ink: Int, val muted: Int, val line: Int, val accent: Int, val paper: Int)
+/** [icons]: round 3's answer icons in these colours; null draws Letters' diamonds. */
+data class ChartColors(val ink: Int, val muted: Int, val line: Int, val accent: Int, val paper: Int, val icons: Map<Rating, Int>? = null)
 
 @Composable
 private fun chartColors(): ChartColors {
     val c = MaterialTheme.colorScheme
-    return ChartColors(c.onSurface.toArgb(), c.onSurfaceVariant.toArgb(), c.outlineVariant.toArgb(), c.primary.toArgb(), c.surface.toArgb())
+    val icons = if (app.obey.ui.theme.Design.warm) {
+        Rating.entries.associateWith { toneOf(it).toArgb() }
+    } else null
+    return ChartColors(c.onSurface.toArgb(), c.onSurfaceVariant.toArgb(), c.outlineVariant.toArgb(), c.primary.toArgb(), c.surface.toArgb(), icons)
 }
 
 /** The item the fill-in screen opens on, when the list sends someone to change one answer. */
@@ -728,11 +732,20 @@ private fun chartBitmap(rows: List<LimitRow>, names: List<String>, colors: Chart
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f
         c.drawPath(path, paint)
     }
+    fun mark(x: Float, y: Float, r: Float, rating: Rating) {
+        val tint = colors.icons?.get(rating) ?: return diamond(x, y, r, rating)
+        val size = r * 2.5f
+        val path = androidx.core.graphics.PathParser.createPathFromPathData(RATING_ICON_PATHS.getValue(rating))
+        path.transform(android.graphics.Matrix().apply { setScale(size / 960f, size / 960f); postTranslate(x - size / 2, y + size / 2) })
+        paint.color = tint
+        paint.style = Paint.Style.FILL
+        c.drawPath(path, paint)
+    }
     c.drawText("Limits", pad, 80f, font(52f, serif = true))
     c.drawText(names.joinToString(" and "), pad, 110f, font(15f, color = colors.muted))
     var kx = pad
     Rating.entries.forEach { r ->
-        diamond(kx + 5, 130f, 5f, r)
+        mark(kx + 5, 130f, 5f, r)
         font(12f, color = colors.muted)
         c.drawText(r.label, kx + 16, 134f, text)
         kx += 16 + text.measureText(r.label) + 16
@@ -754,7 +767,7 @@ private fun chartBitmap(rows: List<LimitRow>, names: List<String>, colors: Chart
             c.drawText(if (t == r.text) t else "$t…", pad, ry + 26, text)
             listOf(r.mine, r.theirs).take(names.size).forEachIndexed { i, a ->
                 val cx = pad + colW - 20 - (names.size - 1 - i) * 52
-                Rating.of(a?.rating)?.let { diamond(cx, ry + 20, 8f, it) }
+                Rating.of(a?.rating)?.let { mark(cx, ry + 20, 8f, it) }
             }
             paint.color = colors.line; paint.style = Paint.Style.STROKE; paint.strokeWidth = 1f
             c.drawLine(pad, ry + row, pad + colW, ry + row, paint)
