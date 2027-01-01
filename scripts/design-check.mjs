@@ -45,6 +45,13 @@ const rules = [
     allow: [],
   },
   {
+    name: "Two columns in a standard-width round 3 screen (standard pages stay one column; WARM.md \"Page width\")",
+    files: webScreens,
+    test: /\b(?:md|lg|xl):grid-cols-2\b/,
+    // Wide pages (lib/design.ts WIDE) may split.
+    allow: ["apps/web/src/screens/RewardsScreen.tsx"],
+  },
+  {
     name: "Home-made overlay, dialog or card in a round 3 screen (use Panel, Confirm, Rows from components/kit)",
     files: webScreens,
     test: /fixed inset-0|createPortal|<Dialog\b|<FormSheet\b|divide-y|rounded-xl border|<Section\b|<Empty\b|<Switch\b|<TextField\b|<Select\b|<Button\b|useConfirm\(/,

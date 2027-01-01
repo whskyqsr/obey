@@ -67,7 +67,7 @@ export function ReviewScreen() {
       ) : summary.error ? (
         <ErrorBox error={summary.error} onRetry={() => summary.refetch()} />
       ) : (
-        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-2">
+        <div>
           <div>
             {revealed ? (
               <Together s={summary.data} onChange={() => setChanging(true)} />

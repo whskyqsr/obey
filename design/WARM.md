@@ -58,7 +58,8 @@ The shell sets it (`pageWidth` in `apps/web/src/lib/design.ts`); a page never ca
 may not use `max-w-xl`…`max-w-7xl`, `max-w-none` or `mx-auto` on its page wrapper (the design check fails on them in
 `src/screens/`; small caps like `max-w-xs` on a line of text are fine).
 
-- **Standard** (one column: lists, details, forms, questionnaires): content stops at `max-w-3xl`.
+- **Standard** (one column: lists, details, forms, questionnaires): content stops at `max-w-3xl`, and stays one column
+  (no `lg:grid-cols-2`: two columns in 768 px squeeze both; the design check fails on it in standard screens).
 - **Wide** (Today's two columns, Calendar, Notes/Journal list and detail, Rewards, Settings): fills the space.
 - Both start at the same left edge (the page gutter after the sidebar); the title and content line up on every page.
   A new wide page is added to `WIDE` in `lib/design.ts`, by the build thread.

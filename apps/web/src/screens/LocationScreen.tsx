@@ -96,7 +96,7 @@ export function LocationScreen() {
           ))
         }
       />
-      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-2">
+      <div>
         <div>
           {notReady.length > 0 && (
             <Group>
