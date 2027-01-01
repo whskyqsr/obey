@@ -186,7 +186,6 @@ function Broken({ protocolId }: { protocolId: string }) {
   );
 }
 
-/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function ProtocolPage({ protocolId }: { protocolId: string }) {
   return isWarm ? <ProtocolScreen protocolId={protocolId} /> : <LettersProtocolPage protocolId={protocolId} />;
 }

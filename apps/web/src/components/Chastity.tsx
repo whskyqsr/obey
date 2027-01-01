@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useChastity, useChastityAsk, useDecideChastityAsk, useEndLock, useKeyboxUrl, useLockTime, useLockUp, usePhotoAsk, useStartLock } from "../api/hooks";
+import { useChastity, useChastityAsk, useDecideChastityAsk, useEndLock, useKeyboxUrl, useLockTime, useLockUp, usePhotoAsk } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import type { ChastityEvent, ChastityLock, Member } from "../api/types";
+import type { ChastityEvent, ChastityLock } from "../api/types";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { shrinkPhoto } from "./Proof";
-import { Button, Chip, Diamond, Dialog, Spinner, Switch, TextField, cx, useSnackbar } from "./ui";
+import { Button, Chip, Dialog, Spinner, TextField, cx, useSnackbar } from "./ui";
 import { ListRow, Rows } from "./kit";
 import { isWarm } from "../lib/design";
 import { Lock } from "../screens/ChastityScreen";
@@ -95,16 +95,6 @@ function LockClock({ l, page }: { l: ChastityLock; page: boolean }) {
       <div className={cx("text-body-medium text-on-surface-variant", page ? "mt-3" : "mt-1")}>{t.small}</div>
     </div>
   );
-}
-
-/** What the page header says about a lock, from the side of whoever is looking. */
-export function lockHeading(l: ChastityLock, meId: string, memberName: (id: string) => string) {
-  if (l.wearerId === meId) {
-    return { eyebrow: l.startedAt ? `Locked since ${fmtWhen(l.startedAt)}${l.keyMode === "keybox" ? " · keybox" : ""}` : undefined };
-  }
-  const state = l.status === "break" ? "is on a hygiene break" : l.status === "pending" ? "has been asked to lock" : "is locked";
-  const key = l.keyholderId === meId ? (l.keyMode === "keybox" ? " · you hold the keybox code" : " · you hold the key") : "";
-  return { subtitle: `${memberName(l.wearerId)} ${state}${key}.` };
 }
 
 /** Takes or shows a photo of the keybox code; the code itself never goes through the app as text. */
@@ -656,100 +646,9 @@ export function ChastityToday() {
   );
 }
 
-const LENGTHS = [1440, 3 * 1440, 7 * 1440];
-
 export function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** The keyholder asking to lock someone. */
-export function StartLockDialog({ wearers, onClose }: { wearers: Member[]; onClose(): void }) {
-  const { rel } = useRel();
-  const start = useStartLock(rel.id);
-  const snack = useSnackbar();
-  const [wearerId, setWearerId] = useState(wearers[0]!.userId);
-  const [length, setLength] = useState<number | "custom" | "open">(3 * 1440);
-  const [custom, setCustom] = useState(() => toLocalInput(new Date(Date.now() + 3 * DAY)));
-  const [hide, setHide] = useState(false);
-  const [keybox, setKeybox] = useState(false);
-  const name = wearers.find((w) => w.userId === wearerId)!.displayName;
-  const timed = length !== "open";
-  const minutes = length === "open" ? null : length === "custom" ? Math.round((new Date(custom).getTime() - Date.now()) / MIN) : length;
-  const valid = minutes === null || (minutes >= 15 && minutes <= 90 * 1440);
-  const keyRow = (on: boolean, title: string, body: string | null, pick: () => void) => (
-    <button type="button" onClick={pick} className="state-layer state-row flex w-full items-center gap-4 border-b border-outline-variant py-3 text-left">
-      <Diamond state={on ? "done" : "open"} size={16} className="shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-body-large text-on-surface">{title}</span>
-        {body && <span className="block text-body-medium text-on-surface-variant">{body}</span>}
-      </span>
-    </button>
-  );
-  return (
-    <Dialog open onClose={onClose} title={`Lock ${name}`}>
-      <div className="flex flex-col gap-4 pb-4">
-        {wearers.length > 1 && (
-          <div className="flex flex-wrap gap-2">
-            {wearers.map((w) => (
-              <Chip key={w.userId} selected={w.userId === wearerId} onClick={() => setWearerId(w.userId)}>
-                {w.displayName}
-              </Chip>
-            ))}
-          </div>
-        )}
-        <div>
-          <div className="mb-2 text-body-medium text-on-surface-variant">For how long</div>
-          <div className="flex flex-wrap gap-2">
-            {LENGTHS.map((m) => (
-              <Chip key={m} selected={length === m} onClick={() => setLength(m)}>
-                {fmtMinutes(m)}
-              </Chip>
-            ))}
-            <Chip selected={length === "custom"} onClick={() => setLength("custom")}>
-              Set time
-            </Chip>
-            <Chip selected={length === "open"} onClick={() => setLength("open")}>
-              Until I release
-            </Chip>
-          </div>
-        </div>
-        {length === "custom" && (
-          <TextField
-            type="datetime-local"
-            label="Unlocks"
-            value={custom}
-            onChange={(e) => setCustom(e.target.value)}
-            error={valid ? undefined : "Pick a time from 15 minutes to 90 days away"}
-          />
-        )}
-        {timed && (
-          <div className="border-b border-outline-variant pb-3">
-            <Switch checked={hide} onChange={setHide} label={`Hide the time left from ${name}`} />
-          </div>
-        )}
-        <div>
-          <div className="text-body-medium text-on-surface-variant">Who has the key?</div>
-          {keyRow(!keybox, "I keep it", null, () => setKeybox(false))}
-          {keyRow(keybox, "Keybox", `${name} scrambles the code without looking and photographs it. Only you see the photo.`, () => setKeybox(true))}
-        </div>
-        <p className="text-body-medium text-on-surface-variant">{name} taps “I'm locked” to start the clock. Asks lapse after 7 days.</p>
-        <Button
-          className="h-12 w-full"
-          disabled={!valid}
-          busy={start.isPending}
-          onClick={() =>
-            start.mutate(
-              { wearerId, minutes, hideTime: timed && hide, keyMode: keybox ? "keybox" : "keyholder" },
-              { onSuccess: () => (onClose(), snack(`Asked ${name} to lock`)), onError: (e) => snack(errorMessage(e)) },
-            )
-          }
-        >
-          Ask {name} to lock
-        </Button>
-      </div>
-    </Dialog>
-  );
 }
 
 /** One line of a lock's history: what happened, and any reason given. */

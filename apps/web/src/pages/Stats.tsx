@@ -26,7 +26,6 @@ const shiftMonth = (month: string, by: number) => monthOf(addMonths(`${month}-01
  * Mockup 26: three serif numbers, then each task as a line with an ink bar, and points earned, spent and lost. Over
  * time, weekdays and mood follow on hairlines.
  */
-/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function StatsPage(props: { month?: string; who?: string } = {}) {
   return isWarm ? <StatsScreen {...props} /> : <LettersStatsPage {...props} />;
 }
