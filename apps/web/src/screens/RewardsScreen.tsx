@@ -3,7 +3,7 @@
  * Phone: the points, then what's owed or waiting, then the menu, History under it. Desktop: History in a right column.
  */
 import { useState } from "react";
-import { useBalances, useDeleteLibraryItem, useLedger, useLibrary, useMarkRedeemed, useRedeemReward, useSaveLibraryItem } from "../api/hooks";
+import { useAdjustPoints, useBalances, useDeleteLibraryItem, useLedger, useLibrary, useMarkRedeemed, useRedeemReward, useSaveLibraryItem } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { LedgerEntry, Reward } from "../api/types";
 import { useNavigate } from "@tanstack/react-router";
@@ -26,7 +26,7 @@ import {
   TextInput,
   useAsk,
 } from "../components/kit";
-import { AdjustDialog, History, LetOffDialog } from "../pages/Rewards";
+import { History, LetOffDialog } from "../pages/Rewards";
 import { RedeemedDialog } from "../components/NeedsYou";
 import { OwedList, useOwed } from "../components/Owed";
 import { useAskWho } from "../components/CurfewStrip";
@@ -168,7 +168,7 @@ export function RewardsScreen() {
         {history}
       </Panel>
       {editing && <RewardEditor reward={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
-      <AdjustDialog open={adjusting} onClose={() => setAdjusting(false)} />
+      {adjusting && <AdjustPanel open onClose={() => setAdjusting(false)} userId={earner} />}
       {lettingOff && <LetOffDialog reward={lettingOff} onClose={() => setLettingOff(null)} />}
       {askEl}
     </div>
@@ -302,6 +302,51 @@ export function RewardEditor({ reward, onClose }: { reward: Reward | null; onClo
         <button type="submit" hidden />
       </form>
       {askEl}
+    </Panel>
+  );
+}
+
+/** Round 3 Adjust (board 066): a Panel with − and + in fives, the change in big figures, why, and one button. */
+export function AdjustPanel({ open, onClose, userId: initial }: { open: boolean; onClose(): void; userId?: string }) {
+  const { rel, partners, me, memberName } = useRel();
+  const snack = useSnackbar();
+  const adjust = useAdjustPoints(rel.id);
+  const [userId, setUserId] = useState(initial ?? partners[0]?.userId ?? me.user.id);
+  const [delta, setDelta] = useState(25);
+  const [note, setNote] = useState("");
+  const who = memberName(userId);
+  const ok = delta !== 0 && !!note.trim();
+  return (
+    <Panel
+      open={open}
+      onClose={onClose}
+      title={`Adjust ${who}'s points`}
+      footer={
+        <PrimaryButton
+          busy={adjust.isPending}
+          disabled={!ok}
+          onClick={() =>
+            adjust.mutate(
+              { userId, delta, note: note.trim() },
+              { onSuccess: () => (snack("Points adjusted"), setNote(""), onClose()), onError: (e) => snack(errorMessage(e)) },
+            )
+          }
+        >
+          {delta >= 0 ? `Add ${delta}` : `Take ${-delta}`}
+        </PrimaryButton>
+      }
+    >
+      {rel.members.length > 2 && (
+        <Chips label="Who" value={userId} options={rel.members.map((m) => ({ value: m.userId, label: m.displayName }))} onChange={setUserId} />
+      )}
+      <div className="flex items-center justify-center gap-6">
+        <IconButton icon="remove" label="Five fewer" variant="tonal" onClick={() => setDelta((d) => d - 5)} />
+        <span className="min-w-24 text-center font-serif text-stat text-on-surface">{delta > 0 ? `+${delta}` : delta}</span>
+        <IconButton icon="add" label="Five more" variant="tonal" onClick={() => setDelta((d) => d + 5)} />
+      </div>
+      <Field label="Why">
+        <TextInput value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+      </Field>
     </Panel>
   );
 }

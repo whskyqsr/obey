@@ -399,7 +399,15 @@ fun RewardsScreen(onOpenSettings: () -> Unit, consequences: Boolean = false, onC
             confirmButton = { Button(onClick = { history = false }) { Text("Close") } },
         )
     }
-    if (adjusting) {
+    if (adjusting && app.obey.ui.theme.Design.warm) {
+        val me = session?.me?.user?.id
+        WarmAdjust(
+            members = session?.relationship?.members.orEmpty().map { it.userId to it.displayName },
+            initial = session?.relationship?.members.orEmpty().firstOrNull { it.role == app.obey.api.Role.Submissive && it.userId != me }?.userId,
+            onDismiss = { adjusting = false },
+            onSave = { user, delta, note -> vm.adjust(user, delta, note); adjusting = false },
+        )
+    } else if (adjusting) {
         AdjustDialog(
             members = session?.relationship?.members.orEmpty().map { it.userId to it.displayName },
             onDismiss = { adjusting = false },
@@ -453,6 +461,29 @@ private fun LetOffDialog(
     onSpend: (String) -> Unit,
 ) {
     var picked by remember { mutableStateOf<String?>(null) }
+    // Round 3: a Panel of their consequences to pick from, built from the kit.
+    if (app.obey.ui.theme.Design.warm) return app.obey.ui.kit.Panel(
+        title = reward.title,
+        onDismiss = onDismiss,
+        footer = { if (mine.isNotEmpty()) app.obey.ui.kit.PrimaryButton("Spend ${reward.cost} points", onClick = { picked?.let(onSpend) }, enabled = picked != null, busy = busy) },
+    ) {
+        if (mine.isEmpty()) {
+            Text("You don't have a consequence to get out of right now.", style = app.obey.ui.kit.KitType.row)
+        } else {
+            app.obey.ui.kit.Rows(inset = false) {
+                mine.forEachIndexed { i, o ->
+                    if (i > 0) app.obey.ui.kit.RowDivider()
+                    app.obey.ui.kit.ListRow(
+                        o.title,
+                        sub = if (o.status == app.obey.api.OccurrenceStatus.Missed) "Missed" else "Due ${formatDateTime(o.dueAt)}",
+                        lead = { app.obey.ui.kit.Check(picked == o.id) },
+                        onClick = { picked = o.id },
+                    )
+                }
+            }
+            Text("It's excused once $who marks the reward given.", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     Sheet(
         onDismissRequest = onDismiss,
         title = { Text(reward.title) },
