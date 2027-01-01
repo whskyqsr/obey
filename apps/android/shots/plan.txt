@@ -1,18 +1,42 @@
-# Task panel tiles (branch only)
+# What the "Android screens" workflow draws. See README.md for the steps.
 user dom
-tapc Evening ritual
-wait 1
-shot tiles-dom-panel
+shot dom-today
+tapl More
+tap Rules
+shot dom-rules
+tap Show protocols
+shot dom-protocols
 user sub
-tapc Evening ritual
-wait 1
-shot tiles-sub-panel
+shot sub-today
+tapl More
+tap Notes
+shot sub-notes
+user sub classic
+shot sub-today-classic
+# The month view with plans (seed-plans.py)
 user dom
-tap with Kitten
-wait 1
-shot switcher-dom
-tap Join or start another
-wait 1
-shot switcher-add
+tap Calendar
+tap Show the month
+wait 2
+shot dom-month
+# Mood check-ins (seed-mood.py): Sam sees Kitten's mood at the top of Today; Kitten sees their own answer for an hour.
+user dom
+shot dom-today-mood
+tapl More
+shot dom-more-mood
 user sub
-shot sub-today-rows
+shot sub-today-mood
+tap Change
+shot sub-mood-change
+# Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
+user dom
+tapl More
+scroll
+scroll
+tap Settings
+tap Your dynamic
+scroll
+scroll
+tap Mood check-ins
+scroll
+shot dom-mood-alerts
