@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
@@ -132,7 +128,6 @@ fun TaskListScreen(
             val count = (state as? Load.Ready)?.value?.count { !it.draft }
             app.obey.ui.common.PageHeader("All tasks", sub = if (count != null) "$count task${if (count == 1) "" else "s"}" else null) {
                 // Round 3 has its + in the tab bar.
-                if (vm.session?.addsTasks == true && !app.obey.ui.theme.Design.warm) IconButton(onClick = onNew) { Icon(Icons.Outlined.Add, if (vm.session?.suggestsTasks == true) "Suggest a task" else "New task") }
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },

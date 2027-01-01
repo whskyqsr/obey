@@ -80,11 +80,6 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
                 append("Missed ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(o.title) }
                 append(".")
-                o.missConsequence?.takeIf { !app.obey.ui.theme.Design.warm }?.let { c ->
-                    append(" That costs ")
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(c) }
-                    append(".")
-                }
             },
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.clickable(onClick = onOpen),

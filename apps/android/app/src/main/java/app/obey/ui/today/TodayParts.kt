@@ -1,6 +1,5 @@
 package app.obey.ui.today
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.offset
@@ -31,15 +30,11 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,13 +42,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.obey.api.Occurrence
-import app.obey.api.OccurrenceStatus
-import app.obey.ui.common.LocalFeatures
-import app.obey.ui.common.parseInstant
-import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /** What a swipe does: its word, its icon, and whether it's the ink one (Done) or a quiet one. */
@@ -153,81 +142,6 @@ const val SWIPE_TRIGGER = 0.4f
 
 /** How far a row can be pulled, as a share of its width. */
 private const val SWIPE_REACH = 0.6f
-
-/** "1 of 5 done", what's next and the points still on the table today. */
-@Composable
-fun ProgressCard(today: List<Occurrence>, showNext: Boolean = true) {
-    val done = today.count { it.status == OccurrenceStatus.Completed || it.status == OccurrenceStatus.Submitted }
-    val open = today.filter { it.status == OccurrenceStatus.Pending }
-    val now = Instant.now()
-    val next = open.firstOrNull { !parseInstant(it.dueAt).isBefore(now) }
-    val left = open.sumOf { maxOf(0, it.points) }
-    val showPoints = LocalFeatures.current.points
-    val colors = MaterialTheme.colorScheme
-    // Letters: the count in the serif and a thin ink line, not a ring. Progress is a glance, not the point.
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(
-                if (done == today.size) "All done for today" else "$done of ${today.size} done",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            if (showPoints && left > 0) Text("$left pts left", style = MaterialTheme.typography.bodySmall, color = colors.outline)
-        }
-        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).background(colors.outlineVariant)) {
-            Box(Modifier.fillMaxWidth(if (today.isEmpty()) 0f else done.toFloat() / today.size).height(2.dp).background(colors.onSurface))
-        }
-        val line = if (!showNext) null else next?.let { "Next: ${it.title} in ${untilText(Duration.between(now, parseInstant(it.dueAt)))}" }
-            ?: if (open.isNotEmpty()) "${open.size} still open" else null
-        if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-    }
-}
-
-private fun untilText(d: Duration): String {
-    val h = d.toHours()
-    val m = d.toMinutes() % 60
-    return when {
-        h >= 1 && m > 0 -> "${h}h ${m}m"
-        h >= 1 -> "${h}h"
-        else -> "${maxOf(1, d.toMinutes())}m"
-    }
-}
-
-/** A later day, collapsed to its task names until opened. */
-@Composable
-fun LaterDay(day: LocalDate, items: List<Occurrence>, row: @Composable (Occurrence) -> Unit) {
-    var open by rememberSaveable(day.toString()) { mutableStateOf(false) }
-    val label = if (day == LocalDate.now().plusDays(1)) "Tomorrow" else day.format(DateTimeFormatter.ofPattern("EEEE, MMM d"))
-    Column(
-        Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp)),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("$label · ${items.size} ${if (items.size == 1) "task" else "tasks"}", style = MaterialTheme.typography.titleMedium)
-                if (!open) {
-                    Text(
-                        items.joinToString(", ") { it.title },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (open) "Collapse" else "Expand")
-        }
-        AnimatedVisibility(open) {
-            Column { items.forEach { row(it) } }
-        }
-    }
-}
 
 /**
  * At the top of Today in an ended dynamic, which only opens when someone picks it from Past dynamics: when it ended,

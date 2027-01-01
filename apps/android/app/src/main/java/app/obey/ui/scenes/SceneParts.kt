@@ -9,16 +9,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.obey.api.ObeyApi
-import app.obey.api.Scene
 import app.obey.data.Session
 import app.obey.ui.common.Avatar
-import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.moodLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-/** "Wed 22 Oct, 21:00", in the viewer's time. */
-internal fun whenOf(s: Scene): String = formatDateTime(s.occurredAt)
 
 /** "Sam", "Sam and Alex". */
 internal fun andList(names: List<String>): String = names.joinToString(" and ")

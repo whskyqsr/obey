@@ -161,7 +161,6 @@ class SettingsViewModel @Inject constructor(
     fun createRelationship(name: String, role: Role) = action {
         val rel = api.createRelationship(CreateRelationshipInput(name.trim().ifEmpty { null }, role))
         // Round 3 replaces these steps with the setup list on Today.
-        if (!app.obey.ui.theme.Design.warm) settings.setWelcome(rel.id)
         sessions.onRelationshipChanged(rel)
     }
 
@@ -224,7 +223,6 @@ class SettingsViewModel @Inject constructor(
     fun join(code: String, role: Role) = action {
         val rel = api.joinRelationship(JoinRelationshipInput(parseInviteCode(code), role))
         // Round 3 replaces these steps with the setup list on Today.
-        if (!app.obey.ui.theme.Design.warm) settings.setWelcome(rel.id)
         sessions.onRelationshipChanged(rel)
         say("Joined")
     }

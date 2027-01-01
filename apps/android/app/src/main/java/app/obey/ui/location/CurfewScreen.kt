@@ -1,6 +1,5 @@
 package app.obey.ui.location
 
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,12 +25,6 @@ import kotlinx.coroutines.launch
 
 /** "22:00" as "10:00 PM". */
 fun clockLabel(hhmm: String): String = runCatching { LocalTime.parse(hhmm).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }.getOrDefault(hhmm)
-
-/** "Home by 10:00 PM, in until 6:00 AM", or with weekends "Sun–Thu by 10:00 PM, Fri–Sat by 12:00 AM, in until 6:00 AM". */
-fun describeCurfew(c: CurfewInput): String {
-    val by = c.weekendTime?.let { "Sun–Thu by ${clockLabel(c.time)}, Fri–Sat by ${clockLabel(it)}" } ?: "Home by ${clockLabel(c.time)}"
-    return "$by, in until ${clockLabel(c.until)}"
-}
 
 /** A sub's curfew settings: a Dominant sets it; the sub sees what it is. */
 @HiltViewModel

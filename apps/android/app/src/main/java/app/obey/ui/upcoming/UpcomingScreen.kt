@@ -8,22 +8,15 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.sp
 import app.obey.ui.common.Diamond
 import app.obey.ui.common.DiamondState
-import app.obey.ui.common.formatTime
 import app.obey.ui.today.diamondState
 import app.obey.ui.today.needsDoneDialog
 import androidx.compose.foundation.layout.Column
@@ -64,7 +57,6 @@ import app.obey.ui.common.LoadingBox
 import app.obey.ui.common.MessageEffect
 import app.obey.ui.common.MenuButton
 import app.obey.ui.common.SafeWordAction
-import app.obey.ui.common.formatDate
 import app.obey.ui.today.OccurrenceActions
 import app.obey.ui.today.OccurrenceRow
 import app.obey.ui.today.RescheduleSheet
@@ -147,7 +139,7 @@ fun UpcomingScreen(
         OccurrenceRow(
             o,
             // Round 3 rows carry no names (board 056): partners know whose is whose.
-            if (mine || app.obey.ui.theme.Design.warm) null else session?.nameOf(o.assigneeId),
+            null,
             OccurrenceActions(
                 onComplete = if (mine) ({ if (o.isRitual) running = o else if (o.needsDoneDialog) noting = o else vm.complete(o) }) else null,
                 onUndo = if (mine && !o.isPlaced && !o.isCounted) ({ vm.undoComplete(o) }) else null,
@@ -161,7 +153,7 @@ fun UpcomingScreen(
             ),
             onOpen = { onOpenTask(o.seriesId) },
             clash = o.id in clashing,
-            dense = app.obey.ui.theme.Design.warm,
+            dense = true,
         )
     }
 
@@ -180,15 +172,7 @@ fun UpcomingScreen(
         shownWeek.format(DateTimeFormatter.ofPattern("MMM d")) + "–" +
             end.format(DateTimeFormatter.ofPattern(if (end.month == shownWeek.month) "d" else "MMM d"))
     }
-    val warm = app.obey.ui.theme.Design.warm
-    val title = when {
-        warm -> "Calendar"
-        view == CalendarView.Month -> anchor.format(DateTimeFormatter.ofPattern("MMMM"))
-        shownWeek == thisWeek -> "This week"
-        shownWeek == thisWeek.plusWeeks(1) -> "Next week"
-        shownWeek == thisWeek.minusWeeks(1) -> "Last week"
-        else -> range
-    }
+    val title = "Calendar"
     val away = if (view == CalendarView.Month) YearMonth.from(anchor) != YearMonth.from(today) else shownWeek != thisWeek
     Scaffold(
         topBar = {
@@ -219,28 +203,19 @@ fun UpcomingScreen(
             ) {
                 Text(
                     title,
-                    style = if (warm) app.obey.ui.kit.KitType.pageTitle else MaterialTheme.typography.displayMedium.copy(fontSize = 46.sp, lineHeight = 50.sp),
+                    style = app.obey.ui.kit.KitType.pageTitle,
                     modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                if (!warm && view == CalendarView.Week && title != range) Text(
-                    range,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 12.dp, end = 4.dp),
                 )
                 val unit = if (view == CalendarView.Week) "week" else "month"
                 IconButton(onClick = { vm.step(-1) }) { Icon(Icons.Outlined.ChevronLeft, "Previous $unit") }
                 IconButton(onClick = { vm.step(1) }) { Icon(Icons.Outlined.ChevronRight, "Next $unit") }
             }
-            if (warm) Text(
+            Text(
                 if (view == CalendarView.Month) anchor.format(DateTimeFormatter.ofPattern("MMMM yyyy")) else range,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
             )
-            if (!warm && (state as? Load.Ready)?.value?.events?.isNotEmpty() == true) {
-                PlanLegend(session?.relationship, session?.userId, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
-            }
             when (val s = state) {
                 Load.Loading -> LoadingBox()
                 is Load.Failed -> ErrorBox(s.message, vm::refresh)
@@ -282,7 +257,7 @@ fun UpcomingScreen(
                         }
                         if (sel != null) dayItems(sel, items, events, occurrenceRow, planRow, planChip)
                     }
-                } else if (warm) LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
+                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
                     warmWeek(
                         s.value,
                         today,
@@ -294,24 +269,6 @@ fun UpcomingScreen(
                     )
                     if ((state as? Load.Ready)?.value?.events?.isNotEmpty() == true) item(key = "legend") {
                         PlanLegend(session?.relationship, session?.userId, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                    }
-                } else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
-                    // Letters: one hairline row per day, a diamond for each task and a word on how it went. Tap a day to open it.
-                    item(key = "top") { HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant) }
-                    s.value.days.forEach { (day, all) ->
-                        val occs = all.filter { it.status != app.obey.api.OccurrenceStatus.Cancelled }
-                        val events = s.value.eventsOn(day)
-                        val isOpen = day in openDays
-                        item(key = "h-$day") {
-                            WeekDayRow(day, today, occs, events, isOpen) { openDays = if (isOpen) openDays - day else openDays + day }
-                        }
-                        if (isOpen) {
-                            dayItems(day, occs, events, occurrenceRow, planRow, planChip)
-                            if (session?.addsTasks == true && !day.isBefore(today)) item(key = "add-$day") {
-                                TextButton(onClick = { onNewTask(day) }, modifier = Modifier.padding(start = 64.dp)) { Text(if (session.suggestsTasks) "Suggest a task" else "Add a task") }
-                            }
-                        }
-                        item(key = "rule-$day") { HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant) }
                     }
                 }
             }
@@ -420,41 +377,3 @@ private fun LazyListScope.dayItems(
     }
 }
 
-/** A day in the week: short weekday over the date in the serif, a diamond per task, then "1 missed", "all done", "2 of 6", a plan or "Off day". */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WeekDayRow(day: LocalDate, today: LocalDate, occs: List<Occurrence>, events: List<CalendarEvent>, open: Boolean, onToggle: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val now = Instant.now()
-    val states = occs.map { it.diamondState(now) }
-    val missed = states.count { it == DiamondState.Owed }
-    val done = occs.count { it.status == app.obey.api.OccurrenceStatus.Completed || it.status == app.obey.api.OccurrenceStatus.Excused }
-    val plan = events.firstOrNull()?.let { e -> e.title + if (e.allDay) "" else " " + formatTime(e.startsAt) }
-    val summary = when {
-        occs.isEmpty() -> plan ?: "Off day"
-        missed > 0 -> "$missed missed"
-        done == occs.size -> "all done"
-        day == today -> "$done of ${occs.size}"
-        else -> plan ?: if (day.isBefore(today)) "$done of ${occs.size}" else ""
-    }
-    val isToday = day == today
-    Row(
-        Modifier.fillMaxWidth()
-            .then(if (isToday) Modifier.background(c.surfaceContainerLowest).drawBehind { drawRect(c.primary, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) } else Modifier)
-            .clickable(onClickLabel = if (open) "Close" else "Open") { onToggle() }
-            .semantics { stateDescription = if (open) "Open" else "Closed"; contentDescription = "${formatDate(day)}, ${occs.size} tasks, $summary" }
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Column(Modifier.width(40.dp)) {
-            Text(day.format(DateTimeFormatter.ofPattern("EEE")), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-            Text("${day.dayOfMonth}", style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 28.sp), color = if (isToday) c.primary else c.onSurface)
-        }
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            states.forEach { Diamond(it, size = 12.dp) }
-        }
-        Text(summary, style = MaterialTheme.typography.bodyMedium, color = if (missed > 0) c.error else c.onSurfaceVariant)
-    }
-}

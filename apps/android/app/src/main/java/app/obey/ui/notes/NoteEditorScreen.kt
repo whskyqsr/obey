@@ -1,14 +1,8 @@
 package app.obey.ui.notes
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
@@ -17,12 +11,8 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material3.Surface
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.ImeAction
 import app.obey.ui.common.dayWord
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +35,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material3.AlertDialog
-import app.obey.ui.common.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -143,7 +130,7 @@ fun NoteEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { if (!app.obey.ui.theme.Design.warm) Text(if (draft.kind == NoteKind.Journal) "Journal entry" else "Note") },
+                title = {},
                 navigationIcon = { IconButton(onClick = ::close) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Save and close") } },
                 actions = {
                     if (canEdit) {
@@ -152,13 +139,8 @@ fun NoteEditorScreen(
                                 if (draft.pinned) Icon(Icons.Filled.PushPin, "Unpin") else Icon(Icons.Outlined.PushPin, "Pin")
                             }
                         }
-                        if (preview && app.obey.ui.theme.Design.warm) {
+                        if (preview) {
                             IconButton(onClick = { preview = false }) { Icon(Icons.Outlined.Edit, "Edit") }
-                        } else if (preview) {
-                            TextButton(onClick = { preview = false }) {
-                                Icon(Icons.Outlined.EditNote, null)
-                                Text(" Edit")
-                            }
                         } else {
                             IconButton(onClick = { preview = true }) { Icon(Icons.Outlined.Visibility, "Preview") }
                             TextButton(
@@ -314,16 +296,8 @@ fun NoteEditorScreen(
 
     if (history) NoteHistoryDialog(vm) { history = false }
 
-    if (confirmDelete && app.obey.ui.theme.Design.warm) {
+    if (confirmDelete) {
         app.obey.ui.kit.Confirm(if (draft.kind == NoteKind.Journal) "Delete this entry?" else "Delete this note?", "Delete", onConfirm = { confirmDelete = false; vm.delete() }, onDismiss = { confirmDelete = false }, body = "This can't be undone.", danger = true)
-    } else if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this note?") },
-            text = { Text("This can't be undone.") },
-            confirmButton = { Button(onClick = { confirmDelete = false; vm.delete() }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-        )
     }
 }
 
@@ -383,7 +357,7 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                     if (vm.isAuthor) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (app.obey.ui.theme.Design.warm && canEdit) DropdownMenuItem(
+                            if (canEdit) DropdownMenuItem(
                                 text = { Text("Tags") },
                                 leadingIcon = { Icon(Icons.Outlined.Sell, null) },
                                 onClick = { menu = false; tagging = true },
@@ -441,63 +415,6 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     // Tags as pills, and a + pill to add one. While adding, tapping a pill takes it off.
-                    if (!app.obey.ui.theme.Design.warm) Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        tags.forEach { t ->
-                            Surface(
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                color = Color.Transparent,
-                                onClick = { if (tagging) setTags(tags - t) },
-                                enabled = tagging,
-                            ) {
-                                Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (tagging) Icon(Icons.Outlined.Close, "Remove", Modifier.size(16.dp).padding(end = 2.dp))
-                                    Text(t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                        if (canEdit) {
-                            if (tagging) {
-                                val tagFocus = remember { FocusRequester() }
-                                LaunchedEffect(Unit) { tagFocus.requestFocus() }
-                                BasicTextField(
-                                    value = tagDraft,
-                                    onValueChange = { v -> if (v.endsWith(",")) { tagDraft = v.dropLast(1); addTag() } else tagDraft = v },
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { addTag(); tagging = false }),
-                                    modifier = Modifier
-                                        .width(120.dp)
-                                        .focusRequester(tagFocus)
-                                        .onFocusChanged { if (!it.isFocused && tagging && tagDraft.isNotEmpty()) addTag() }
-                                        .border(1.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    decorationBox = { inner ->
-                                        Box {
-                                            if (tagDraft.isEmpty()) Text("New tag", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            inner()
-                                        }
-                                    },
-                                )
-                                TextButton(onClick = { addTag(); tagging = false }) { Text("Done") }
-                            } else {
-                                Surface(
-                                    shape = CircleShape,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                    color = Color.Transparent,
-                                    onClick = { tagging = true },
-                                ) {
-                                    Icon(Icons.Outlined.Add, "Add a tag", Modifier.padding(horizontal = 14.dp, vertical = 8.dp).size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
 
                     val titleStyle = (app.obey.ui.kit.KitType.pageTitle).copy(color = MaterialTheme.colorScheme.onSurface)
                     BasicTextField(
@@ -550,7 +467,6 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
                             onToggleCheck = if (canEdit) {
                                 { line: Int -> setBody(TextFieldValue(MarkdownEdits.toggleCheckbox(body.text, line), body.selection)) }
                             } else null,
-                            letters = !app.obey.ui.theme.Design.warm,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 240.dp)
@@ -566,22 +482,14 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
     }
 
     if (history) NoteHistoryDialog(vm) { history = false }
-    if (tagging && app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel("Tags", { addTag(); tagging = false }, footer = { app.obey.ui.kit.PrimaryButton("Done", { addTag(); tagging = false }) }) {
+    if (tagging) app.obey.ui.kit.Panel("Tags", { addTag(); tagging = false }, footer = { app.obey.ui.kit.PrimaryButton("Done", { addTag(); tagging = false }) }) {
         if (tags.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tags.forEach { t -> app.obey.ui.kit.ToggleChip(t, true, { setTags(tags - t) }, icon = Icons.Outlined.Close) }
         }
         app.obey.ui.kit.Field("Add a tag", hint = "Tap a tag to take it off.") { app.obey.ui.kit.TextInput(tagDraft, { v -> if (v.endsWith(",")) { tagDraft = v.dropLast(1); addTag() } else tagDraft = v }, "Add a tag") }
     }
-    if (confirmDelete && app.obey.ui.theme.Design.warm) {
+    if (confirmDelete) {
         app.obey.ui.kit.Confirm(if (draft.kind == NoteKind.Journal) "Delete this entry?" else "Delete this note?", "Delete", onConfirm = { confirmDelete = false; vm.delete() }, onDismiss = { confirmDelete = false }, body = "This can't be undone.", danger = true)
-    } else if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this note?") },
-            text = { Text("This can't be undone.") },
-            confirmButton = { Button(onClick = { confirmDelete = false; vm.delete() }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
-        )
     }
 }
 

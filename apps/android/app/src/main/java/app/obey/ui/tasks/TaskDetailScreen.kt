@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -78,7 +77,6 @@ import app.obey.ui.common.formatClock
 import app.obey.ui.common.formatDate
 import app.obey.ui.common.formatDue
 import app.obey.ui.common.loadCatching
-import app.obey.ui.common.local
 import app.obey.ui.common.parseInstant
 import app.obey.ui.common.signed
 import app.obey.ui.notes.MarkdownPreview
@@ -414,18 +412,6 @@ fun TaskDetailScreen(
                         WarmWeekChecks(week, sessions = session)
                         stats?.let { WarmTaskFigures(it) }
                     }
-                    stats?.takeIf { !task.suggested && !app.obey.ui.theme.Design.warm }?.let { st ->
-                        Row(Modifier.padding(16.dp).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            StatCard("done", st.rate?.let { "${Math.round(it * 100)}%" } ?: "–", "${st.done} of ${st.done + st.missed}", Modifier.weight(1f))
-                            StatCard("streak", st.streak.toString(), "best ${st.bestStreak}", Modifier.weight(1f))
-                            StatCard(
-                                "missed",
-                                st.missed.toString(),
-                                st.lastDoneAt?.let { "last done ${formatDate(parseInstant(it).local().toLocalDate())}" } ?: "never done yet",
-                                Modifier.weight(1f),
-                            )
-                        }
-                    }
 
                     if (task.bodyMd.isNotBlank()) {
                         SectionHeader("Details")
@@ -458,15 +444,6 @@ fun TaskDetailScreen(
     running?.let { o -> app.obey.ui.today.RitualSheet(o, onDismiss = { running = null; vm.refresh() }, onNeedsProof = { running = null; noting = it }) }
     counting?.let { o -> app.obey.ui.today.CountDialog(o, onDismiss = { counting = null }, onSave = { n -> vm.count(o, to = n); counting = null }) }
     noting?.let { o -> app.obey.ui.today.DoneDialog(o, onDismiss = { noting = null }, onDone = { note, mood, entry -> vm.complete(o, note, mood, entry); noting = null }) }
-}
-
-@Composable
-private fun StatCard(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineLarge, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
 }
 
 @HiltViewModel

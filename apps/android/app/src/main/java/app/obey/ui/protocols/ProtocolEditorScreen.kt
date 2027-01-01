@@ -375,12 +375,4 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }
-    if (confirmDiscard && !app.obey.ui.theme.Design.warm) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard unsaved changes?") },
-            confirmButton = { Button(onClick = { confirmDiscard = false; leaveEditing() }) { Text("Discard") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
-        )
-    }
 }

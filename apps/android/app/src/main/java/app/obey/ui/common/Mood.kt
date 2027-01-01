@@ -2,7 +2,6 @@ package app.obey.ui.common
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -17,19 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SentimentDissatisfied
-import androidx.compose.material.icons.filled.SentimentNeutral
-import androidx.compose.material.icons.filled.SentimentSatisfied
-import androidx.compose.material.icons.filled.SentimentVeryDissatisfied
-import androidx.compose.material.icons.filled.SentimentVerySatisfied
-import androidx.compose.material.icons.outlined.SentimentDissatisfied
-import androidx.compose.material.icons.outlined.SentimentNeutral
-import androidx.compose.material.icons.outlined.SentimentSatisfied
-import androidx.compose.material.icons.outlined.SentimentVeryDissatisfied
-import androidx.compose.material.icons.outlined.SentimentVerySatisfied
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +32,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -70,42 +54,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 val MOOD_LABELS = listOf("Awful", "Low", "Okay", "Good", "Great")
-private val MOOD_OUTLINED = listOf(
-    Icons.Outlined.SentimentVeryDissatisfied, Icons.Outlined.SentimentDissatisfied, Icons.Outlined.SentimentNeutral,
-    Icons.Outlined.SentimentSatisfied, Icons.Outlined.SentimentVerySatisfied,
-)
-private val MOOD_FILLED = listOf(
-    Icons.Filled.SentimentVeryDissatisfied, Icons.Filled.SentimentDissatisfied, Icons.Filled.SentimentNeutral,
-    Icons.Filled.SentimentSatisfied, Icons.Filled.SentimentVerySatisfied,
-)
 
-/** The face for a mood, 1 (awful) to 5 (great). */
-fun moodIcon(mood: Int, filled: Boolean = false): ImageVector = (if (filled) MOOD_FILLED else MOOD_OUTLINED)[(mood - 1).coerceIn(0, 4)]
 fun moodLabel(mood: Int): String = MOOD_LABELS[(mood - 1).coerceIn(0, 4)]
-
-/** How you feel, 1 (awful) to 5 (great), as five word pills; the chosen one has the ink border. */
-@Composable
-fun MoodPicker(value: Int?, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        (1..5).forEach { m ->
-            val on = value == m
-            Text(
-                moodLabel(m),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (on) c.onSurface else c.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                maxLines = 1,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .border(1.dp, if (on) c.onSurface else c.outlineVariant, androidx.compose.foundation.shape.CircleShape)
-                    .clickable(role = SemanticsRole.RadioButton) { onChange(m) }
-                    .padding(vertical = 9.dp),
-            )
-        }
-    }
-}
 
 @HiltViewModel
 class MoodViewModel @Inject constructor(private val api: ObeyApi, private val sessions: SessionRepository) : BaseViewModel() {

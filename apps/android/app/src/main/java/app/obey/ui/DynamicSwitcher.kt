@@ -196,14 +196,12 @@ fun DynamicSwitcherCompact(a: SwitcherActions) {
 @Composable
 fun DynamicSwitcherChip(a: SwitcherActions) {
     val rel = a.session.relationship ?: return
-    val warm = app.obey.ui.theme.Design.warm
     // Round 3's chip always opens the list (board 109): it also holds joining or starting another.
-    val many = warm || a.session.me.relationships.count { !it.ended || it.id == rel.id } > 1
     var open by remember { mutableStateOf(false) }
-    if (warm && open) WarmDynamicsPanel(a) { open = false }
+    if (open) WarmDynamicsPanel(a) { open = false }
     Box(Modifier.padding(start = 8.dp)) {
         Row(
-            Modifier.clip(RoundedCornerShape(50)).clickable { if (many) open = true else a.openDynamic() }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.clip(RoundedCornerShape(50)).clickable { open = true }.padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -215,10 +213,7 @@ fun DynamicSwitcherChip(a: SwitcherActions) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 180.dp),
             )
-            if (many) Icon(Icons.Outlined.ExpandMore, "Switch dynamic", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (!warm) DropdownMenu(open, onDismissRequest = { open = false }, shape = RoundedCornerShape(12.dp), containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
-            Box(Modifier.width(288.dp)) { DynamicList(a) { open = false } }
+            Icon(Icons.Outlined.ExpandMore, "Switch dynamic", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

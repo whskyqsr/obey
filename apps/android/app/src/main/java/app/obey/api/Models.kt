@@ -15,7 +15,6 @@ import kotlinx.serialization.Serializable
 //   (zod rejects `null` for optional-but-not-nullable fields).
 // - Timestamps are ISO-8601 strings; plain dates are "YYYY-MM-DD" strings. Parse with java.time.
 
-
 @Serializable
 enum class Role {
     @SerialName("dominant") Dominant,
@@ -560,7 +559,7 @@ data class Occurrence(
     /** "5 of at least 8", "3 of 3–5 · done, up to 2 more", "4 of exactly 3 · over by 1". */
     val countLine: String get() {
         // Round 3 reads "5 of 8" (board 012).
-        val base = "$count of $countBounds".let { if (app.obey.ui.theme.Design.warm) it.replace(" of exactly ", " of ") else it }
+        val base = "$count of $countBounds".let { it.replace(" of exactly ", " of ")}
         return when {
             countState() == CountState.Over -> "$base · over by ${count - countMax!!}"
             readyToSend -> "$base · ready to send"
