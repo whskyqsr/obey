@@ -8,7 +8,8 @@ import { afterEvent } from "./RescheduleSheet";
 import { useAskWho } from "./CurfewStrip";
 import { createPortal } from "react-dom";
 import { isWarm } from "../lib/design";
-import { WarmPlanEditor } from "../screens/PlanEditorScreen";
+import { WarmClashBody, WarmPlanEditor } from "../screens/PlanEditorScreen";
+import { GhostButton, Panel, TextAction } from "./kit";
 import { Button, Checkbox, Chip, Diamond, Dialog, Icon, SegmentedButtons, TextArea, TextField, cx, useSnackbar } from "./ui";
 
 /** "Sat, Oct 18, 7:00 – 11:00 PM", or the dates for an all-day plan (its end is the next midnight, so show the day before). */
@@ -173,6 +174,56 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
 
   if (!editing && current) {
     // A plan that runs into tasks opens on them first (mockup 58).
+    if (clashes.body && isWarm)
+      return (
+        <Panel open={open} onClose={onClose} title={clashes.title}>
+          {clashes.body}
+          {mine && (
+            <div className="flex justify-center">
+              <TextAction onClick={() => setEditing(true)}>Change the plan</TextAction>
+            </div>
+          )}
+        </Panel>
+      );
+    if (isWarm)
+      return (
+        <Panel
+          open={open}
+          onClose={onClose}
+          title={current.title}
+          footer={
+            mine &&
+            (removing && current.seriesId ? (
+              <>
+                <GhostButton busy={del.isPending} onClick={() => remove(false)}>
+                  Remove this one
+                </GhostButton>
+                <GhostButton busy={del.isPending} onClick={() => remove(true)}>
+                  Remove this and later ones
+                </GhostButton>
+                <TextAction onClick={() => setRemoving(false)}>Back</TextAction>
+              </>
+            ) : (
+              <>
+                <GhostButton onClick={() => setEditing(true)}>Edit</GhostButton>
+                <TextAction tone="danger" onClick={() => (current.seriesId ? setRemoving(true) : remove(false))}>
+                  Remove
+                </TextAction>
+              </>
+            ))
+          }
+        >
+          <p className="text-row text-on-surface">
+            {eventWhen(current)}
+            {current.withPartner ? " · both of you" : ""}
+          </p>
+          {current.repeat && <p className="-mt-3 text-row-sub text-outline">{repeatLine(current.repeat)}</p>}
+          {current.noteMd && <p className="text-row whitespace-pre-wrap text-on-surface-variant">{current.noteMd}</p>}
+          {current.pauseTasks && <PauseLine e={current} mine={mine} who={who} author={memberName(current.authorId)} />}
+          {isDom && ((!mine && current.pauseStatus === "asked") || current.pauseStatus === "approved") && <PauseAnswer e={current} onDone={setSaved} />}
+          {curfew.waiting}
+        </Panel>
+      );
     if (clashes.body)
       return (
         <Dialog open={open} onClose={onClose} title={<span className="font-serif text-[32px] leading-tight">{clashes.title}</span>}>
@@ -837,6 +888,36 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   });
 
   const busy = plan.isPending || dismiss.isPending;
+  if (isWarm) {
+    const footnote =
+      (asksAboutMoves && dom && <p className="text-meta text-outline">{dom.displayName} is asked about any move, unless your dynamic lets you.</p>) ||
+      (subBlocked && <p className="text-meta text-outline">Only {dom?.displayName ?? "your Dominant"} can move tasks in this dynamic.</p>);
+    return {
+      title: `${event.title} runs into ${n === 1 ? "a task" : `${n} tasks`}`,
+      body: (
+        <WarmClashBody
+          items={items}
+          isDom={isDom}
+          canAct={canAct}
+          canMove={canMove}
+          canSkip={canSkip}
+          choices={choices}
+          setChoices={setChoices}
+          timeOf={timeOf}
+          setTime={(o, t) => setTimes((x) => ({ ...x, [o.id]: t }))}
+          whoOf={(o) => (o.assigneeId === me.user.id ? null : memberName(o.assigneeId))}
+          after={event.allDay ? "Moved tasks go to the day after the plan, same time." : `Moved tasks go to half an hour after it ends, ${fmtTime(new Date(new Date(event.endsAt).getTime() + 30 * 60_000).toISOString())}.`}
+          asks={asks}
+          reason={reason}
+          setReason={setReason}
+          busy={busy}
+          onSave={() => void submit()}
+          footnote={footnote || undefined}
+        />
+      ),
+      apply: null,
+    };
+  }
   const body = (
     <div className="flex flex-col">
       <p className="-mt-2 mb-2 text-body-large text-on-surface-variant">

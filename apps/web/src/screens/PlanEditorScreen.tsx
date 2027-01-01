@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Chips, Field, GhostButton, Panel, PrimaryButton, SwitchRow, SwitchRows, TextBox, TextInput, ToggleChip } from "../components/kit";
+import type { Occurrence } from "../api/types";
+import { Chips, Field, GhostButton, Panel, PrimaryButton, Rows, SwitchRow, SwitchRows, TextBox, TextInput, ToggleChip } from "../components/kit";
 import { DEFAULT_RUN, EVERY, dayWord, timePair, type Draft, type Every, type useCurfewWarning } from "../components/EventDialog";
-import { addDays, fmtDate, fromLocalInput } from "../lib/dates";
+import { addDays, fmtDate, fmtTime, fromLocalInput, localDateOf } from "../lib/dates";
 
 type Slot = "day" | "time" | "repeat";
 
@@ -187,5 +188,120 @@ export function WarmPlanEditor({
         <TextBox rows={2} maxLength={2000} value={draft.note} onChange={(e) => set({ note: e.target.value })} />
       </Field>
     </Panel>
+  );
+}
+
+type ClashChoice = "keep" | "move" | "cancel";
+type Mode = ClashChoice | "each";
+
+/**
+ * Board 050: the tasks a plan runs into. One choice for all of them (move, skip, keep) or one for each, then Save.
+ * The choices feed the same request as before: keeps dismiss the clash, moves go to after the plan, skips may ask.
+ */
+export function WarmClashBody({
+  items,
+  isDom,
+  canAct,
+  canMove,
+  canSkip,
+  choices,
+  setChoices,
+  timeOf,
+  setTime,
+  whoOf,
+  after,
+  asks,
+  reason,
+  setReason,
+  busy,
+  onSave,
+  footnote,
+}: {
+  items: Occurrence[];
+  isDom: boolean;
+  canAct(o: Occurrence): boolean;
+  canMove(o: Occurrence): boolean;
+  canSkip(o: Occurrence): boolean;
+  choices: Record<string, ClashChoice>;
+  setChoices(c: Record<string, ClashChoice>): void;
+  timeOf(o: Occurrence): string;
+  setTime(o: Occurrence, t: string): void;
+  whoOf(o: Occurrence): string | null;
+  /** Where moved tasks go, in a sentence. */
+  after: string;
+  asks: boolean;
+  reason: string;
+  setReason(r: string): void;
+  busy: boolean;
+  onSave(): void;
+  footnote?: ReactNode;
+}) {
+  const actionable = items.filter(canAct);
+  const [mode, setMode] = useState<Mode>("each");
+  const fits = (o: Occurrence, c: ClashChoice): ClashChoice => (c === "move" && !canMove(o)) || (c === "cancel" && !canSkip(o)) ? "keep" : c;
+  const pickAll = (m: Mode) => {
+    setMode(m);
+    if (m !== "each") setChoices(Object.fromEntries(actionable.map((o) => [o.id, fits(o, m)])));
+  };
+  const picked = actionable.filter((o) => choices[o.id]).length;
+  // Short words fit beside the name; a sub's skip still goes to the Dominant, which Save says.
+  const skip = "Skip";
+  const modes: { value: Mode; label: string }[] = [
+    ...(actionable.some(canMove) ? [{ value: "move" as const, label: "Move all" }] : []),
+    ...(actionable.some(canSkip) ? [{ value: "cancel" as const, label: "Skip all" }] : []),
+    { value: "each", label: "Choose for each" },
+    { value: "keep", label: "Keep all" },
+  ];
+  return (
+    <>
+      {actionable.length > 1 && <Chips label="For all of them" value={mode} options={modes} onChange={pickAll} />}
+      <Rows>
+        {items.map((o) => {
+          const c = choices[o.id];
+          const options = [
+            { value: "keep" as const, label: "Keep" },
+            ...(canMove(o) ? [{ value: "move" as const, label: "Move" }] : []),
+            ...(canSkip(o) ? [{ value: "cancel" as const, label: skip }] : []),
+          ];
+          const who = whoOf(o);
+          return (
+            <div key={o.id} className="flex flex-col gap-2 py-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="min-w-32 flex-1">
+                  <span className="block truncate text-row text-on-surface">{o.title}</span>
+                  <span className="block text-row-sub text-outline">
+                    {fmtDate(localDateOf(new Date(o.dueAt)), { weekday: "short" })} {fmtTime(o.dueAt)}
+                    {who && ` · ${who}`}
+                  </span>
+                </span>
+                {canAct(o) && (
+                  <Chips
+                    label={`${o.title}: keep, move or skip`}
+                    value={(c ?? "") as ClashChoice}
+                    options={options}
+                    onChange={(v) => (setMode("each"), setChoices({ ...choices, [o.id]: v }))}
+                  />
+                )}
+              </div>
+              {c === "move" && mode === "each" && (
+                <Field label="Move to">
+                  <TextInput type="datetime-local" value={timeOf(o)} onChange={(e) => e.target.value && setTime(o, e.target.value)} />
+                </Field>
+              )}
+            </div>
+          );
+        })}
+      </Rows>
+      {actionable.some(canMove) && <p className="text-meta text-outline">{after}</p>}
+      {asks && picked > 0 && (
+        <Field label="Why (optional)">
+          <TextInput value={reason} maxLength={280} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      )}
+      {footnote}
+      <PrimaryButton disabled={!picked} busy={busy} onClick={onSave}>
+        {asks ? "Save and ask" : "Save"}
+      </PrimaryButton>
+    </>
   );
 }
