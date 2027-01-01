@@ -19,6 +19,8 @@ import { PartnerColumn } from "../components/PartnerColumn";
 import { KitPrompt } from "./Kits";
 import { Button, Diamond, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, cx } from "../components/ui";
 import { isWarm } from "../lib/design";
+import { SetupCard } from "../screens/SetupCard";
+import { MoodAskCard, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
 import { planTone } from "../lib/planColors";
 import { addDays, fmtDate, fmtTime, isAllDayDue, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
@@ -111,6 +113,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
           <div className="xl:flex xl:items-start">
             <div className="min-w-0 flex-1 xl:mx-auto xl:max-w-4xl">
               <PageHeader eyebrow={fmtDate(t, { weekday: "short", month: "short", day: "numeric" })} title="Today" />
+              {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
+              <SetupCard />
+              <MoodAskCard />
               {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
                 <div className="px-5 pb-4 md:px-6">
                   <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
@@ -127,12 +132,14 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
               <ChastityToday />
               <CurfewStrip />
               <SceneCards />
+              {isDom && !rel.endedAt && <MoodNeedsYou />}
               {isDom && !rel.endedAt && <TodayInbox />}
               {next && <NextUp o={next} />}
               {!isDom && !rel.endedAt && <TodayInbox />}
               <KitPrompt />
               {occ.isLoading && <Loading />}
               {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
+              <PartnerMoodCard />
               {occ.data && (
                 <WarmLists
                   yours={yours}

@@ -604,6 +604,7 @@ private fun ObeyNavHost(nav: NavHostController, usItems: List<UsItem>, switcher:
                 onOpenProtocol = { nav.navigate(ProtocolEditorRoute(protocolId = it)) },
                 onOpenScene = { nav.navigate(SceneRoute(it)) },
                 onOpenChastity = { nav.navigate(ChastityRoute) },
+                onOpenMood = { nav.navigate(DynamicRoute(page = "mood")) },
             )
         }
         composable<UpcomingRoute> {
