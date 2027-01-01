@@ -1,0 +1,47 @@
+# Discard prompt on a real emulator: outside tap, swipe down, Back; plan form and place editor.
+user dom
+tap New
+tap Plan
+wait 2
+tapc What's the plan
+type Dinner
+back
+shot plan-typed
+tapxy 540 200
+shot plan-outside-prompt
+tap Keep editing
+shot plan-kept
+swipedown 900
+shot plan-swipe-prompt
+tap Keep editing
+back
+shot plan-back-prompt
+tap Discard
+shot plan-discarded
+tapl More
+tap Location
+wait 2
+tapc Add a place
+wait 3
+tapc Gym, Home
+type Gym
+back
+shot place-typed
+back
+shot place-back-prompt
+tap Keep editing
+tap Close
+shot place-close-prompt
+tap Discard
+shot place-discarded
+user dom
+tap Calendar
+wait 2
+tapc Concert
+wait 2
+shot clash-open
+tap Skip all
+shot clash-skip-all
+tapc Save
+wait 3
+shot clash-after-save
