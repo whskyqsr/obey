@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -58,7 +59,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.obey.api.MoodCheckin
+import app.obey.api.MoodCheckinChange
 import app.obey.api.MoodCheckinInput
+import app.obey.api.MOOD_CHANGE_MINUTES
 import app.obey.api.MoodCheckinSetting
 import app.obey.api.MoodCheckinSettingInput
 import app.obey.api.MoodCheckins
@@ -179,6 +182,12 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
         load()
     }
 
+    fun change(id: String, mood: Int, energy: Int?, note: String?, onDone: () -> Unit) = action {
+        api.changeMood(sessions.requireRelationshipId(), id, MoodCheckinChange(mood, energy, note?.trim()?.ifEmpty { null }))
+        onDone()
+        load()
+    }
+
     fun seen(id: String) = action {
         api.moodSeen(sessions.requireRelationshipId(), id)
         load()
@@ -217,72 +226,148 @@ internal fun Scale(energy: Boolean, value: Int?, onPick: (Int) -> Unit, size: Dp
     }
 }
 
-/** Board D: the faces, the batteries if asked, a word for the partner, Send. */
+/**
+ * The faces, the batteries if asked, and once one is tapped a word for the partner and Send, all in the card (Jake,
+ * Jan 1 2027: the panel over the card was jarring). [start] fills it in to change an answer.
+ */
 @Composable
-private fun AnswerPanel(vm: MoodCheckinViewModel, slot: String?, askEnergy: Boolean, startMood: Int?, startEnergy: Int?, partner: String?, onDismiss: () -> Unit) {
-    var mood by remember { mutableStateOf(startMood) }
-    var energy by remember { mutableStateOf(startEnergy) }
-    var note by remember { mutableStateOf("") }
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    Panel("How are you feeling?", onDismiss = onDismiss, footer = {
-        PrimaryButton(
-            "Send",
-            enabled = mood != null && (!askEnergy || energy != null),
-            busy = busy,
-            onClick = { vm.answer(mood!!, if (askEnergy) energy else null, note, slot, onDismiss) },
-        )
-    }) {
-        Field("Mood") { Scale(false, mood, { mood = it }) }
-        if (askEnergy) Field("Energy") { Scale(true, energy, { energy = it }) }
-        TextInput(note, { if (it.length <= 300) note = it }, "A word", placeholder = partner?.let { "A word for $it (optional)" } ?: "A word (optional)")
+private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, busy: Boolean, partner: String?, onSend: (Int, Int?, String?) -> Unit, onCancel: (() -> Unit)? = null) {
+    var mood by remember { mutableStateOf(start?.mood) }
+    var energy by remember { mutableStateOf(start?.energy) }
+    var note by remember { mutableStateOf(start?.note ?: "") }
+    val c = MaterialTheme.colorScheme
+    Field("Mood") { Scale(false, mood, { mood = it }, size = 44.dp) }
+    if (askEnergy) Field("Energy") { Scale(true, energy, { energy = it }, size = 44.dp) }
+    if (mood != null || energy != null) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextInput(note, { if (it.length <= 300) note = it }, "A word", placeholder = partner?.let { "A word for $it (optional)" } ?: "A word (optional)")
+            PrimaryButton(action, enabled = mood != null && (!askEnergy || energy != null), busy = busy, onClick = { onSend(mood!!, if (askEnergy) energy else null, note) })
+            if (onCancel != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Cancel", onCancel) }
+        }
+    } else if (partner != null) {
+        Text("$partner sees your answers.", style = KitType.rowSub, color = c.outline)
     }
 }
 
-/** Board C: my check-in on Today until it's answered. Draws nothing when none is due. */
+/** An answer's face and battery, each with its word under it (Jake picked "Icons with labels", Jan 1 2027). */
+@Composable
+private fun Badges(a: MoodCheckin, quiet: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val tint = if (quiet) c.outline else c.primary
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOfNotNull(FACES[a.mood - 1] to MOODS[a.mood - 1], a.energy?.let { BATTERIES[it - 1] to ENERGIES[it - 1] }).forEach { (icon, word) ->
+            Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
+                Text(word, style = KitType.rowSub, color = c.outline, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** One answer as a line: the badges, who, when and the note. Mine for an hour after sending, and the partner's on Today. */
+@Composable
+private fun MoodLine(a: MoodCheckin, who: String, quiet: Boolean = false, hideNote: Boolean = false, onClick: () -> Unit, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    ListRow(
+        who,
+        listOfNotNull(whenText(a.createdAt), a.note?.takeIf { !hideNote }?.let { "“$it”" }).joinToString(" · "),
+        lead = { Badges(a, quiet) },
+        trailing = trailing,
+        chevron = trailing == null,
+        dim = quiet,
+        label = "$who: ${moodWords(a.mood, a.energy)}",
+        onClick = onClick,
+    )
+}
+
+/** Ticks once the hour to change an answer is up, so the line goes away on its own. */
+@Composable
+private fun rememberNow(until: Long?): Long {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(until) {
+        val left = (until ?: return@LaunchedEffect) - System.currentTimeMillis()
+        if (left > 0) { kotlinx.coroutines.delay(left + 500); now = System.currentTimeMillis() }
+    }
+    return now
+}
+
+/**
+ * Board C, answered in place: my check-in until it's answered, then one line for an hour ("Change" turns it back into
+ * the card). Draws nothing when nothing is due and nothing was just sent.
+ */
 @Composable
 fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-ask")) {
     LaunchedEffect(Unit) { vm.load(2) }
     val data by vm.data.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
     val s = vm.session ?: return
-    val due = data?.due ?: return
-    val mine = data?.settings?.firstOrNull { it.userId == s.userId } ?: return
     if (s.readOnly) return
-    var open by remember { mutableStateOf<Pair<Int?, Int?>?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    val due = data?.due
+    val mine = data?.settings?.firstOrNull { it.userId == s.userId }
+    val last = data?.recent?.firstOrNull { it.userId == s.userId }
+    val until = last?.let { runCatching { Instant.parse(it.createdAt).toEpochMilli() + MOOD_CHANGE_MINUTES * 60_000 }.getOrNull() }
+    val now = rememberNow(until)
+    val recent = last?.takeIf { until != null && until > now }
     val c = MaterialTheme.colorScheme
     val partner = s.partners.firstOrNull()?.displayName
-    Rows(Modifier.padding(bottom = 24.dp)) {
+    @Composable
+    fun AskCard(eyebrow: String, body: @Composable () -> Unit) = Rows(Modifier.padding(bottom = 24.dp)) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column {
-                Text(checkinName(due).uppercase(), style = KitType.group, color = c.primary)
+                Text(eyebrow.uppercase(), style = KitType.group, color = c.primary)
                 Text("How are you feeling?", style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.padding(top = 4.dp))
             }
-            Field("Mood") { Scale(false, null, { open = it to null }, size = 44.dp) }
-            if (mine.energy) Field("Energy") { Scale(true, null, { open = null to it }, size = 44.dp) }
-            if (partner != null) Text("$partner sees your answers.", style = KitType.rowSub, color = c.outline)
+            body()
         }
     }
-    open?.let { (m, e) -> AnswerPanel(vm, due, mine.energy, m, e, partner, onDismiss = { open = null }) }
+    when {
+        recent != null && editing -> AskCard("Your answer") {
+            AnswerForm(mine?.energy ?: (recent.energy != null), recent, "Save", busy, partner, onSend = { m, e, n -> vm.change(recent.id, m, e, n) { editing = false } }, onCancel = { editing = false })
+        }
+        due != null && mine != null -> AskCard(checkinName(due)) {
+            androidx.compose.runtime.key(due) { AnswerForm(mine.energy, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, due) {} }) }
+        }
+        recent != null -> Rows(Modifier.padding(bottom = 24.dp)) {
+            MoodLine(recent, "You", onClick = { editing = true }, trailing = { Text("Change", style = KitType.rowSub, color = c.primary) })
+        }
+    }
 }
 
-/** Board E: the partner's latest answer from today, under "Kitten's mood". Draws nothing without one. */
+/**
+ * The partner's latest mood and energy, near the top of Today whatever the day (Jake, Jan 1 2027). Quieter when it's
+ * from before today; "No check-ins from Kitten yet" while check-ins are on but unanswered. A low one waiting in my
+ * Needs you leaves its note to that card. Tapping opens the chart.
+ */
 @Composable
 fun WarmPartnerMood(onOpen: () -> Unit, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-partner")) {
-    LaunchedEffect(Unit) { vm.load(2) }
+    LaunchedEffect(Unit) { vm.load(30) }
     val data by vm.data.collectAsStateWithLifecycle()
     val s = vm.session ?: return
+    val d = data ?: return
+    val rel = s.relationship ?: return
+    if (rel.endedAt != null) return
+    val people = rel.members.filter { m -> m.userId != s.userId && (d.settings.any { it.userId == m.userId } || d.recent.any { it.userId == m.userId }) }
+    if (people.isEmpty()) return
     val today = LocalDate.now()
-    val latest = data?.recent?.firstOrNull { a ->
-        a.userId != s.userId && runCatching { Instant.parse(a.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() == today }.getOrDefault(false)
-    } ?: return
-    val name = s.relationship?.members?.firstOrNull { it.userId == latest.userId }?.displayName ?: return
-    Group("$name's mood") {
-        ListRow(
-            moodWords(latest.mood, latest.energy),
-            listOfNotNull(whenText(latest.createdAt), latest.note?.let { "“$it”" }).joinToString(" · "),
-            lead = { Icon(FACES[latest.mood - 1], null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp)) },
-            trailing = { Status(if (latest.slot != null) "Check-in" else "Shared", Tone.Accent) },
-            onClick = onOpen,
-        )
+    val isDom = s.canManage
+    val c = MaterialTheme.colorScheme
+    Rows(Modifier.padding(bottom = 24.dp)) {
+        people.forEachIndexed { i, m ->
+            if (i > 0) RowDivider()
+            val latest = d.recent.firstOrNull { it.userId == m.userId }
+            if (latest == null) {
+                ListRow(
+                    "No check-ins from ${m.displayName} yet",
+                    lead = { Icon(Icons.Outlined.SentimentNeutral, null, tint = c.outline, modifier = Modifier.size(22.dp)) },
+                    dim = true,
+                    onClick = onOpen,
+                )
+            } else {
+                val day = runCatching { Instant.parse(latest.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+                MoodLine(latest, m.displayName, quiet = day != today, hideNote = isDom && latest.mood <= 2 && !latest.seen, onClick = onOpen)
+            }
+        }
     }
 }
 

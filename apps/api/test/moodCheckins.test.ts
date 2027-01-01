@@ -128,4 +128,26 @@ describe("mood check-ins", () => {
     await runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts);
     expect(pushesTo(subId, before).filter((p) => p.data?.type === "mood_checkin")).toHaveLength(1);
   });
+
+  it("an answer can be changed for an hour; the partner's Needs you follows it", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z");
+    const { dom, sub, relId, domId, subId } = await ctx.pair();
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00"], timezone: "America/New_York" });
+    ctx.clock.now = new Date("2026-12-29T14:05:00Z");
+    const low = await sub.post(`/relationships/${relId}/mood-checkins`, { mood: 1, energy: 2, timezone: "America/New_York" });
+    const needsYou = async () => ((await dom.get(`/relationships/${relId}/mood-checkins`)).body.recent as { mood: number; seen: boolean }[]).filter((a) => a.mood <= 2 && !a.seen);
+    expect(await needsYou()).toHaveLength(1);
+
+    // A mis-tap on Low, changed: it leaves the Dominant's Needs you.
+    const fixed = await sub.patch(`/relationships/${relId}/mood-checkins/${low.body.id}`, { mood: 4, energy: 2, note: "Tapped the wrong one" });
+    expect(fixed.body).toMatchObject({ mood: 4, energy: 2, note: "Tapped the wrong one", slot: "09:00" });
+    expect(await needsYou()).toHaveLength(0);
+    // Only your own, and only within the hour.
+    expect((await dom.patch(`/relationships/${relId}/mood-checkins/${low.body.id}`, { mood: 3 })).status).toBe(403);
+    const before = ctx.notifier.sent.length;
+    await sub.patch(`/relationships/${relId}/mood-checkins/${low.body.id}`, { mood: 2, energy: 2 });
+    expect(pushesTo(domId, before)[0]?.body).toMatch(/feeling low/);
+    ctx.clock.now = new Date("2026-12-29T15:06:00Z");
+    expect((await sub.patch(`/relationships/${relId}/mood-checkins/${low.body.id}`, { mood: 5 })).status).toBe(403);
+  });
 });

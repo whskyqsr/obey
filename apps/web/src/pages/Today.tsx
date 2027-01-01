@@ -164,6 +164,8 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                     {summary && <p className="mt-2 text-row-sub text-on-surface-variant">{summary}</p>}
                   </div>
                 )}
+                {/* The partner's latest mood and energy, always near the top (Jake, Jan 1 2027). */}
+                <PartnerMoodCard />
                 {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
                 <SetupCard />
                 <MoodAskCard />
@@ -199,7 +201,6 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                 <KitPrompt />
                 {occ.isLoading && <Loading />}
                 {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
-                <PartnerMoodCard />
                 {!wide && occ.data && <WarmLists {...listProps} />}
                 {quiet && occ.data && (
                   <div className="grid grid-cols-2 items-start">

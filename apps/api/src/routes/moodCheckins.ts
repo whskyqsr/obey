@@ -228,7 +228,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const date = filed?.date ?? localParts(deps.now(), zone).date;
     const [row] = await db
       .insert(moodCheckins)
-      .values({ relationshipId, userId: req.user.id, slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
+      .values({ relationshipId, userId: req.user.id, createdAt: deps.now(), slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
       .returning();
     const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
       .map((m) => m.userId)

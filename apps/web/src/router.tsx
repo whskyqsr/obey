@@ -338,6 +338,7 @@ const routeTree = rootRoute.addChildren([
   page("/dynamic/how", HowItWorksPage),
   page("/dynamic/ai", AiAccessPage),
   page("/dynamic/mood", () => (isWarm ? <MoodChartScreen /> : <DynamicPage />)),
+  page("/mood", () => (isWarm ? <MoodChartScreen /> : <DynamicPage />)),
   page("/dynamic/checkins", () => (isWarm ? <MoodSettingsScreen /> : <DynamicPage />)),
   page("/places", gated("location", PlacesPage)),
   page("/location", gated("location", LocationPage)),

@@ -69,6 +69,7 @@ import androidx.navigation.toRoute
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.FactCheck
@@ -229,7 +230,8 @@ private val WarmConsequences = TopLevel(ConsequencesRoute, "Consequences", Icons
  * Round 3's sections, in More's order (board 070), with All tasks first as on the desktop sidebar. Consequences are
  * listed too: they sit under Rewards while points are on, and in More when they're off.
  */
-private fun warmSections(f: Features) = listOfNotNull(
+/** [mood]: check-ins are on for someone here. [onMoodPage]: the open page is Your dynamic's Mood and energy. */
+private fun warmSections(f: Features, mood: Boolean = false, onMoodPage: Boolean = false) = listOfNotNull(
     TopLevel(TaskListRoute, "All tasks", Icons.Outlined.Checklist) { it.hasRoute<TaskListRoute>() },
     if (f.rules) TopLevel(RulesRoute, "Rules", Icons.Outlined.Gavel) { it.hasRoute<RulesRoute>() } else null,
     if (f.protocols) TopLevel(ProtocolsRoute, "Protocols", Icons.Outlined.FactCheck) { it.hasRoute<ProtocolsRoute>() } else null,
@@ -242,6 +244,7 @@ private fun warmSections(f: Features) = listOfNotNull(
     if (f.location) TopLevel(LocationRoute, "Location", Icons.Outlined.LocationOn) { it.hasRoute<LocationRoute>() } else null,
     if (f.chastity) TopLevel(ChastityRoute, "Chastity", Icons.Outlined.Lock) { it.hasRoute<ChastityRoute>() } else null,
     if (f.stats) TopLevel(StatsRoute(), "Stats", Icons.Outlined.Insights) { it.hasRoute<StatsRoute>() } else null,
+    if (mood) TopLevel(DynamicRoute(page = "mood"), "Mood", Icons.Outlined.Mood) { it.hasRoute<DynamicRoute>() && onMoodPage } else null,
     if (f.review) TopLevel(MonthReviewRoute, "Monthly review", Icons.Outlined.Flag) { it.hasRoute<MonthReviewRoute>() } else null,
     TopLevel(KitsRoute, "Kits", Icons.Outlined.Inventory2) { it.hasRoute<KitsRoute>() },
 )
@@ -325,7 +328,13 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     val features = LocalFeatures.current
     // The navigation follows the look: Classic keeps Today / Week / Us around the round 3 pages.
     val warm = app.obey.ui.theme.Design.warmLook
-    val sections = remember(features) { if (warm) warmSections(features) else sections(features) }
+    // Mood sits under More while check-ins are on for either partner (Jake, Jan 1 2027).
+    val moodVm: app.obey.ui.mood.MoodCheckinViewModel = hiltViewModel(key = "mood-nav-${session.relationship?.id}")
+    LaunchedEffect(session.relationship?.id) { moodVm.load(1) }
+    val moodData by moodVm.data.collectAsStateWithLifecycle()
+    val moodOn = moodData?.settings?.any { it.on } == true
+    val onMoodPage = entry?.destination?.hasRoute<DynamicRoute>() == true && runCatching { entry.toRoute<DynamicRoute>().page }.getOrNull() == "mood"
+    val sections = remember(features, moodOn, onMoodPage) { if (warm) warmSections(features, moodOn, onMoodPage) else sections(features) }
     // With Rewards switched off, its spot goes to the first section that's on (Jake, Jan 1 2027), so the bar always has
     // five buttons counting +. All tasks is skipped: Calendar already leads to it. Rules keeps its Protocols view.
     val filler = remember(sections, features.points) {
