@@ -97,7 +97,7 @@ function ProtocolView({ protocol }: { protocol?: Protocol }) {
             )
           }
         />
-        <div className="mx-4 mb-6 text-on-surface md:mx-6 [&_.prose-m3]:py-0 [&_.prose-m3]:text-row">
+        <div className="mx-4 mb-6 text-on-surface md:mx-6 [&_.prose-m3]:py-0 [&_.prose-m3]:text-reading">
           {form.bodyMd ? (
             <Suspense fallback={null}>
               <MarkdownEditor value={form.bodyMd} onChange={() => {}} editable={false} bare />

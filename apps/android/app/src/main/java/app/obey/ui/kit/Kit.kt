@@ -99,6 +99,8 @@ object KitType {
     val panelTitle: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.titleLarge
     val group: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     val row: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyLarge
+    /** Reading text: a note, a protocol or a task's description (web's text-reading). */
+    val reading: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp)
     val rowSub: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp)
     val fieldLabel: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
     val meta: TextStyle @Composable @ReadOnlyComposable get() = MaterialTheme.typography.labelMedium
