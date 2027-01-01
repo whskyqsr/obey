@@ -242,7 +242,7 @@ fun RowDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVa
  * edge (a multi-day plan running through these days); [tint] washes the slice (the calendar's today).
  */
 @Composable
-fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null, tint: Color? = null): Modifier {
+fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null, tint: Color? = null, lanes: List<Color?> = emptyList()): Modifier {
     val c = MaterialTheme.colorScheme
     val fill = c.surfaceContainerLowest
     val line = c.outlineVariant
@@ -270,6 +270,8 @@ fun Modifier.rowSlice(first: Boolean, last: Boolean, edge: Color? = null, tint: 
             drawPath(path, line, style = Stroke(w))
             if (!first) drawLine(line, Offset(16.dp.toPx(), 0f), Offset(size.width - 16.dp.toPx(), 0f), w)
             if (edge != null) drawRect(edge, size = Size(4.dp.toPx(), size.height))
+            // Side-by-side bars down the left, one lane each (the calendar's multi-day plans): 4dp wide, 7dp apart.
+            lanes.forEachIndexed { i, lane -> if (lane != null) drawRect(lane, topLeft = Offset(i * 7.dp.toPx(), 0f), size = Size(4.dp.toPx(), size.height)) }
         }
         .padding(horizontal = 16.dp)
 }
