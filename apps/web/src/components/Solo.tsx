@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import type { SoloSetup } from "@obey/contracts";
 import { useMenu } from "../lib/menu";
@@ -50,7 +51,8 @@ export function SoloCards() {
   const [setupGone, hideSetup] = useDismissed(`obey.soloSetup.${rel.id}`);
 
   if (solo) {
-    if (inviteGone || !menu?.invite) return null;
+    // Round 3: the setup card on Today shows "hasn't joined yet" (board 011) instead.
+    if (isWarm || inviteGone || !menu?.invite) return null;
     return (
       <TodayCard
         title="You're using Fealty on your own"

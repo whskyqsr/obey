@@ -496,7 +496,72 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
         (current == null || !current.pauseTasks || current.pauseStatus == "declined" || moved || current.withPartner != draft.withPartner)
     var choosingRepeat by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
-    app.obey.ui.common.FullScreenDialog(
+    val savePlan: () -> Unit = {
+        val ask = if (willAsk && n != null) n to askReason.trim().ifEmpty { null } else null
+        vm.save(current?.id, draft.toInput(current == null, current?.seriesId != null), ask, askWho, asksPause) { e ->
+            onChanged()
+            if (e.conflictIds.isEmpty()) onDismiss()
+            else {
+                // Stay open on the clashes, so they can be moved right away.
+                saved = e
+                editing = false
+            }
+        }
+    }
+    val closeEditor: () -> Unit = { if (current == null) onDismiss() else editing = false }
+    // Round 3 (board 049): a slide-up panel with the name, then chips for who, the day, the time and whether it repeats.
+    if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel(
+        title = if (current == null) "New plan" else "Edit plan",
+        onDismiss = closeEditor,
+        footer = {
+            if (n != null) app.obey.ui.kit.GhostButton("End at ${shortTime(n.dueAt)}", { endedAt = n.dueAt; draft = draft.copy(end = parseInstant(n.dueAt).local().toLocalDateTime()) })
+            val verb = if (current == null) "Add" else "Save"
+            app.obey.ui.kit.PrimaryButton(if (willAsk || asksPause) "$verb and ask $askWho" else verb, savePlan, enabled = draft.valid, busy = busy)
+        },
+    ) {
+        app.obey.ui.kit.TextInput(draft.title, { draft = draft.copy(title = it.take(80)) }, label = "What's the plan?", placeholder = "What's the plan?")
+        val d = draft.start.toLocalDate()
+        fun cap(w: String) = w.replaceFirstChar { it.uppercase() }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (partner != null) app.obey.ui.kit.ToggleChip(if (draft.withPartner) "Us" else "Me", false, { draft = draft.copy(withPartner = !draft.withPartner) })
+            app.obey.ui.kit.ToggleChip(
+                when {
+                    !draft.allDay -> cap(dayWord(d))
+                    draft.startDay == draft.endDay -> cap(dayWord(draft.startDay))
+                    else -> "${formatDate(draft.startDay)} – ${formatDate(draft.endDay)}"
+                },
+                false,
+                { picking = if (draft.allDay) "startDay" else "startDate" },
+            )
+            if (!draft.allDay) {
+                val a = formatTime(draft.start.atZone(zone).iso())
+                val b = formatTime(draft.end.atZone(zone).iso())
+                app.obey.ui.kit.ToggleChip("${if (a.takeLast(2) == b.takeLast(2)) shortTime(draft.start.atZone(zone).iso()) else a} – $b", false, { picking = "startTime" })
+            }
+            if (current == null) app.obey.ui.kit.ToggleChip(draft.every?.let { EVERY[it] } ?: "Once", draft.every != null, { choosingRepeat = true })
+            // Plans made before per-task choices (Dec 21) may still skip everything; that can be switched off here.
+            if (draft.pause) app.obey.ui.kit.ToggleChip("Skip tasks during it", true, { draft = draft.copy(pause = false) })
+        }
+        app.obey.ui.kit.SwitchRows {
+            app.obey.ui.kit.SwitchRow("All day", draft.allDay, { on ->
+                draft = if (!on) draft.copy(allDay = false) else draft.copy(allDay = true, startDay = d, endDay = if (draft.endDay.isBefore(d)) d else draft.endDay)
+            })
+        }
+        if (!draft.allDay) TextButton(onClick = { picking = "endTime" }) { Text("Ends ${formatTime(draft.end.atZone(zone).iso())}${if (draft.end.toLocalDate().isAfter(d)) " the next day" else ""}", color = c.primary) }
+        when {
+            !onCurfew || draft.allDay -> {}
+            pending != null -> WaitingOn(askWho, pending)
+            n != null -> {
+                CurfewNotice(n, draft.end.atZone(zone).toInstant(), canAsk, askWho)
+                if (canAsk) app.obey.ui.kit.Field("Why, for $askWho (optional)") { app.obey.ui.kit.TextInput(askReason, { askReason = it.take(280) }, label = "Why") }
+            }
+            endedAt?.let { parseInstant(it).local().toLocalDateTime() == draft.end } == true -> EndsAtCurfew(endedAt!!)
+        }
+        if (current?.seriesId != null) app.obey.ui.kit.Field("Change") {
+            app.obey.ui.kit.Chips(draft.following, listOf(false to "This one", true to "This and later ones"), { draft = draft.copy(following = it) })
+        }
+        app.obey.ui.kit.Field("Note") { app.obey.ui.kit.TextInput(draft.note, { draft = draft.copy(note = it.take(2000)) }, label = "Note", lines = 2) }
+    } else app.obey.ui.common.FullScreenDialog(
         onDismissRequest = { if (current == null) onDismiss() else editing = false },
     ) {
         androidx.compose.material3.Scaffold(
@@ -522,18 +587,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                     Button(
                         enabled = draft.valid && !busy,
                         modifier = Modifier.weight(1.3f).height(48.dp),
-                        onClick = {
-                            val ask = if (willAsk && n != null) n to askReason.trim().ifEmpty { null } else null
-                            vm.save(current?.id, draft.toInput(current == null, current?.seriesId != null), ask, askWho, asksPause) { e ->
-                                onChanged()
-                                if (e.conflictIds.isEmpty()) onDismiss()
-                                else {
-                                    // Stay open on the clashes, so they can be moved right away.
-                                    saved = e
-                                    editing = false
-                                }
-                            }
-                        },
+                        onClick = savePlan,
                     ) { Text(if (willAsk || asksPause) "Save and ask $askWho" else "Save", maxLines = 1) }
                 }
             },
@@ -904,6 +958,66 @@ private fun ClashSheet(
     var picking by remember { mutableStateOf<Occurrence?>(null) }
     val n = items.size
     val dom = session.partners.firstOrNull { it.role == app.obey.api.Role.Dominant }?.displayName
+    val asksAboutMoves = !plan.isDom && !plan.subBlocked && plan.policy != ReschedulePolicy.Allowance
+    // Round 3 (board 050): one choice for all of them or Keep / Move / Skip for each, then Save.
+    if (app.obey.ui.theme.Design.warm) {
+        var mode by remember { mutableStateOf<ClashChoice?>(null) }
+        fun fits(o: Occurrence, ch: ClashChoice) = if ((ch == ClashChoice.Move && !plan.canMove(o)) || (ch == ClashChoice.Cancel && !plan.canSkip(o))) ClashChoice.Keep else ch
+        app.obey.ui.kit.Panel(
+            title = "${e.title} runs into ${if (n == 1) "a task" else "$n tasks"}",
+            onDismiss = onDismiss,
+            footer = {
+                app.obey.ui.kit.PrimaryButton(if (plan.asks) "Save and ask" else "Save", { plan.apply(vm) { onChanged(); onDismiss() } }, enabled = plan.picked.isNotEmpty(), busy = busy)
+                if (onChange != null) app.obey.ui.kit.TextAction("Change the plan", onChange)
+            },
+        ) {
+            if (plan.actionable.size > 1) {
+                val modes = buildList<Pair<ClashChoice?, String>> {
+                    if (plan.actionable.any { plan.canMove(it) }) add(ClashChoice.Move to "Move all")
+                    if (plan.actionable.any { plan.canSkip(it) }) add(ClashChoice.Cancel to "Skip all")
+                    add(null to "Choose for each")
+                    add(ClashChoice.Keep to "Keep all")
+                }
+                app.obey.ui.kit.Chips<ClashChoice?>(mode, modes, { m ->
+                    mode = m
+                    if (m != null) plan.actionable.forEach { o -> form.choices[o.id] = fits(o, m) }
+                })
+            }
+            app.obey.ui.kit.Rows(inset = false) {
+                items.forEachIndexed { i, o ->
+                    if (i > 0) app.obey.ui.kit.RowDivider()
+                    val mine = o.assigneeId == session.userId
+                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(o.title, style = app.obey.ui.kit.KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            parseInstant(o.dueAt).local().format(java.time.format.DateTimeFormatter.ofPattern("EEE")) + " " + formatTime(o.dueAt) + if (mine) "" else " · ${session.nameOf(o.assigneeId)}",
+                            style = app.obey.ui.kit.KitType.rowSub,
+                            color = c.outline,
+                        )
+                        if (plan.canAct(o)) {
+                            val opts = buildList<Pair<ClashChoice?, String>> {
+                                add(ClashChoice.Keep to "Keep")
+                                if (plan.canMove(o)) add(ClashChoice.Move to "Move")
+                                if (plan.canSkip(o)) add(ClashChoice.Cancel to "Skip")
+                            }
+                            app.obey.ui.kit.Chips<ClashChoice?>(plan.choiceOf(o), opts, { ch -> if (ch != null) { mode = null; form.choices[o.id] = ch } })
+                            if (plan.choiceOf(o) == ClashChoice.Move && mode == null) app.obey.ui.kit.TextAction("Move to ${formatDateTime(plan.timeOf(o).iso())}", { picking = o })
+                        }
+                    }
+                }
+            }
+            if (plan.actionable.any { plan.canMove(it) }) Text(
+                if (e.allDay) "Moved tasks go to the day after the plan, same time." else "Moved tasks go to half an hour after it ends, ${formatTime(parseInstant(e.endsAt).plusSeconds(1800).toString())}.",
+                style = app.obey.ui.kit.KitType.meta,
+                color = c.outline,
+            )
+            if (plan.picked.isNotEmpty() && plan.asks) app.obey.ui.kit.Field("Why (optional)") { app.obey.ui.kit.TextInput(form.reason, { form.reason = it.take(1000) }, label = "Why") }
+            if (asksAboutMoves && dom != null) Text("$dom is asked about any move, unless your dynamic lets you.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
+            if (plan.subBlocked) Text("Only ${dom ?: "your Dominant"} can move tasks in this dynamic.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
+        }
+        picking?.let { o -> DeadlinePicker(plan.timeOf(o), onPicked = { form.times[o.id] = it; picking = null }, onDismiss = { picking = null }) }
+        return
+    }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surface, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text(if (n == 1) "A task falls during this plan" else "${NUMBER_WORDS[n] ?: n} tasks fall during this plan", style = MaterialTheme.typography.headlineLarge)
@@ -972,7 +1086,6 @@ private fun ClashSheet(
                     TextButton(onClick = { pickingTimes = false; form.choices.clear() }, modifier = full) { Text("Back", color = c.onSurface) }
                 }
             }
-            val asksAboutMoves = !plan.isDom && !plan.subBlocked && plan.policy != ReschedulePolicy.Allowance
             if (asksAboutMoves && dom != null) Text("$dom is asked about any move, unless your dynamic lets you.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             if (plan.subBlocked) Text("Only ${dom ?: "your Dominant"} can move tasks in this dynamic.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             if (onChange != null) TextButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text("Change the plan", color = c.onSurface) }

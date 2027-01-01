@@ -104,6 +104,7 @@ fun TodayScreen(
     onOpenProtocol: (String) -> Unit = {},
     onOpenScene: (String) -> Unit = {},
     onOpenChastity: () -> Unit = {},
+    onOpenMood: () -> Unit = {},
     vm: TodayViewModel = hiltViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -643,6 +644,11 @@ fun TodayScreen(
                         else Greeting(greeting, if (quiet) "" else summary)
                     }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
+                    // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in.
+                    if (warm && session != null && !session.readOnly) {
+                        item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
+                        item(key = "mood-ask") { app.obey.ui.mood.WarmMoodAskCard() }
+                    }
                     session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
                     if (session?.relationship?.pause != null) item(key = "pause") { app.obey.ui.roles.PauseCard(session, onChanged = vm::refresh) }
                     if (session?.relationship?.roleSwap != null) item(key = "role-swap") { app.obey.ui.roles.RoleSwapCard(session) }
@@ -668,7 +674,7 @@ fun TodayScreen(
                             )
                         }
                     }
-                    if (session != null && !session.readOnly) item(key = "solo") { SoloCards(session, onInvite, onOpenTasks) }
+                    if (session != null && !session.readOnly && !(warm && session.solo)) item(key = "solo") { SoloCards(session, onInvite, onOpenTasks) }
                     if (session != null && session.relationship?.features?.chastity == true && !session.readOnly && !session.solo) item(key = "chastity") { app.obey.ui.chastity.ChastityTodayCard(session, onOpenChastity) }
                     curfew?.night?.let { n ->
                         item(key = "curfew") {
@@ -726,6 +732,7 @@ fun TodayScreen(
                             )
                         }
                     }
+                    if (warm && isDom && session?.readOnly != true && session?.relationship?.ended != true) item(key = "mood-needs") { app.obey.ui.mood.WarmMoodNeedsYou() }
                     if (isDom && inbox.isNotEmpty() && session?.readOnly != true) item(key = "inbox") { NeedsYouCards(inbox, busy) }
                     // Whole-day extension: the user's own open tasks for today, plus today's that already slipped.
                     val mine = myOpenToday(d, me)
@@ -737,6 +744,7 @@ fun TodayScreen(
                         item(key = "h-over") { SectionHeader("Overdue") }
                         rows("o-", overdue)
                     }
+                    if (warm) item(key = "mood-partner") { app.obey.ui.mood.WarmPartnerMood(onOpen = onOpenMood) }
                     if (warm) {
                         if (openList.isNotEmpty()) item(key = "h-today") {
                             SectionHeader(

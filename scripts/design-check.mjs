@@ -167,6 +167,14 @@ for (const f of android) {
     }
   }
 }
+// The kit's Group already draws its rows' card on Android, so a Rows directly inside it is a card in a card.
+for (const f of android) {
+  const src = readFileSync(f, "utf8");
+  for (const m of src.matchAll(/\bGroup\([^)]*\)\s*\{\s*(?:app\.obey\.ui\.kit\.)?Rows\b/g)) {
+    failed++;
+    console.log(`${relative(root, f)}:${src.slice(0, m.index).split("\n").length}  Rows inside a Group on Android (Group already draws the card)`);
+  }
+}
 // Allowlist entries that no longer match anything should be removed, so the list stays a true record of drift.
 for (const r of rules)
   for (const a of r.allow) {

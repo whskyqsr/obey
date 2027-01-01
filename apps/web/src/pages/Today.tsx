@@ -19,6 +19,8 @@ import { PartnerColumn } from "../components/PartnerColumn";
 import { KitPrompt } from "./Kits";
 import { Button, Diamond, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, cx } from "../components/ui";
 import { isWarm } from "../lib/design";
+import { SetupCard } from "../screens/SetupCard";
+import { MoodAskCard, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
 import { planTone } from "../lib/planColors";
 import { addDays, fmtDate, fmtTime, isAllDayDue, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
@@ -119,6 +121,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                   {summary && <p className="mt-2 text-[14px] text-on-surface-variant">{summary}</p>}
                 </div>
               )}
+              {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
+              <SetupCard />
+              <MoodAskCard />
               <CountdownCard skip={next?.id} />
               <PauseCard />
               <RoleSwapCard />
@@ -127,12 +132,14 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
               <ChastityToday />
               <CurfewStrip />
               <SceneCards />
+              {isDom && !rel.endedAt && <MoodNeedsYou />}
               {isDom && !rel.endedAt && <TodayInbox />}
               {next && <NextUp o={next} />}
               {!isDom && !rel.endedAt && <TodayInbox />}
               <KitPrompt />
               {occ.isLoading && <Loading />}
               {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
+              <PartnerMoodCard />
               {occ.data && (
                 <WarmLists
                   yours={yours}

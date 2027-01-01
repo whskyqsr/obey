@@ -322,7 +322,7 @@ export function Chips<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div role="radiogroup" aria-label={label} className="-mx-4 shrink-0 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="inline-flex gap-1 rounded-lg bg-surface-container-high p-1">
         {options.map((o) => (
           <button
@@ -495,7 +495,7 @@ export function Panel({
           <h2 className="min-w-0 flex-1 font-serif text-panel-title text-on-surface">{title}</h2>
           <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
         </div>
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{children}</div>
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-5 pt-2 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0">{children}</div>
         {footer && <div className="flex flex-col gap-2 px-5 pt-2 pb-5">{footer}</div>}
       </div>
     </div>,
