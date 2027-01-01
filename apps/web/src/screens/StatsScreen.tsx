@@ -86,7 +86,7 @@ export function StatsScreen({ month: startMonth, who: startWho }: { month?: stri
           <EmptyState icon="monitoring" title={byMonth && month !== current ? `Nothing was due in ${monthName}` : "Nothing finished yet"} />
         </Group>
       ) : (
-        <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-2">
+        <div>
           <div>
             <Numbers s={s!} before={before} />
             <Group>

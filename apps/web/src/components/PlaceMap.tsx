@@ -209,6 +209,8 @@ export function PlacesMap({ places, className }: { places: Pick<Place, "id" | "n
         });
         m.addControl(new lib.AttributionControl({ compact: true }), "bottom-right");
         m.on("load", () => {
+          // Nobody drags this map, so its credit would stay open over the bottom: start it folded into its info button.
+          m.getContainer().querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
           m.addSource("places", { type: "geojson", data: { type: "FeatureCollection", features: circles } });
           m.addLayer({ id: "places-fill", type: "fill", source: "places", paint: { "fill-color": "#9C4332", "fill-opacity": 0.14 } });
           m.addLayer({ id: "places-line", type: "line", source: "places", paint: { "line-color": "#9C4332", "line-width": 2 } });
