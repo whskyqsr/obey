@@ -36,7 +36,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -122,7 +120,7 @@ fun UpcomingScreen(
     val canManage = session?.canManage == true
     // Week rows start closed, as in the mockup; tap a day to open it.
     // Round 3 opens today's row, as on board 056.
-    var openDays by remember { mutableStateOf(if (app.obey.ui.theme.Design.warm) setOf(LocalDate.now()) else emptySet()) }
+    var openDays by remember { mutableStateOf(setOf(LocalDate.now())) }
     // The + menu's "Plan" lands here and opens a new plan.
     val planAsked by NewPlanRequest.pending.collectAsStateWithLifecycle()
     LaunchedEffect(planAsked) {

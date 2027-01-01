@@ -8,14 +8,10 @@ import android.graphics.Typeface
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.text.style.TextAlign
-import app.obey.ui.common.inkButtonColors
-import app.obey.ui.common.Eyebrow
-import app.obey.ui.common.BackLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,13 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import app.obey.ui.common.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -221,9 +215,7 @@ data class ChartColors(val ink: Int, val muted: Int, val line: Int, val accent: 
 @Composable
 private fun chartColors(): ChartColors {
     val c = MaterialTheme.colorScheme
-    val icons = if (app.obey.ui.theme.Design.warm) {
-        Rating.entries.associateWith { toneOf(it).toArgb() }
-    } else null
+    val icons = Rating.entries.associateWith { toneOf(it).toArgb() }
     return ChartColors(c.onSurface.toArgb(), c.onSurfaceVariant.toArgb(), c.outlineVariant.toArgb(), c.primary.toArgb(), c.surface.toArgb(), icons)
 }
 
@@ -320,7 +312,7 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { if (app.obey.ui.theme.Design.warm) IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") } else BackLink("Limits", onClose) },
+                navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") }},
                 actions = {
                     if (item != null && item.custom && item.createdBy == self.userId) {
                         Box {
@@ -341,17 +333,9 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
                 is Load.Failed -> ErrorBox(s.message, { vm.load() })
                 is Load.Ready -> {
                     if (mine == null) return@Column
-                    val inCategory = item?.let { i -> items.filter { it.category == i.category } }.orEmpty()
-                    if (app.obey.ui.theme.Design.warm) {
-                        Text(if (item != null) "${index + 1} of ${items.size}" else "${mine.rated} of ${items.size} rated", style = app.obey.ui.kit.KitType.rowSub, color = c.outline)
-                        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(c.surfaceContainerHigh)) {
-                            Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(4.dp).clip(CircleShape).background(c.primary))
-                        }
-                    } else {
-                    Eyebrow(if (item != null) "${item.category} · ${inCategory.indexOf(item) + 1} of ${inCategory.size}" else "${mine.rated} of ${items.size} rated")
-                    Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(3.dp).background(c.outlineVariant)) {
-                        Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(3.dp).background(c.onSurface))
-                    }
+                    Text(if (item != null) "${index + 1} of ${items.size}" else "${mine.rated} of ${items.size} rated", style = app.obey.ui.kit.KitType.rowSub, color = c.outline)
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(c.surfaceContainerHigh)) {
+                        Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(4.dp).clip(CircleShape).background(c.primary))
                     }
                     if (item != null) {
                         ItemStep(
@@ -373,12 +357,9 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
                     } else {
                         Text(if (mine.finishedAt != null) "All saved" else "That's all of them", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(top = 40.dp))
                         Text("You've rated ${mine.rated} of ${items.size}.", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                        if (app.obey.ui.theme.Design.warm) Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             app.obey.ui.kit.PrimaryButton(if (mine.finishedAt != null) "Done" else "Finish", finish, enabled = !busy)
                             app.obey.ui.kit.TextAction("Add your own", { adding = true })
-                        } else Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = finish, enabled = !busy, colors = inkButtonColors()) { Text(if (mine.finishedAt != null) "Done" else "Finish") }
-                            OutlinedButton(onClick = { adding = true }) { Text("Add your own") }
                         }
                         if (items.isNotEmpty()) TextButton(onClick = { go(0) }, modifier = Modifier.padding(top = 8.dp)) { Text("Start again from the top") }
                     }

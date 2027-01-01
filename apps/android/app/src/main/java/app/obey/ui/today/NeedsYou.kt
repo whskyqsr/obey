@@ -8,16 +8,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreTime
 import androidx.compose.material.icons.outlined.Redeem
 import app.obey.ui.common.Button
-import app.obey.ui.common.TonalButton
 import app.obey.ui.common.TonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -99,11 +96,10 @@ fun RedemptionCard(e: LedgerEntry, name: String, onRedeemed: () -> Unit) {
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append(if (app.obey.ui.theme.Design.warm) "Spent ${-e.delta} points on " else "$name spent ${-e.delta} pts on ")
+                append("Spent ${-e.delta} points on ")
                 withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)) { append(e.note) }
                 append(e.consequenceTitle?.let { " to get out of $it" } ?: "")
                 append(".")
-                if (!app.obey.ui.theme.Design.warm) withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" ${ago(e.createdAt)}") }
             },
             style = MaterialTheme.typography.bodyLarge,
         )

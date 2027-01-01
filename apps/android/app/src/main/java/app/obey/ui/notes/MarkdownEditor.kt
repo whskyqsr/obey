@@ -150,7 +150,7 @@ private fun annotated(spans: List<MdSpan>, codeBg: androidx.compose.ui.graphics.
 @Composable
 fun MarkdownPreview(markdown: String, onToggleCheck: ((Int) -> Unit)?, modifier: Modifier = Modifier, letters: Boolean = false) {
     val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
-    val body: TextStyle = if (letters) LettersBody else if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.reading else MaterialTheme.typography.bodyLarge
+    val body: TextStyle = if (letters) LettersBody else app.obey.ui.kit.KitType.reading
     Column(modifier) {
         MarkdownParser.parse(markdown).forEach { b ->
             when (b) {
@@ -203,7 +203,6 @@ fun MarkdownPreview(markdown: String, onToggleCheck: ((Int) -> Unit)?, modifier:
         }
     }
 }
-
 
 /** Notes' writing: the serif, a little smaller than a title, with room between lines. */
 val LettersBody = TextStyle(fontFamily = InstrumentSerif, fontSize = 21.sp, lineHeight = 30.sp)

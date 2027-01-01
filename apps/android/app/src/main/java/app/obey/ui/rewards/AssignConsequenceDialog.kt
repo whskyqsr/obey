@@ -1,19 +1,10 @@
 package app.obey.ui.rewards
 
-import androidx.compose.foundation.layout.Arrangement
 import app.obey.ui.common.Sheet
 import app.obey.ui.common.DatePickerSheet
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import app.obey.ui.common.ChoiceChip
-import androidx.compose.material3.OutlinedButton
-import app.obey.ui.common.LettersField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -24,12 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import app.obey.api.AssignConsequenceInput
 import app.obey.api.Consequence
 import app.obey.ui.common.formatDate
-import app.obey.ui.tasks.LabeledSwitch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -66,7 +54,7 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
         )
     }
     // Round 3 (board 069): a Panel built from the kit.
-    if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.Panel(
+    app.obey.ui.kit.Panel(
         title = "Assign “${consequence.title}”",
         onDismiss = onDismiss,
         footer = { app.obey.ui.kit.PrimaryButton("Assign", onClick = assign) },
@@ -88,48 +76,7 @@ fun AssignConsequenceDialog(consequence: Consequence, assigneeId: String, chasti
             }
             if (!anyTime) app.obey.ui.kit.GhostButton("Due at ${time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}", onClick = { pickTime = true })
         }
-    } else Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text("Assign “${consequence.title}”") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LettersField(reason, { reason = it.take(2000) }, label = { Text("Reason (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-                if (lockTime != null) {
-                    Text("This adds ${app.obey.ui.chastity.fmtMinutes(lockTime)} to their lock straight away. It needs a running lock with an end time.")
-                } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceChip(selected = date == today, onClick = { date = today }, label = { Text("Today") })
-                    ChoiceChip(selected = date == today.plusDays(1), onClick = { date = today.plusDays(1) }, label = { Text("Tomorrow") })
-                    ChoiceChip(
-                        selected = date.isAfter(today.plusDays(1)),
-                        onClick = { pickDate = true },
-                        label = { Text(if (date.isAfter(today.plusDays(1))) formatDate(date) else "Pick a day") },
-                    )
-                }
-                LabeledSwitch("Any time that day", null, anyTime) { anyTime = it }
-                if (!anyTime) {
-                    OutlinedButton(onClick = { pickTime = true }) { Text("Due at ${time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}") }
-                }
-                LabeledSwitch("Needs approval", "It counts as served only after you approve it", approval) { approval = it }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                onAssign(
-                    AssignConsequenceInput(
-                        assigneeId = assigneeId,
-                        date = date.toString(),
-                        dueTime = if (anyTime) null else time.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        timezone = ZoneId.systemDefault().id,
-                        reason = reason.trim(),
-                        approvalRequired = approval,
-                    ),
-                )
-            }) { Text("Assign") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    }
 
     if (pickDate) {
         val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())

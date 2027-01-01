@@ -80,40 +80,17 @@ fun EmptyBox(title: String, body: String? = null, modifier: Modifier = Modifier,
 /** A section's eyebrow: small capitals in the muted ink, the same as the web's `.eyebrow`. */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, horizontalPadding: Dp = 16.dp, action: Pair<String, () -> Unit>? = null, trailing: String? = null) {
-    if (app.obey.ui.theme.Design.warm) {
-        // Round 3: a small muted label in sentence case, a link or count on the right.
-        androidx.compose.foundation.layout.Row(
-            modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
-            action?.let { (label, go) ->
-                Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = go).padding(vertical = 2.dp))
-            }
-            trailing?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline) }
-        }
-        return
-    }
+    // Round 3: a small muted label in sentence case, a link or count on the right.
     androidx.compose.foundation.layout.Row(
-        modifier.fillMaxWidth().padding(start = horizontalPadding, end = horizontalPadding, top = 24.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 6.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text.uppercase(),
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        // A quiet text link on the right, such as "More time for today".
+        Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline, modifier = Modifier.weight(1f))
         action?.let { (label, go) ->
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = go).padding(vertical = 2.dp),
-            )
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = go).padding(vertical = 2.dp))
         }
+        trailing?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.colorScheme.outline) }
     }
 }
 
@@ -307,17 +284,17 @@ fun PageHeader(
                 eyebrow.uppercase(),
                 style = app.obey.ui.kit.KitType.meta.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = androidx.compose.ui.unit.TextUnit(0.06f, androidx.compose.ui.unit.TextUnitType.Em)),
                 color = c.primary,
-                modifier = Modifier.padding(start = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp, end = 16.dp, bottom = 4.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, bottom = 4.dp),
             )
         }
         Text(
             title,
-            style = if (app.obey.ui.theme.Design.warm) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.headlineLarge,
             color = c.onSurface,
             maxLines = 2,
-            modifier = Modifier.padding(horizontal = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp).semantics { heading() },
+            modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() },
         )
-        if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = if (app.obey.ui.theme.Design.warm) 20.dp else 16.dp, end = 16.dp, top = 4.dp))
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 4.dp))
         if (tabs != null) Box(Modifier.padding(start = 16.dp, top = 16.dp)) { tabs() }
         androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp))
     }

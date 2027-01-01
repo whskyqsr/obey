@@ -7,21 +7,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,14 +46,11 @@ import app.obey.api.ObeyApi
 import app.obey.api.Role as MemberRole
 import app.obey.data.Session
 import app.obey.data.SessionRepository
-import app.obey.ui.common.BackLink
 import app.obey.ui.common.BaseViewModel
 import app.obey.ui.common.ErrorBox
-import app.obey.ui.common.Eyebrow
 import app.obey.ui.common.Load
 import app.obey.ui.common.LoadingBox
 import app.obey.ui.common.MessageEffect
-import app.obey.ui.common.inkButtonColors
 import app.obey.ui.common.loadCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -152,7 +146,7 @@ fun LimitsProfileScreen(onClose: () -> Unit, vm: LimitsProfileViewModel = hiltVi
     val c = MaterialTheme.colorScheme
 
     Scaffold(
-        topBar = { TopAppBar(title = {}, navigationIcon = { if (app.obey.ui.theme.Design.warm) androidx.compose.material3.IconButton(onClick = leave) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Close") } else BackLink("Settings", leave) }) },
+        topBar = { TopAppBar(title = {}, navigationIcon = { androidx.compose.material3.IconButton(onClick = leave) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Close") }}) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
@@ -160,21 +154,10 @@ fun LimitsProfileScreen(onClose: () -> Unit, vm: LimitsProfileViewModel = hiltVi
                 Load.Loading -> LoadingBox()
                 is Load.Failed -> ErrorBox(s.message, { vm.load() })
                 is Load.Ready -> {
-                    val inCategory = item?.let { i -> items.filter { it.category == i.category } }.orEmpty()
-                    if (app.obey.ui.theme.Design.warm) {
-                        Text("Your limits", style = app.obey.ui.kit.KitType.pageTitle, color = c.onSurface)
-                        Text(if (item != null) "${index + 1} of ${items.size}" else "${s.value.rated} of ${items.size} rated", style = app.obey.ui.kit.KitType.rowSub, color = c.outline, modifier = Modifier.padding(top = 4.dp))
-                        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.surfaceContainerHigh)) {
-                            Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary))
-                        }
-                    } else {
-                    Eyebrow(
-                        if (item != null) "Your limits · ${item.category} · ${inCategory.indexOf(item) + 1} of ${inCategory.size}"
-                        else "Your limits · ${s.value.rated} of ${items.size} rated",
-                    )
-                    Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(3.dp).background(c.outlineVariant)) {
-                        Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(3.dp).background(c.onSurface))
-                    }
+                    Text("Your limits", style = app.obey.ui.kit.KitType.pageTitle, color = c.onSurface)
+                    Text(if (item != null) "${index + 1} of ${items.size}" else "${s.value.rated} of ${items.size} rated", style = app.obey.ui.kit.KitType.rowSub, color = c.outline, modifier = Modifier.padding(top = 4.dp))
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.surfaceContainerHigh)) {
+                        Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(4.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary))
                     }
                     if (item != null) {
                         ItemStep(
@@ -196,12 +179,9 @@ fun LimitsProfileScreen(onClose: () -> Unit, vm: LimitsProfileViewModel = hiltVi
                     } else {
                         Text("All saved", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(top = 40.dp))
                         Text("You've rated ${s.value.rated} of ${items.size}.", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                        if (app.obey.ui.theme.Design.warm) Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             app.obey.ui.kit.PrimaryButton("Done", leave, busy = busy)
                             app.obey.ui.kit.TextAction("Start again from the top", { go(0) })
-                        } else Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = leave, enabled = !busy, colors = inkButtonColors()) { Text("Done") }
-                            TextButton(onClick = { go(0) }) { Text("Start again from the top") }
                         }
                     }
                 }
