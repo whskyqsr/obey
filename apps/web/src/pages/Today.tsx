@@ -163,6 +163,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                   {summary && <p className="mt-2 text-row-sub text-on-surface-variant">{summary}</p>}
                 </div>
               )}
+              {/* My check-in first, right under the header: while one is due, or opened from the icon beside "Today"
+                  (Jake, Jan 1 2027: it was odd that it opened below my partner's). */}
+              <MoodAskCard />
               {/* The partner's latest mood and energy, always near the top (Jake, Jan 1 2027). */}
               <PartnerCard
                 task={
@@ -173,8 +176,6 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                     : undefined
                 }
               />
-              {/* My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it. */}
-              <MoodAskCard />
               {/* The setup list (boards 003–008) or "hasn't joined yet" (011). */}
               <SetupCard />
               <CountdownCard skip={next?.id} />
