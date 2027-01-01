@@ -650,7 +650,7 @@ fun TodayScreen(
                     // While paused, the pause line says it all.
                     item(key = "greeting") {
                         val quiet = session?.relationship?.pause?.active == true
-                        if (warm) WarmGreeting(if (isDom && !solo && !quiet) doneToday to todays.size else null, if (quiet) "" else summary)
+                        if (warm) WarmGreeting(if (isDom && !solo && !quiet) doneToday to todays.size else null, if (quiet) "" else summary) { app.obey.ui.mood.WarmMoodHeaderButton() }
                         else Greeting(greeting, if (quiet) "" else summary)
                     }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
@@ -658,8 +658,9 @@ fun TodayScreen(
                     if (warm) item(key = "mood-partner") { app.obey.ui.mood.WarmPartnerMood(onOpen = onOpenMood) }
                     // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in.
                     if (warm && session != null && !session.readOnly) {
-                        item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
+                        // My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it.
                         item(key = "mood-ask") { app.obey.ui.mood.WarmMoodAskCard() }
+                        item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
                     }
                     session?.relationship?.takeIf { it.ended }?.let { rel -> item(key = "ended") { EndedBanner(rel, onOpenSettings, vm::closePast) } }
                     if (session?.relationship?.pause != null) item(key = "pause") { app.obey.ui.roles.PauseCard(session, onChanged = vm::refresh) }

@@ -725,8 +725,11 @@ export const moodCheckinChange = z.object({
 });
 export type MoodCheckinChange = z.input<typeof moodCheckinChange>;
 
-/** How long my answer stays on Today as one line, and can be changed. */
+/** How long my answer can be changed after I send it. */
 export const MOOD_CHANGE_MINUTES = 60;
+
+/** An answer this close before a check-in's time counts as that check-in, so it doesn't ask again right after. */
+export const MOOD_EARLY_MINUTES = 30;
 
 export const MOODS = ["Low", "Meh", "Okay", "Good", "Great"] as const;
 export const ENERGIES = ["Drained", "Tired", "Okay", "Good", "Energized"] as const;

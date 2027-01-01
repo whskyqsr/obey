@@ -72,7 +72,8 @@ fun Modifier.cardSlice(first: Boolean, last: Boolean, fill: Color, line: Color):
 
 /** Round 3's top of Today: the date, the title, and for a Dominant the partner's progress and one line on the day. */
 @Composable
-internal fun WarmGreeting(progress: Pair<Int, Int>?, summary: String) {
+/** [trailing] sits at the right of the "Today" line: my mood icon (Jake, Jan 1 2027). */
+internal fun WarmGreeting(progress: Pair<Int, Int>?, summary: String, trailing: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp)) {
         Text(
@@ -80,7 +81,10 @@ internal fun WarmGreeting(progress: Pair<Int, Int>?, summary: String) {
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, letterSpacing = 0.7.sp),
             color = c.outline,
         )
-        Text("Today", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 2.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Today", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            trailing?.invoke()
+        }
         if (progress != null && progress.second > 0) {
             Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.surfaceContainerHigh)) {
                 Box(Modifier.fillMaxWidth(progress.first.toFloat() / progress.second).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.primary))

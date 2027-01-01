@@ -3,6 +3,9 @@ package app.obey.ui.mood
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -253,8 +256,11 @@ private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, 
             PrimaryButton(action, enabled = mood != null && (!askEnergy || energy != null), busy = busy, onClick = { onSend(mood!!, if (askEnergy) energy else null, note) })
             if (onCancel != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Cancel", onCancel) }
         }
-    } else if (partner != null) {
-        Text("$partner sees your answers.", style = KitType.rowSub, color = c.outline)
+    } else if (partner != null || onCancel != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(partner?.let { "$it sees your answers." } ?: "", style = KitType.rowSub, color = c.outline, modifier = Modifier.weight(1f))
+            if (onCancel != null) TextAction("Cancel", onCancel)
+        }
     }
 }
 
@@ -300,18 +306,70 @@ private fun rememberNow(until: Long?): Long {
     return now
 }
 
+/** What the icon beside "Today" opened: my last answer to change (within the hour), a new one, or nothing. */
+private enum class MoodOpen { Change, New }
+private val moodOpen = MutableStateFlow<MoodOpen?>(null)
+
+/** One view model for the icon and the card, so an answer sent from one shows on the other. */
+private const val MOOD_TODAY = "mood-ask"
+
+private fun isToday(iso: String) = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate() == LocalDate.now() }.getOrDefault(false)
+
 /**
- * Board C, answered in place: my check-in until it's answered, then one line for an hour ("Change" turns it back into
- * the card). Draws nothing when nothing is due and nothing was just sent.
+ * My mood beside "Today", all day (Jake, Jan 1 2027: a line on Today clutters it): today's latest answer as a face
+ * and battery, or an empty face before the first one (a check-in that's due shows its own card below; Jake: no dot). Tapping changes the answer
+ * within the hour it can be changed, or else adds a new one. While one is due, its card is already just below.
  */
 @Composable
-fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-ask")) {
+fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) {
+    LaunchedEffect(Unit) { vm.load(2) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val open by moodOpen.collectAsStateWithLifecycle()
+    val s = vm.session ?: return
+    if (s.readOnly || open != null) return
+    val mine = data?.settings?.firstOrNull { it.userId == s.userId }
+    val last = data?.recent?.firstOrNull { it.userId == s.userId }
+    val todays = last?.takeIf { isToday(it.createdAt) }
+    if (mine == null && todays == null) return
+    val until = last?.let { runCatching { Instant.parse(it.createdAt).toEpochMilli() + MOOD_CHANGE_MINUTES * 60_000 }.getOrNull() }
+    val changeable = until != null && until > rememberNow(until)
+    val due = data?.due
+    val c = MaterialTheme.colorScheme
+    val words = todays?.let { moodWords(it.mood, it.energy) }
+    val label = when {
+        due != null -> "${checkinName(due)} is due"
+        changeable && words != null -> "Your mood: $words. Change it"
+        words != null -> "Your mood: $words. Update it"
+        else -> "How are you feeling?"
+    }
+    val tint = if (todays != null) c.primary else c.outline
+    Box {
+        Row(
+            Modifier.height(40.dp).clip(CircleShape).border(1.dp, c.outlineVariant, CircleShape)
+                .clickable(onClickLabel = label) { if (due == null) moodOpen.value = if (changeable) MoodOpen.Change else MoodOpen.New }
+                .semantics { contentDescription = label }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(if (todays != null) FACES[todays.mood - 1] else Icons.Outlined.SentimentNeutral, null, tint = tint, modifier = Modifier.size(22.dp))
+            todays?.energy?.let { Icon(BATTERIES[it - 1], null, tint = tint, modifier = Modifier.size(22.dp)) }
+        }
+    }
+}
+
+/**
+ * Board C, answered in place: while a check-in is due, or when the icon beside "Today" opens it (to change my answer
+ * within the hour, or to add a new one). Draws nothing otherwise.
+ */
+@Composable
+fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) {
     LaunchedEffect(Unit) { vm.load(2) }
     val data by vm.data.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val open by moodOpen.collectAsStateWithLifecycle()
     val s = vm.session ?: return
     if (s.readOnly) return
-    var editing by remember { mutableStateOf(false) }
     val due = data?.due
     val mine = data?.settings?.firstOrNull { it.userId == s.userId }
     val last = data?.recent?.firstOrNull { it.userId == s.userId }
@@ -320,6 +378,7 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-ask")) 
     val recent = last?.takeIf { until != null && until > now }
     val c = MaterialTheme.colorScheme
     val partner = s.partners.firstOrNull()?.displayName
+    val close = { moodOpen.value = null }
     @Composable
     fun AskCard(eyebrow: String, body: @Composable () -> Unit) = Rows(Modifier.padding(bottom = 24.dp)) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -331,14 +390,14 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-ask")) 
         }
     }
     when {
-        recent != null && editing -> AskCard("Your answer") {
-            AnswerForm(mine?.energy ?: (recent.energy != null), recent, "Save", busy, partner, onSend = { m, e, n -> vm.change(recent.id, m, e, n) { editing = false } }, onCancel = { editing = false })
+        recent != null && open == MoodOpen.Change -> AskCard("Your answer") {
+            AnswerForm(mine?.energy ?: (recent.energy != null), recent, "Save", busy, partner, onSend = { m, e, n -> vm.change(recent.id, m, e, n) { close() } }, onCancel = close)
         }
         due != null && mine != null -> AskCard(checkinName(due)) {
-            androidx.compose.runtime.key(due) { AnswerForm(mine.energy, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, due) {} }) }
+            androidx.compose.runtime.key(due) { AnswerForm(mine.energy, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, due) { close() } }) }
         }
-        recent != null -> Rows(Modifier.padding(bottom = 24.dp)) {
-            MoodLine(recent, "You", onClick = { editing = true }, trailing = { Text("Change", style = KitType.rowSub, color = c.primary) })
+        open == MoodOpen.New -> AskCard("Your mood") {
+            AnswerForm(mine?.energy ?: true, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, null) { close() } }, onCancel = close)
         }
     }
 }

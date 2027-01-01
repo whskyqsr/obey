@@ -22,7 +22,7 @@ import { isWarm } from "../lib/design";
 import { Check, Tile } from "../components/kit";
 import { useOpenTaskForm } from "../lib/taskForm";
 import { SetupCard } from "../screens/SetupCard";
-import { MoodAskCard, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
+import { MoodAskCard, MoodHeaderButton, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
 import { planTone } from "../lib/planColors";
 import { addDays, fmtDate, fmtTime, isAllDayDue, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
@@ -150,6 +150,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                     day: "numeric",
                   })}
                   title="Today"
+                  actions={<MoodHeaderButton />}
                 />
                 {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
                   <div className="px-5 pb-4 md:px-6">
@@ -166,9 +167,10 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
                 )}
                 {/* The partner's latest mood and energy, always near the top (Jake, Jan 1 2027). */}
                 <PartnerMoodCard />
-                {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
-                <SetupCard />
+                {/* My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it. */}
                 <MoodAskCard />
+                {/* The setup list (boards 003–008) or "hasn't joined yet" (011). */}
+                <SetupCard />
                 <CountdownCard skip={next?.id} />
                 <PauseCard />
                 <RoleSwapCard />
