@@ -1,0 +1,64 @@
+# Draws Android screens without an emulator (apps/android/shots/README.md). Started by hand, or by a push to a claude/
+# branch that changes apps/android/shots/. Never runs on pull requests, so it is not a merge check.
+name: Android screens
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths: ["apps/android/shots/**", ".github/workflows/android-screens.yml"]
+
+concurrency:
+  group: android-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: obey, POSTGRES_PASSWORD: obey, POSTGRES_DB: obey }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      # The API and its sample data get ready while Gradle compiles.
+      - name: Start API in the background
+        run: nohup bash apps/android/shots/start-api.sh > /dev/null 2>&1 &
+      - name: Compile
+        working-directory: apps/android
+        run: ./gradlew compileDebugUnitTestKotlin -Pobey.apiBaseUrl=http://127.0.0.1:3000/
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 180); do [ -f /tmp/api-ready ] || [ -f /tmp/api-failed ] && break; sleep 2; done
+          tail -20 /tmp/api-setup.log
+          [ -f /tmp/api-ready ]
+      - name: Draw screens
+        working-directory: apps/android
+        run: ./gradlew testDebugUnitTest --tests 'app.obey.shots.*' -Pobey.apiBaseUrl=http://127.0.0.1:3000/ -Pfealty.shots=shots/plan.txt
+      # Artifact downloads are blocked in some containers, so the PNGs go in the log too (shots/fetch.py reads them).
+      - name: Print screens
+        if: always()
+        run: |
+          cd apps/android/build/shots 2>/dev/null || exit 0
+          for f in *.png; do n=${f%.png}; echo "===SHOT $n"; base64 -w 8000 "$f" | sed 's/^/B64 /'; echo "===END $n"; done
+      - if: always()
+        run: tail -40 /tmp/api.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-screens
+          path: |
+            apps/android/build/shots/
+            apps/android/app/build/reports/tests/
+          if-no-files-found: ignore
