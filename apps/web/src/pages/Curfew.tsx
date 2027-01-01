@@ -26,7 +26,6 @@ export function describeCurfew(c: CurfewInput) {
 const num = (v: string) => (v === "" ? 0 : Math.max(0, Math.trunc(Number(v)) || 0));
 
 /** A sub's curfew: home by a time each night and in until morning. A Dominant sets it; the sub sees what it is. */
-/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function CurfewPage() {
   return isWarm ? <CurfewScreen /> : <LettersCurfewPage />;
 }

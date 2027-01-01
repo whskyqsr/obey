@@ -28,7 +28,6 @@ const daysLeft = (month: string) => {
 };
 
 /** A focus for each month, how it's going, and a look back on it together at the end. */
-/** Round 3 screens live in src/screens (design/WARM.md); this page keeps the live design until the switch-over. */
 export function MonthReviewPage() {
   return isWarm ? <ReviewScreen /> : <LettersMonthReviewPage />;
 }
