@@ -28,27 +28,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.outlined.WarningAmber
 import app.obey.ui.common.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import app.obey.ui.common.LettersField
-import app.obey.ui.common.PillSegment
-import app.obey.ui.common.PillRow
 import androidx.compose.material3.Surface
-import app.obey.ui.common.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -761,15 +751,6 @@ private fun Draft.moveStart(start: LocalDateTime): Draft {
 
 private fun timeOf(t: LocalDateTime): String = formatTime(t.atZone(ZoneId.systemDefault()).iso())
 
-@Composable
-private fun WhenRow(label: String, date: String, time: String?, onDate: () -> Unit, onTime: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onDate, modifier = Modifier.weight(1f)) { Text(date, maxLines = 1) }
-        if (time != null) OutlinedButton(onClick = onTime) { Text(time, maxLines = 1) }
-    }
-}
-
 private enum class ClashChoice { Keep, Move, Cancel }
 
 /** What's been picked for each clashing task; held by the dialog so its button row can apply it. */
@@ -933,8 +914,6 @@ private fun CurfewNotice(night: app.obey.api.CurfewCheckNight, end: Instant, can
     }
 }
 
-private val NUMBER_WORDS = mapOf(2 to "Two", 3 to "Three", 4 to "Four", 5 to "Five", 6 to "Six", 7 to "Seven", 8 to "Eight", 9 to "Nine", 10 to "Ten")
-
 /**
  * The tasks a plan runs into (mockup 58): move them all to after the plan, skip them, choose for each (keep, move or
  * skip), or keep them as they are. A Dominant's choices apply at once; a sub's go out as one request.
@@ -954,146 +933,66 @@ private fun ClashSheet(
     onChange: (() -> Unit)?,
 ) {
     val c = MaterialTheme.colorScheme
-    var pickingTimes by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<Occurrence?>(null) }
     val n = items.size
     val dom = session.partners.firstOrNull { it.role == app.obey.api.Role.Dominant }?.displayName
     val asksAboutMoves = !plan.isDom && !plan.subBlocked && plan.policy != ReschedulePolicy.Allowance
     // Round 3 (board 050): one choice for all of them or Keep / Move / Skip for each, then Save.
-    if (app.obey.ui.theme.Design.warm) {
-        var mode by remember { mutableStateOf<ClashChoice?>(null) }
-        fun fits(o: Occurrence, ch: ClashChoice) = if ((ch == ClashChoice.Move && !plan.canMove(o)) || (ch == ClashChoice.Cancel && !plan.canSkip(o))) ClashChoice.Keep else ch
-        app.obey.ui.kit.Panel(
-            title = "${e.title} runs into ${if (n == 1) "a task" else "$n tasks"}",
-            onDismiss = onDismiss,
-            footer = {
-                app.obey.ui.kit.PrimaryButton(if (plan.asks) "Save and ask" else "Save", { plan.apply(vm) { onChanged(); onDismiss() } }, enabled = plan.picked.isNotEmpty(), busy = busy)
-                if (onChange != null) app.obey.ui.kit.TextAction("Change the plan", onChange)
-            },
-        ) {
-            if (plan.actionable.size > 1) {
-                val modes = buildList<Pair<ClashChoice?, String>> {
-                    if (plan.actionable.any { plan.canMove(it) }) add(ClashChoice.Move to "Move all")
-                    if (plan.actionable.any { plan.canSkip(it) }) add(ClashChoice.Cancel to "Skip all")
-                    add(null to "Choose for each")
-                    add(ClashChoice.Keep to "Keep all")
-                }
-                app.obey.ui.kit.Chips<ClashChoice?>(mode, modes, { m ->
-                    mode = m
-                    if (m != null) plan.actionable.forEach { o -> form.choices[o.id] = fits(o, m) }
-                })
+    var mode by remember { mutableStateOf<ClashChoice?>(null) }
+    fun fits(o: Occurrence, ch: ClashChoice) = if ((ch == ClashChoice.Move && !plan.canMove(o)) || (ch == ClashChoice.Cancel && !plan.canSkip(o))) ClashChoice.Keep else ch
+    app.obey.ui.kit.Panel(
+        title = "${e.title} runs into ${if (n == 1) "a task" else "$n tasks"}",
+        onDismiss = onDismiss,
+        footer = {
+            app.obey.ui.kit.PrimaryButton(if (plan.asks) "Save and ask" else "Save", { plan.apply(vm) { onChanged(); onDismiss() } }, enabled = plan.picked.isNotEmpty(), busy = busy)
+            if (onChange != null) app.obey.ui.kit.TextAction("Change the plan", onChange)
+        },
+    ) {
+        if (plan.actionable.size > 1) {
+            val modes = buildList<Pair<ClashChoice?, String>> {
+                if (plan.actionable.any { plan.canMove(it) }) add(ClashChoice.Move to "Move all")
+                if (plan.actionable.any { plan.canSkip(it) }) add(ClashChoice.Cancel to "Skip all")
+                add(null to "Choose for each")
+                add(ClashChoice.Keep to "Keep all")
             }
-            app.obey.ui.kit.Rows(inset = false) {
-                items.forEachIndexed { i, o ->
-                    if (i > 0) app.obey.ui.kit.RowDivider()
-                    val mine = o.assigneeId == session.userId
-                    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(o.title, style = app.obey.ui.kit.KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            parseInstant(o.dueAt).local().format(java.time.format.DateTimeFormatter.ofPattern("EEE")) + " " + formatTime(o.dueAt) + if (mine) "" else " · ${session.nameOf(o.assigneeId)}",
-                            style = app.obey.ui.kit.KitType.rowSub,
-                            color = c.outline,
-                        )
-                        if (plan.canAct(o)) {
-                            val opts = buildList<Pair<ClashChoice?, String>> {
-                                add(ClashChoice.Keep to "Keep")
-                                if (plan.canMove(o)) add(ClashChoice.Move to "Move")
-                                if (plan.canSkip(o)) add(ClashChoice.Cancel to "Skip")
-                            }
-                            app.obey.ui.kit.Chips<ClashChoice?>(plan.choiceOf(o), opts, { ch -> if (ch != null) { mode = null; form.choices[o.id] = ch } })
-                            if (plan.choiceOf(o) == ClashChoice.Move && mode == null) app.obey.ui.kit.TextAction("Move to ${formatDateTime(plan.timeOf(o).iso())}", { picking = o })
-                        }
-                    }
-                }
-            }
-            if (plan.actionable.any { plan.canMove(it) }) Text(
-                if (e.allDay) "Moved tasks go to the day after the plan, same time." else "Moved tasks go to half an hour after it ends, ${formatTime(parseInstant(e.endsAt).plusSeconds(1800).toString())}.",
-                style = app.obey.ui.kit.KitType.meta,
-                color = c.outline,
-            )
-            if (plan.picked.isNotEmpty() && plan.asks) app.obey.ui.kit.Field("Why (optional)") { app.obey.ui.kit.TextInput(form.reason, { form.reason = it.take(1000) }, label = "Why") }
-            if (asksAboutMoves && dom != null) Text("$dom is asked about any move, unless your dynamic lets you.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
-            if (plan.subBlocked) Text("Only ${dom ?: "your Dominant"} can move tasks in this dynamic.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
+            app.obey.ui.kit.Chips<ClashChoice?>(mode, modes, { m ->
+                mode = m
+                if (m != null) plan.actionable.forEach { o -> form.choices[o.id] = fits(o, m) }
+            })
         }
-        picking?.let { o -> DeadlinePicker(plan.timeOf(o), onPicked = { form.times[o.id] = it; picking = null }, onDismiss = { picking = null }) }
-        return
-    }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surface, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-            Text(if (n == 1) "A task falls during this plan" else "${NUMBER_WORDS[n] ?: n} tasks fall during this plan", style = MaterialTheme.typography.headlineLarge)
-            Text("${e.title} · ${e.whenLabel()}", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
-            items.forEach { o ->
+        app.obey.ui.kit.Rows(inset = false) {
+            items.forEachIndexed { i, o ->
+                if (i > 0) app.obey.ui.kit.RowDivider()
                 val mine = o.assigneeId == session.userId
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        app.obey.ui.common.Diamond(app.obey.ui.common.DiamondState.Open, size = 16.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(o.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(formatTime(o.dueAt) + if (mine) "" else " · ${session.nameOf(o.assigneeId)}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(o.title, style = app.obey.ui.kit.KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        parseInstant(o.dueAt).local().format(java.time.format.DateTimeFormatter.ofPattern("EEE")) + " " + formatTime(o.dueAt) + if (mine) "" else " · ${session.nameOf(o.assigneeId)}",
+                        style = app.obey.ui.kit.KitType.rowSub,
+                        color = c.outline,
+                    )
+                    if (plan.canAct(o)) {
+                        val opts = buildList<Pair<ClashChoice?, String>> {
+                            add(ClashChoice.Keep to "Keep")
+                            if (plan.canMove(o)) add(ClashChoice.Move to "Move")
+                            if (plan.canSkip(o)) add(ClashChoice.Cancel to "Skip")
                         }
-                    }
-                    if (pickingTimes && plan.canAct(o)) {
-                        FlowRow(Modifier.padding(start = 32.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            app.obey.ui.common.LettersChip("Keep", plan.choiceOf(o) == ClashChoice.Keep, { form.choices[o.id] = ClashChoice.Keep })
-                            if (plan.canMove(o)) app.obey.ui.common.LettersChip("Move", plan.choiceOf(o) == ClashChoice.Move, { form.choices[o.id] = ClashChoice.Move })
-                            if (plan.canSkip(o)) app.obey.ui.common.LettersChip(if (plan.isDom) "Skip" else "Ask to skip", plan.choiceOf(o) == ClashChoice.Cancel, { form.choices[o.id] = ClashChoice.Cancel })
-                        }
-                        if (plan.choiceOf(o) == ClashChoice.Move) {
-                            TextButton(onClick = { picking = o }, modifier = Modifier.padding(start = 20.dp)) {
-                                Text("New time: ${formatDateTime(plan.timeOf(o).iso())}", color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
+                        app.obey.ui.kit.Chips<ClashChoice?>(plan.choiceOf(o), opts, { ch -> if (ch != null) { mode = null; form.choices[o.id] = ch } })
+                        if (plan.choiceOf(o) == ClashChoice.Move && mode == null) app.obey.ui.kit.TextAction("Move to ${formatDateTime(plan.timeOf(o).iso())}", { picking = o })
                     }
                 }
-                androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
             }
-            Spacer(Modifier.height(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val full = Modifier.fillMaxWidth().height(48.dp)
-                if (!pickingTimes) {
-                    val outlined = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface)
-                    val outlinedColors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface)
-                    if (plan.allMovable && plan.actionable.isNotEmpty()) {
-                        Button(onClick = { plan.moveAll(vm) { onChanged(); onDismiss() } }, enabled = !busy, modifier = full) { Text("Move ${if (n == 1) "it" else "them"} to after ${formatTime(e.endsAt)}") }
-                    }
-                    if (plan.allSkippable && plan.actionable.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = { plan.skipAll(vm) { onChanged(); onDismiss() } },
-                            enabled = !busy,
-                            modifier = full,
-                            shape = MaterialTheme.shapes.small,
-                            border = outlined,
-                            colors = outlinedColors,
-                        ) { Text("${if (plan.isDom) "Skip" else "Ask to skip"} ${if (n == 1) "it" else "them"}") }
-                    }
-                    if (plan.actionable.isNotEmpty()) {
-                        OutlinedButton(
-                            onClick = { pickingTimes = true },
-                            modifier = full,
-                            shape = MaterialTheme.shapes.small,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, c.onSurface),
-                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.onSurface),
-                        ) { Text(if (n == 1) "Choose for it" else "Choose for each") }
-                    }
-                    if (plan.actionable.isNotEmpty()) {
-                        TextButton(onClick = { plan.keepAll(vm) { onChanged(); onDismiss() } }, enabled = !busy, modifier = full) { Text(if (n == 1) "Keep it as it is" else "Keep them as they are", color = c.onSurface) }
-                    }
-                } else {
-                    if (plan.picked.isNotEmpty() && plan.asks) LettersField(form.reason, { form.reason = it.take(1000) }, label = { Text("Reason (optional)") }, modifier = Modifier.fillMaxWidth())
-                    Button(onClick = { plan.apply(vm) { onChanged(); onDismiss() } }, enabled = !busy && plan.picked.isNotEmpty(), modifier = full) {
-                        Text((if (plan.asks) "Ask" else "Save") + if (plan.picked.isNotEmpty()) " (${plan.picked.size})" else "")
-                    }
-                    TextButton(onClick = { pickingTimes = false; form.choices.clear() }, modifier = full) { Text("Back", color = c.onSurface) }
-                }
-            }
-            if (asksAboutMoves && dom != null) Text("$dom is asked about any move, unless your dynamic lets you.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-            if (plan.subBlocked) Text("Only ${dom ?: "your Dominant"} can move tasks in this dynamic.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-            if (onChange != null) TextButton(onClick = onChange, modifier = Modifier.fillMaxWidth()) { Text("Change the plan", color = c.onSurface) }
         }
+        if (plan.actionable.any { plan.canMove(it) }) Text(
+            if (e.allDay) "Moved tasks go to the day after the plan, same time." else "Moved tasks go to half an hour after it ends, ${formatTime(parseInstant(e.endsAt).plusSeconds(1800).toString())}.",
+            style = app.obey.ui.kit.KitType.meta,
+            color = c.outline,
+        )
+        if (plan.picked.isNotEmpty() && plan.asks) app.obey.ui.kit.Field("Why (optional)") { app.obey.ui.kit.TextInput(form.reason, { form.reason = it.take(1000) }, label = "Why") }
+        if (asksAboutMoves && dom != null) Text("$dom is asked about any move, unless your dynamic lets you.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
+        if (plan.subBlocked) Text("Only ${dom ?: "your Dominant"} can move tasks in this dynamic.", style = app.obey.ui.kit.KitType.meta, color = c.outline)
     }
-    picking?.let { o ->
-        DeadlinePicker(plan.timeOf(o), onPicked = { form.times[o.id] = it; picking = null }, onDismiss = { picking = null })
-    }
+    picking?.let { o -> DeadlinePicker(plan.timeOf(o), onPicked = { form.times[o.id] = it; picking = null }, onDismiss = { picking = null }) }
 }
 
 /** "Waiting on Sam": an ask for more curfew time sent from this plan. */

@@ -1,6 +1,5 @@
 package app.obey.ui.proof
 
-import androidx.compose.material.icons.outlined.Check
 import app.obey.ui.common.Sheet
 import android.net.Uri
 import android.os.Build
@@ -37,7 +36,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import app.obey.ui.common.LettersField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -238,35 +236,7 @@ fun ReportDialog(photo: Boolean, onDismiss: () -> Unit, onSubmit: (ReportReason,
 /** The one-time 18+ and rules check before a first proof photo (mockup 92). Both boxes, no way around them. */
 @Composable
 fun ProofTermsDialog(onDismiss: () -> Unit, onAgree: () -> Unit) {
-    if (app.obey.ui.theme.Design.warm) return app.obey.ui.today.WarmProofTerms(onDismiss, onAgree)
-    var adult by remember { mutableStateOf(false) }
-    var rules by remember { mutableStateOf(false) }
-    val c = MaterialTheme.colorScheme
-    Sheet(
-        onDismissRequest = onDismiss,
-        containerColor = c.surface,
-        title = { Text("Before your first photo", style = MaterialTheme.typography.headlineMedium) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Proof photos are only for you and your partner. They're blurred until opened and deleted after the time your dynamic set.", color = c.onSurfaceVariant)
-                listOf("Only photos of yourself, with consent", "Nothing illegal, nobody under 18", "Either of you can report a photo to the Fealty team").forEach { t ->
-                    Row {
-                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Check, null, Modifier.padding(top = 2.dp, end = 10.dp).size(16.dp), tint = c.primary)
-                        Text(t, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-                listOf(Triple("I'm 18 or older", adult) { v: Boolean -> adult = v }, Triple("I'll follow these rules", rules) { v: Boolean -> rules = v }).forEach { (label, on, set) ->
-                    Row(Modifier.fillMaxWidth().clickable { set(!on) }, verticalAlignment = Alignment.CenterVertically) {
-                        app.obey.ui.common.DiamondCheckbox(on, { set(it) })
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                    androidx.compose.material3.HorizontalDivider(color = c.outlineVariant)
-                }
-            }
-        },
-        confirmButton = { Button(onClick = onAgree, enabled = adult && rules) { Text("Agree") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now", color = c.onSurface) } },
-    )
+    app.obey.ui.today.WarmProofTerms(onDismiss, onAgree)
 }
 
 /** Settings switch for the blur. Turning it off takes the switch and a confirmation, as Play asks for. */

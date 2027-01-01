@@ -1,12 +1,9 @@
 package app.obey.ui.comments
 
 import androidx.compose.foundation.background
-import app.obey.ui.common.Button
-import app.obey.ui.common.Sheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,7 +25,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -201,25 +197,5 @@ private fun InlineComments(targetId: String, vm: CommentsViewModel, modifier: Mo
 /** Sending a task back to be redone, with an optional note on what to fix that's posted as a comment. */
 @Composable
 fun SendBackDialog(occurrence: Occurrence, onDismiss: () -> Unit, who: String? = null, onConfirm: (comment: String?, dueAt: String?) -> Unit) {
-    if (app.obey.ui.theme.Design.warm) return app.obey.ui.today.WarmSendBack(occurrence, onDismiss, who, onConfirm)
-    var text by remember(occurrence.id) { mutableStateOf("") }
-    Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text("Send back?") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("\"${occurrence.title}\" goes back to the to-do list to be done again.")
-                LettersField(
-                    value = text,
-                    onValueChange = { if (it.length <= 2000) text = it },
-                    label = { Text("What needs fixing? (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 5,
-                )
-            }
-        },
-        confirmButton = { Button(onClick = { onConfirm(text.trim().ifEmpty { null }, null) }) { Text("Send back") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    app.obey.ui.today.WarmSendBack(occurrence, onDismiss, who, onConfirm)
 }

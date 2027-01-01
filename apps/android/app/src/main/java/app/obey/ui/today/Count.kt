@@ -1,30 +1,16 @@
 package app.obey.ui.today
 
 import androidx.compose.foundation.Canvas
-import app.obey.ui.common.Button
-import app.obey.ui.common.Sheet
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Remove
-import app.obey.ui.common.TonalIconButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +22,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.obey.api.CountState
 import app.obey.api.Occurrence
 import app.obey.api.OccurrenceStatus
-import app.obey.ui.common.formatDue
 
 /**
  * A count task's count in a ring that fills toward the target. A tap adds one; a long press opens the dialog to fix
@@ -100,48 +84,5 @@ fun CountRing(o: Occurrence, onTap: (() -> Unit)?, onHold: (() -> Unit)?, modifi
 /** Sets the count outright, for a mis-tap or one marked late. */
 @Composable
 fun CountDialog(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit, partner: String? = null, onSend: ((Int) -> Unit)? = null) {
-    if (app.obey.ui.theme.Design.warm) return WarmCount(o, onDismiss, onSave, partner, onSend)
-    var n by rememberSaveable(o.id) { mutableIntStateOf(o.count) }
-    val state = o.countState(n)
-    val left = (o.countMin ?: 0) - n
-    val colors = MaterialTheme.colorScheme
-    val hint = when {
-        state == CountState.Over -> "Over by ${n - o.countMax!!}; it counts as failed"
-        left > 0 -> "$left more to go"
-        o.countMin == null -> "Done at the deadline if it stays here"
-        else -> "Done"
-    }
-    Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text(o.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    "${o.countBounds.replaceFirstChar { it.uppercase() }}, by ${formatDue(o.dueAt)}. Logged ${o.count} so far.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    TonalIconButton(onClick = { n -= 1 }, enabled = n > 0, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Remove, "One fewer") }
-                    Text(
-                        "$n",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = if (state == CountState.Over) colors.error else colors.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(min = 112.dp),
-                    )
-                    TonalIconButton(onClick = { n += 1 }, modifier = Modifier.size(56.dp)) { Icon(Icons.Outlined.Add, "One more") }
-                }
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state == CountState.Over) colors.error else colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { Button(onClick = { onSave(n) }, enabled = n != o.count) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+    WarmCount(o, onDismiss, onSave, partner, onSend)
 }

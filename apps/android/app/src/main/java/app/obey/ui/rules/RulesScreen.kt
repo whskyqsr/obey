@@ -1,44 +1,12 @@
 package app.obey.ui.rules
 
-import androidx.compose.material3.IconButton
-import app.obey.ui.common.Sheet
-import androidx.compose.material.icons.outlined.AssignmentLate
-import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import app.obey.ui.common.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import app.obey.ui.common.LettersField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,15 +19,9 @@ import app.obey.api.RuleInput
 import app.obey.data.Session
 import app.obey.data.SessionRepository
 import app.obey.ui.common.BaseViewModel
-import app.obey.ui.common.EmptyBox
 import app.obey.ui.common.LocalFeatures
-import app.obey.ui.common.ErrorBox
 import app.obey.ui.common.Load
-import app.obey.ui.common.LoadingBox
 import app.obey.ui.common.MessageEffect
-import app.obey.ui.common.ReorderableList
-import app.obey.ui.common.MenuButton
-import app.obey.ui.common.SafeWordAction
 import app.obey.ui.common.loadCatching
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -140,116 +102,14 @@ fun RulesScreen(onOpenSettings: () -> Unit, onOpenProtocol: (String) -> Unit, on
         onPauseOrDispose { }
     }
     val canManage = vm.session?.canManage == true
-    if (app.obey.ui.theme.Design.warm) {
-        val broken by vm.broken.collectAsStateWithLifecycle()
-        WarmRules(
-            state, protocols, showProtocols, broken, canManage, snackbar, onOpenProtocol, onOpenLog, onProtocols,
-            onRetry = { vm.refresh(withProtocols = showProtocols) },
-            onSave = vm::save,
-            onDelete = vm::delete,
-            onReorder = vm::reorder,
-        )
-        return
-    }
-    var editing by remember { mutableStateOf<Editing?>(null) }
-
-    Scaffold(
-        topBar = {
-            val count = (state as? Load.Ready)?.value?.size
-            app.obey.ui.common.PageHeader(
-                "Rules",
-                sub = count?.let { "$it rule${if (it == 1) "" else "s"}" },
-                tabs = onProtocols?.let { go -> { app.obey.ui.common.PillToggle(listOf("Rules", "Protocols"), 0) { go() } } },
-            ) {
-                IconButton(onClick = onOpenLog) { Icon(Icons.Outlined.AssignmentLate, "Broken rules") }
-                if (canManage) IconButton(onClick = { editing = Editing(null) }) { Icon(Icons.Outlined.Add, "New rule") }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-      Column(Modifier.padding(padding).fillMaxSize()) {
-        // Protocols are a tab inside Rules.
-        when (val s = state) {
-            Load.Loading -> LoadingBox()
-            is Load.Failed -> ErrorBox(s.message, vm::refresh)
-            is Load.Ready -> {
-                if (s.value.isEmpty()) {
-                    EmptyBox("No rules yet", icon = Icons.Outlined.Gavel)
-                } else {
-                    // Numbers always follow the list order; a Dominant drags the handle to change it.
-                    ReorderableList(
-                        items = s.value,
-                        key = { it.id },
-                        enabled = canManage,
-                        onReorder = vm::reorder,
-                        modifier = Modifier.fillMaxSize(),
-                    ) { r, index, handle ->
-                        val linked = if (showProtocols) protocols[r.id].orEmpty() else emptyList()
-                        ListItem(
-                            modifier = if (canManage) Modifier.clickable { editing = Editing(r) } else Modifier,
-                            // Numbered like clauses in a letter: i, ii, iii.
-                            leadingContent = {
-                                Text(roman(index + 1), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(32.dp))
-                            },
-                            overlineContent = r.category?.takeIf { it.isNotBlank() }?.let { c -> { Text(c) } },
-                            headlineContent = { Text(r.title, style = MaterialTheme.typography.titleLarge) },
-                            supportingContent = if (r.bodyMd.isNotBlank() || linked.isNotEmpty()) {
-                                {
-                                    Column {
-                                        if (r.bodyMd.isNotBlank()) Text(r.bodyMd)
-                                        if (linked.isNotEmpty()) {
-                                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                linked.forEach { p ->
-                                                    Text(
-                                                        "See protocol: ${p.title}",
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.padding(top = 4.dp).clickable { onOpenProtocol(p.id) },
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else null,
-                            trailingContent = handle,
-                        )
-                    }
-                }
-            }
-        }
-      }
-    }
-
-    editing?.let { e ->
-        val existing = e.rule
-        var title by remember(existing) { mutableStateOf(existing?.title.orEmpty()) }
-        var body by remember(existing) { mutableStateOf(existing?.bodyMd.orEmpty()) }
-        var category by remember(existing) { mutableStateOf(existing?.category.orEmpty()) }
-        Sheet(
-            onDismissRequest = { editing = null },
-            title = { Text(if (existing == null) "New rule" else "Edit rule") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    LettersField(title, { title = it.take(200) }, label = { Text("Rule") })
-                    LettersField(body, { body = it.take(5000) }, label = { Text("Details (optional)") }, minLines = 2)
-                    LettersField(category, { category = it.take(60) }, label = { Text("Category (optional)") }, singleLine = true)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        vm.save(existing, RuleInput(title.trim(), body, category.trim().ifEmpty { null }))
-                        editing = null
-                    },
-                    enabled = title.isNotBlank(),
-                ) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
-            extraButton = existing?.let { e ->
-                { TextButton(onClick = { vm.delete(e); editing = null }) { Text("Delete", color = MaterialTheme.colorScheme.error) } }
-            },
-        )
-    }
+    val broken by vm.broken.collectAsStateWithLifecycle()
+    WarmRules(
+        state, protocols, showProtocols, broken, canManage, snackbar, onOpenProtocol, onOpenLog, onProtocols,
+        onRetry = { vm.refresh(withProtocols = showProtocols) },
+        onSave = vm::save,
+        onDelete = vm::delete,
+        onReorder = vm::reorder,
+    )
 }
 
 /** 1 → i, 4 → iv, 12 → xii. */

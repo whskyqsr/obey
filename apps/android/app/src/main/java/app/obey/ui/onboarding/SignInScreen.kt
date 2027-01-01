@@ -1,44 +1,9 @@
 package app.obey.ui.onboarding
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import app.obey.ui.common.Button
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import app.obey.ui.common.LettersField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -46,130 +11,13 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.obey.ui.common.MessageEffect
 import app.obey.ui.settings.SettingsViewModel
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import kotlinx.coroutines.launch
 
 @Composable
 fun SignInScreen(vm: SettingsViewModel = hiltViewModel()) {
-    if (app.obey.ui.theme.Design.warm) return WarmSignInScreen(vm)
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val message by vm.message.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    MessageEffect(message, snackbar, vm::messageShown)
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var email by rememberSaveable { mutableStateOf("") }
-    var password by rememberSaveable { mutableStateOf("") }
-    var devId by rememberSaveable { mutableStateOf("") }
-
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("Fealty", style = MaterialTheme.typography.displaySmall.copy(fontSize = 64.sp, lineHeight = 64.sp))
-                Text(
-                    "Less upkeep.\nMore of each other.",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 24.dp),
-                )
-
-                if (vm.firebaseAvailable) {
-                    Button(
-                        onClick = { scope.launch { googleSignIn(context, vm) } },
-                        enabled = !busy,
-                        colors = app.obey.ui.common.inkButtonColors(),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text("Continue with Google") }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-                        Text("or", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                    LettersField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    LettersField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(
-                            onClick = { vm.signInEmail(email, password, create = false) },
-                            enabled = !busy && email.isNotBlank() && password.length >= 6,
-                            modifier = Modifier.weight(1f).height(52.dp),
-                        ) { Text("Sign in") }
-                        TextButton(
-                            onClick = { vm.signInEmail(email, password, create = true) },
-                            enabled = !busy && email.isNotBlank() && password.length >= 6,
-                            modifier = Modifier.weight(1f).height(52.dp),
-                        ) { Text("Create account") }
-                    }
-                } else {
-                    Text(
-                        "Firebase isn't configured in this build yet (no google-services.json), so normal sign-in is unavailable.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
-
-                if (vm.devAuthAllowed) {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Text("Developer sign-in", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Sends X-Dev-User to ${vm.apiBaseUrl}. The API must run with DEV_AUTH=1.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LettersField(
-                        value = devId,
-                        onValueChange = { devId = it.trim() },
-                        label = { Text("Dev user id (UUID)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedButton(
-                        onClick = { vm.setDevUser(devId) },
-                        enabled = !busy && devId.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text("Use dev user") }
-                }
-                val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    val small = MaterialTheme.typography.bodySmall
-                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                    Text("18+ only · ", style = small, color = muted)
-                    Text("Privacy", style = small, color = muted, modifier = Modifier.clickable { uri.openUri("https://fealty.me/privacy") }.padding(vertical = 8.dp))
-                    Text(" · ", style = small, color = muted)
-                    Text("Terms", style = small, color = muted, modifier = Modifier.clickable { uri.openUri("https://fealty.me/terms") }.padding(vertical = 8.dp))
-                }
-            }
-        }
-    }
+    WarmSignInScreen(vm)
 }
 
 /** Google sign-in through Credential Manager, then exchanged for a Firebase session. */

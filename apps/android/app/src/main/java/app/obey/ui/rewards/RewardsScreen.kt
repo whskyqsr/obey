@@ -2,8 +2,6 @@ package app.obey.ui.rewards
 
 import androidx.compose.foundation.border
 import app.obey.ui.common.Sheet
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.size
@@ -18,43 +16,32 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Exposure
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.ListItemDefaults
 import app.obey.ui.common.local
-import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.Redeem
 import androidx.compose.material3.AlertDialog
 import app.obey.ui.common.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import app.obey.ui.common.TonalButton
 import app.obey.ui.common.ChoiceChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import app.obey.ui.common.LettersField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,8 +61,6 @@ import app.obey.ui.common.Load
 import app.obey.ui.common.LoadingBox
 import app.obey.ui.common.MessageEffect
 import app.obey.ui.common.SectionHeader
-import app.obey.ui.common.MenuButton
-import app.obey.ui.common.SafeWordAction
 import app.obey.ui.common.formatDateTime
 import app.obey.ui.common.signed
 import app.obey.ui.tasks.LabeledSwitch
@@ -462,7 +447,7 @@ private fun LetOffDialog(
 ) {
     var picked by remember { mutableStateOf<String?>(null) }
     // Round 3: a Panel of their consequences to pick from, built from the kit.
-    if (app.obey.ui.theme.Design.warm) return app.obey.ui.kit.Panel(
+    app.obey.ui.kit.Panel(
         title = reward.title,
         onDismiss = onDismiss,
         footer = { if (mine.isNotEmpty()) app.obey.ui.kit.PrimaryButton("Spend ${reward.cost} points", onClick = { picked?.let(onSpend) }, enabled = picked != null, busy = busy) },
@@ -484,38 +469,6 @@ private fun LetOffDialog(
             Text("It's excused once $who marks the reward given.", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    Sheet(
-        onDismissRequest = onDismiss,
-        title = { Text(reward.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (mine.isEmpty()) {
-                    Text("You don't have a consequence to get out of right now.")
-                } else {
-                    Text("Which consequence is it for?")
-                    mine.forEach { o ->
-                        Row(
-                            Modifier.fillMaxWidth().selectable(selected = picked == o.id, role = Role.RadioButton) { picked = o.id }.padding(vertical = 4.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = picked == o.id, onClick = null)
-                            Column(Modifier.padding(start = 12.dp)) {
-                                Text(o.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    if (o.status == app.obey.api.OccurrenceStatus.Missed) "Missed" else "Due ${formatDateTime(o.dueAt)}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    Text("It's excused once $who marks the reward redeemed. Until then it stays on your list.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        },
-        confirmButton = { Button(onClick = { picked?.let(onSpend) }, enabled = picked != null && !busy) { Text("Spend ${reward.cost} pts") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 @Composable

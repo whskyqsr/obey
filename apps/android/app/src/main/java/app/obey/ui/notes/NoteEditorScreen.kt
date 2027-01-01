@@ -1,7 +1,6 @@
 package app.obey.ui.notes
 
 import androidx.activity.compose.BackHandler
-import app.obey.ui.common.Sheet
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +43,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import app.obey.ui.common.formatDateTime
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.outlined.History
@@ -609,40 +607,15 @@ private fun NotePage(vm: NoteEditorViewModel, snackbar: SnackbarHostState) {
 @Composable
 private fun NoteHistoryDialog(vm: NoteEditorViewModel, onClose: () -> Unit) {
     val revisions by vm.revisions.collectAsStateWithLifecycle()
-    if (app.obey.ui.theme.Design.warm) {
-        app.obey.ui.kit.Panel("Edit history", onClose) {
-            val list = revisions
-            if (list == null) Text("Loading…", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.outline)
-            list?.forEach { r ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Replaced ${formatDateTime(r.createdAt)} by ${vm.editorName(r.editorId)}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.outline)
-                    if (r.title.isNotBlank()) Text(r.title, style = app.obey.ui.kit.KitType.row)
-                    MarkdownPreview(markdown = r.bodyMd, onToggleCheck = null, modifier = Modifier.fillMaxWidth())
-                }
+    app.obey.ui.kit.Panel("Edit history", onClose) {
+        val list = revisions
+        if (list == null) Text("Loading…", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.outline)
+        list?.forEach { r ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Replaced ${formatDateTime(r.createdAt)} by ${vm.editorName(r.editorId)}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.outline)
+                if (r.title.isNotBlank()) Text(r.title, style = app.obey.ui.kit.KitType.row)
+                MarkdownPreview(markdown = r.bodyMd, onToggleCheck = null, modifier = Modifier.fillMaxWidth())
             }
         }
-        return
     }
-    Sheet(
-        onDismissRequest = onClose,
-        title = { Text("Edit history") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Earlier versions, newest first. The current one is on the page.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val list = revisions
-                if (list == null) Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                list?.forEach { r ->
-                    Column(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.medium).padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text("Replaced ${formatDateTime(r.createdAt)} by ${vm.editorName(r.editorId)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (r.title.isNotBlank()) Text(r.title, style = MaterialTheme.typography.titleMedium)
-                        MarkdownPreview(markdown = r.bodyMd, onToggleCheck = null, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        },
-        confirmButton = { Button(onClick = onClose) { Text("Close") } },
-    )
 }

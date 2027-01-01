@@ -188,10 +188,10 @@ for (const f of android) {
   }
 }
 // Allowlist entries that no longer match anything should be removed, so the list stays a true record of drift.
-// An old shared part that round 3 pages still reach through older screens hands over to its round 3 twin while the
-// preview is on, so no list can show the old one by mistake (design/WARM.md "Old parts").
+// An old shared part that round 3 pages still reach through older screens hands over to its round 3 twin, so no list
+// can show the old one by mistake (design/WARM.md "Old parts").
 const handovers = [
-  ["apps/android/app/src/main/java/app/obey/ui/today/OccurrenceRow.kt", /if \(app\.obey\.ui\.theme\.Design\.warm\) \{\s*[^\n]*WarmOccurrenceRow\(/],
+  ["apps/android/app/src/main/java/app/obey/ui/today/OccurrenceRow.kt", /^fun OccurrenceRow\([\s\S]*?^\) \{\n(?:\s*\/\/[^\n]*\n)*[^\n]*WarmOccurrenceRow\(/m],
 ];
 for (const [file, test] of handovers) {
   if (!test.test(readFileSync(join(root, file), "utf8"))) {
