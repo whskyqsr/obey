@@ -309,7 +309,7 @@ export function CalendarPage() {
                   ? selectedItems.length > 0 && (
                       <div className="mt-2 divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">
                         {selectedItems.map((o) => (
-                          <TaskRow key={o.id} o={o} />
+                          <TaskRow key={o.id} o={o} compact />
                         ))}
                       </div>
                     )
@@ -644,7 +644,7 @@ function WarmWeek({
         const missed = items.some((o) => dayState(o) === "owed");
         const startsHere = long && (localDateOf(new Date(long.startsAt)) === d || i === 0);
         return (
-          <div key={d} className={cx("border-b border-outline-variant last:border-b-0", long && cx("border-l-4", planTone(long, rel).rule))}>
+          <div key={d} className={cx("border-b border-outline-variant last:border-b-0", d === t && "bg-primary-container/40", long && cx("border-l-4", planTone(long, rel).rule))}>
             {startsHere && (
               <button
                 type="button"
@@ -690,7 +690,7 @@ function WarmWeek({
             {open && items.length > 0 && (
               <div className="px-3.5 pb-2 pl-[60px]">
                 {items.map((o) => (
-                  <TaskRow key={o.id} o={o} showDate={false} />
+                  <TaskRow key={o.id} o={o} showDate={false} compact />
                 ))}
               </div>
             )}

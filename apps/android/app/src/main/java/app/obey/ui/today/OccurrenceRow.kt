@@ -193,7 +193,8 @@ fun OccurrenceRow(
                     actions.onReject?.let { IconButton(onClick = it) { Icon(Icons.AutoMirrored.Outlined.Undo, "Send back") } }
                     actions.onApprove?.let { IconButton(onClick = it) { Icon(Icons.Outlined.TaskAlt, "Approve") } }
                 }
-            } else if (listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu, actions.onChange).any { it != null }) {
+            } else if (!app.obey.ui.theme.Design.warm && listOf(actions.onCompleteWithNote, actions.onReschedule, actions.onSkip, actions.onEditTask, actions.onComments, actions.onExcuseInMenu, actions.onChange).any { it != null }) {
+                // Round 3 has no ⋯ on rows: a tap opens the task panel with these actions, and rows swipe (boards 013–015).
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreHoriz, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

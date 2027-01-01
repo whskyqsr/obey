@@ -49,12 +49,12 @@ fun ReviewCard(o: Occurrence, who: String, busy: Boolean, onApprove: () -> Unit,
     Column(Modifier.fillMaxWidth().padding(vertical = if (padded) 16.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             buildAnnotatedString {
-                append("$who finished ")
+                append(if (app.obey.ui.theme.Design.warm) "Finished " else "$who finished ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(o.title) }
                 if (sent.isNotEmpty()) append(" and sent ${sent.joinToString(" and ")}")
                 append(".")
                 // Only worth saying when it wasn't today; the mockup's card is just the sentence.
-                o.completedAt?.takeIf { parseInstant(it).local().toLocalDate() != java.time.LocalDate.now() }?.let { at ->
+                o.completedAt?.takeIf { !app.obey.ui.theme.Design.warm && parseInstant(it).local().toLocalDate() != java.time.LocalDate.now() }?.let { at ->
                     withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${formatDateTime(at)}") }
                 }
             },
@@ -102,10 +102,10 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             buildAnnotatedString {
-                append("$who missed ")
+                append(if (app.obey.ui.theme.Design.warm) "Missed " else "$who missed ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(o.title) }
-                append(" ${missedWhen(o)}.")
-                o.missConsequence?.let { c ->
+                append(if (app.obey.ui.theme.Design.warm) "." else " ${missedWhen(o)}.")
+                o.missConsequence?.takeIf { !app.obey.ui.theme.Design.warm }?.let { c ->
                     append(" That costs ")
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(c) }
                     append(".")
@@ -115,11 +115,12 @@ fun MissCard(o: Occurrence, who: String, busy: Boolean, onKeep: () -> Unit, onEx
             modifier = Modifier.clickable(onClick = onOpen),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onKeep, enabled = !busy) { Text("Keep as missed") }
+            Button(onClick = onKeep, enabled = !busy) { Text(if (app.obey.ui.theme.Design.warm) "Keep it" else "Keep as missed") }
             OutlinedButton(onClick = onExcuse, enabled = !busy) { Text("Excuse") }
+            if (app.obey.ui.theme.Design.warm) OutlinedButton(onClick = onMarkDone, enabled = !busy) { Text("Mark done") }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            TextButton(onClick = onMarkDone, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+        if (!app.obey.ui.theme.Design.warm || onDropConsequence != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            if (!app.obey.ui.theme.Design.warm) TextButton(onClick = onMarkDone, enabled = !busy, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                 Text("Mark done")
             }
             if (onDropConsequence != null) {
@@ -160,10 +161,10 @@ fun SuggestionCard(
             val often = t.summary.replaceFirstChar { it.lowercase() } + (t.dueTime?.let { " by ${app.obey.ui.common.formatClock(it)}" } ?: "")
             Text(
                 buildAnnotatedString {
-                    append("$who suggested ")
+                    append(if (app.obey.ui.theme.Design.warm) "Suggested " else "$who suggested ")
                     withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(t.title) }
                     append(", $often.")
-                    withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${app.obey.ui.common.ago(t.createdAt)}") }
+                    if (!app.obey.ui.theme.Design.warm) withStyle(SpanStyle(color = c.onSurfaceVariant)) { append("  ${app.obey.ui.common.ago(t.createdAt)}") }
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.clickable(onClick = onOpen),

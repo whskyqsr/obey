@@ -190,6 +190,10 @@
   --text-row: 0.9375rem;
   letter-spacing: -0.005em;
 }
+/* Onest's tabular figures pad the 1 ("1 1:45 PM"), so round 3 keeps proportional figures everywhere. */
+:root[data-design="warm"] .tabular-nums {
+  font-variant-numeric: normal;
+}
 :root[data-design="warm"] .font-serif {
   font-weight: 600;
   letter-spacing: -0.02em;

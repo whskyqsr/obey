@@ -83,6 +83,7 @@ import app.obey.ui.common.local
 import app.obey.ui.proof.ProofPhotos
 import app.obey.ui.proof.proofViewModel
 import app.obey.ui.common.parseInstant
+import app.obey.ui.common.formatTime
 import app.obey.ui.common.formatDue
 import app.obey.ui.location.canCheckIn
 import java.time.LocalDate
@@ -265,6 +266,7 @@ fun TodayScreen(
                             subtitle = d.awaitingReview.joinToString(", ") { it.title },
                             count = d.awaitingReview.size,
                             action = if (d.awaitingReview.size > 1) "Approve all" to { vm.approveAll(d.awaitingReview) } else null,
+                            from = d.awaitingReview.map { o -> NeedsFrom(o.assigneeId, session?.nameOf(o.assigneeId) ?: "Your partner", o.completedAt?.let { formatTime(it) }) },
                             cards = d.awaitingReview.map { o ->
                                 o.id to @Composable {
                                     ReviewCard(
@@ -305,6 +307,7 @@ fun TodayScreen(
                             title = plural(d.suggestions.size, "suggested task"),
                             subtitle = d.suggestions.joinToString(", ") { it.title },
                             count = d.suggestions.size,
+                            from = d.suggestions.map { t -> NeedsFrom(t.createdBy, session?.nameOf(t.createdBy) ?: "Your partner", app.obey.ui.common.ago(t.createdAt)) },
                             cards = d.suggestions.map { t ->
                                 t.id to @Composable {
                                     SuggestionCard(
@@ -356,6 +359,10 @@ fun TodayScreen(
                                 o.title + if (parseInstant(o.dueAt).local().toLocalDate() != LocalDate.now()) ", yesterday" else ""
                             },
                             count = d.recentMisses.size,
+                            from = d.recentMisses.map { o ->
+                                val y = if (parseInstant(o.dueAt).local().toLocalDate() != LocalDate.now()) "yesterday " else ""
+                                NeedsFrom(o.assigneeId, session?.nameOf(o.assigneeId) ?: "Your partner", listOfNotNull("Due $y${formatTime(o.dueAt)}", o.missConsequence).joinToString(" · "), missed = true)
+                            },
                             cards = d.recentMisses.map { o ->
                                 o.id to @Composable {
                                     MissCard(
@@ -490,6 +497,7 @@ fun TodayScreen(
                             title = "${plural(redemptions.size, "reward")} to give",
                             subtitle = redemptions.joinToString(", ") { it.note },
                             count = redemptions.size,
+                            from = redemptions.map { e -> NeedsFrom(e.userId, session?.nameOf(e.userId) ?: "Your partner", app.obey.ui.common.ago(e.createdAt)) },
                             cards = redemptions.map { e -> e.id to @Composable { RedemptionCard(e, session?.nameOf(e.userId) ?: "Your partner") { redeeming = e } } },
                         ),
                     )

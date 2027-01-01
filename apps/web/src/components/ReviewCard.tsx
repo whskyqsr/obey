@@ -9,6 +9,7 @@ import { MOOD_LABELS } from "./Mood";
 import { ProofPhotos } from "./Proof";
 import { ReplyDialog, SendBackDialog } from "./Comments";
 import { Button, useSnackbar } from "./ui";
+import { isWarm } from "../lib/design";
 
 /**
  * A finished task waiting on the Dominant, written as a sentence from the partner: what they finished and what
@@ -28,12 +29,12 @@ export function ReviewCard({ o }: { o: Occurrence }) {
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {who} finished{" "}
+        {isWarm ? "Finished" : `${who} finished`}{" "}
         <Link to="/tasks/$taskId" params={{ taskId: o.seriesId }} className="font-medium hover:underline">
           {o.title}
         </Link>
         {sent.length ? ` and sent ${sent.join(" and ")}` : ""}.
-        {when && <span className="text-body-medium whitespace-nowrap text-on-surface-variant"> {when}</span>}
+        {when && !isWarm && <span className="text-body-medium whitespace-nowrap text-on-surface-variant"> {when}</span>}
       </p>
       <ProofPhotos o={o} />
       {o.noteMd && <blockquote className="font-serif text-[22px] leading-7 text-on-surface-variant italic">“{o.noteMd.trim()}”</blockquote>}

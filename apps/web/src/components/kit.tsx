@@ -130,6 +130,22 @@ export function Tile({ children, className, active, tint }: { children?: ReactNo
   );
 }
 
+/**
+ * One thing waiting on someone in Today's Needs you (boards 029–033): who it's from and when on a quiet line, then the
+ * sentence, anything they sent, and the buttons. `missed` tints it for a miss.
+ */
+export function NeedsCard({ avatar, name, meta, missed, children }: { avatar: ReactNode; name: string; meta?: ReactNode; missed?: boolean; children: ReactNode }) {
+  return (
+    <div className={cx("flex flex-col gap-3 rounded-xl border p-4", missed ? "border-transparent bg-error-container/60" : "border-outline-variant bg-surface-container-lowest")}>
+      <div className="flex min-w-0 items-center gap-2.5 text-row-sub text-on-surface-variant">
+        {avatar}
+        <span className="truncate">{[name, meta].filter(Boolean).join(" · ")}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** A card of rows split by hairlines. */
 export function Rows({ children, className }: { children: ReactNode; className?: string }) {
   return (

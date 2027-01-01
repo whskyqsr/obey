@@ -23,7 +23,8 @@ function Row({ to, icon, label, value, sub }: { to: string; icon: string; label:
 
 /** More: every section the other tabs don't hold, then Settings on its own. */
 export function MorePage() {
-  const sections = useWarmSections().filter((d) => d.to !== "/tasks");
+  // All tasks leads the list, as on boards 070–071.
+  const sections = useWarmSections();
   const counts = useCounts(sections);
   const menu = useMenu();
   return (

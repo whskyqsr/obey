@@ -465,7 +465,8 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
 
     val usItems = sections.map { t -> UsItem(t.label, t.icon) { nav.navigate(t.route) { launchSingleTop = true } } }
     // More lists everything but All tasks (reached from Calendar on phones) and, while Rewards is a tab, Consequences.
-    val moreItems = if (!warm) emptyList() else sections.filter { it.route != TaskListRoute && !(features.points && it === WarmConsequences) }
+    // All tasks leads More, as on boards 070–071.
+    val moreItems = if (!warm) emptyList() else sections.filter { !(features.points && it === WarmConsequences) }
         .map { t -> UsItem(t.label, t.icon) { nav.navigate(t.route) { launchSingleTop = true } } }
 
     // Phones: the switcher leads Today, Week and Us; the pages Us lists lead back to it. Tablets have the rail.

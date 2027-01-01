@@ -62,7 +62,11 @@ data class InboxGroup(
     val body: (@Composable () -> Unit)? = null,
     /** For a Dominant, one card per item (keyed) instead of [body]'s rows: the mockup's sentence cards. */
     val cards: List<Pair<String, @Composable () -> Unit>>? = null,
+    /** Round 3: who each card is from (same order as [cards]), the quiet line above it, and whether it's a miss. */
+    val from: List<NeedsFrom>? = null,
 )
+
+data class NeedsFrom(val userId: String, val name: String, val meta: String? = null, val missed: Boolean = false)
 
 internal fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
@@ -81,9 +85,29 @@ fun TodayInbox(heading: String, groups: List<InboxGroup>, busy: Boolean) {
 @Composable
 fun NeedsYouCards(groups: List<InboxGroup>, busy: Boolean) {
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (app.obey.ui.theme.Design.warm) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("Needs you", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("${groups.sumOf { it.count }}", style = app.obey.ui.kit.KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         groups.forEach { g ->
             if (g.cards != null) {
-                g.cards.forEach { (k, card) -> key(g.key, k) { InboxSurface { Box(Modifier.padding(16.dp)) { card() } } } }
+                g.cards.forEachIndexed { i, (k, card) ->
+                    key(g.key, k) {
+                        val f = g.from?.getOrNull(i)
+                        if (app.obey.ui.theme.Design.warm && f != null) {
+                            app.obey.ui.kit.NeedsCard(
+                                avatar = { app.obey.ui.common.Avatar(f.userId, f.name, null, { _, _ -> null }, size = 28.dp) },
+                                name = f.name,
+                                meta = f.meta,
+                                missed = f.missed,
+                            ) { card() }
+                        } else {
+                            InboxSurface { Box(Modifier.padding(16.dp)) { card() } }
+                        }
+                    }
+                }
                 g.action?.let { (label, run) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         OutlinedButton(onClick = run, enabled = !busy) { Text(label) }
