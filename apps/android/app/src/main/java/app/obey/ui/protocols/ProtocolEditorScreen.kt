@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -206,7 +207,10 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    if (reading) BackLink("Protocols", ::back)
+                    if (app.obey.ui.theme.Design.warm) IconButton(onClick = ::back) {
+                        if (reading) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") else Icon(Icons.Outlined.Close, "Cancel")
+                    }
+                    else if (reading) BackLink("Protocols", ::back)
                     else TextButton(onClick = ::back) { Text("Cancel", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 },
                 actions = {
@@ -220,14 +224,14 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                                 }
                             }
                         } else {
-                            TextButton(
-                                onClick = {
-                                    // With Rules switched off the picker is hidden, so keep whatever link was there.
-                                    val link = if (rules.isEmpty()) vm.protocol?.ruleId else ruleId
-                                    vm.save(ProtocolInput(title.text.trim(), body.text, link)) { dirty = false; reading = true }
-                                },
-                                enabled = !busy && title.text.isNotBlank() && (dirty || vm.protocol == null),
-                            ) { Text("Save") }
+                            val save = {
+                                // With Rules switched off the picker is hidden, so keep whatever link was there.
+                                val link = if (rules.isEmpty()) vm.protocol?.ruleId else ruleId
+                                vm.save(ProtocolInput(title.text.trim(), body.text, link)) { dirty = false; reading = true }
+                            }
+                            val canSave = !busy && title.text.isNotBlank() && (dirty || vm.protocol == null)
+                            if (app.obey.ui.theme.Design.warm) Box(Modifier.padding(end = 12.dp)) { app.obey.ui.kit.RowButton("Save", save, enabled = canSave) }
+                            else TextButton(onClick = save, enabled = canSave) { Text("Save") }
                         }
                     }
                 },
@@ -244,7 +248,28 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     val titleStyle = MaterialTheme.typography.headlineLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-                    if (reading) {
+                    if (reading && app.obey.ui.theme.Design.warm) {
+                        // Round 3 (board 074): the rule it spells out as a small accent eyebrow, the title, the text,
+                        // then this month's broken entries in a card.
+                        if (ruleIndex >= 0) Text("SPELLS OUT RULE ${ruleIndex + 1}", style = app.obey.ui.kit.KitType.meta, color = MaterialTheme.colorScheme.primary)
+                        Text(title.text, style = app.obey.ui.kit.KitType.pageTitle, color = MaterialTheme.colorScheme.onSurface)
+                        if (body.text.isBlank()) Text("Nothing written yet.", style = app.obey.ui.kit.KitType.row, color = MaterialTheme.colorScheme.outline)
+                        else MarkdownPreview(markdown = body.text, onToggleCheck = null, modifier = Modifier.fillMaxWidth())
+                        if (showRules && vm.broken.isNotEmpty()) {
+                            Column(Modifier.padding(top = 12.dp)) {
+                                app.obey.ui.kit.GroupTitle("Broken this month", count = vm.broken.size)
+                                app.obey.ui.kit.Rows(inset = false) {
+                                    vm.broken.forEachIndexed { i, (e, consequence) ->
+                                        if (i > 0) app.obey.ui.kit.RowDivider()
+                                        app.obey.ui.kit.ListRow(
+                                            java.time.LocalDate.parse(e.occurredOn).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d")),
+                                            sub = listOfNotNull(e.note.takeIf { it.isNotBlank() }, if (e.consequenceTaskId != null) (consequence ?: "consequence").lowercase() else null).joinToString(" · ").ifEmpty { null },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else if (reading) {
                         Text(title.text, style = MaterialTheme.typography.displayMedium)
                         if (ruleIndex >= 0) {
                             Text(
@@ -293,7 +318,20 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
                                 }
                             },
                         )
-                        if (rules.isNotEmpty()) {
+                        if (rules.isNotEmpty() && app.obey.ui.theme.Design.warm) {
+                            app.obey.ui.kit.Field("Spells out") {
+                                app.obey.ui.kit.SelectBox(if (ruleIndex >= 0) "${ruleIndex + 1}. ${rules[ruleIndex].title}" else "No rule", { ruleMenu = true }, "Spells out")
+                            }
+                            if (ruleMenu) app.obey.ui.kit.Panel("Spells out", { ruleMenu = false }) {
+                                app.obey.ui.kit.Rows(inset = false) {
+                                    app.obey.ui.kit.ListRow("No rule", onClick = { ruleId = null; dirty = true; ruleMenu = false }, trailing = { if (ruleId == null) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
+                                    rules.forEachIndexed { n, r ->
+                                        app.obey.ui.kit.RowDivider()
+                                        app.obey.ui.kit.ListRow("${n + 1}. ${r.title}", onClick = { ruleId = r.id; dirty = true; ruleMenu = false }, trailing = { if (ruleId == r.id) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
+                                    }
+                                }
+                            }
+                        } else if (rules.isNotEmpty()) {
                             Box {
                                 Column(Modifier.fillMaxWidth().clickable { ruleMenu = true }) {
                                     Text("Spells out a rule (optional)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -329,7 +367,11 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
         }
     }
 
-    if (confirmDelete) {
+    if (confirmDelete && app.obey.ui.theme.Design.warm) {
+        app.obey.ui.kit.Confirm("Delete this protocol?", "Delete", onConfirm = { confirmDelete = false; vm.delete() }, onDismiss = { confirmDelete = false }, body = "This can't be undone.", danger = true)
+    } else if (confirmDiscard && app.obey.ui.theme.Design.warm) {
+        app.obey.ui.kit.Confirm("Discard unsaved changes?", "Discard", onConfirm = { confirmDiscard = false; leaveEditing() }, onDismiss = { confirmDiscard = false })
+    } else if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this protocol?") },
@@ -338,7 +380,7 @@ fun ProtocolEditorScreen(onDone: () -> Unit, vm: ProtocolEditorViewModel = hiltV
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }
-    if (confirmDiscard) {
+    if (confirmDiscard && !app.obey.ui.theme.Design.warm) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard unsaved changes?") },

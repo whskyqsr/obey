@@ -136,6 +136,10 @@ fun SceneScreen(onBack: () -> Unit, vm: SceneViewModel = hiltViewModel()) {
     MessageEffect(message, snackbar, vm::messageShown)
     val session = vm.session ?: return
     val me = session.userId
+    if (app.obey.ui.theme.Design.warm) {
+        WarmScene(vm, state, session, busy, snackbar, onBack)
+        return
+    }
     val scene = (state as? Load.Ready)?.value
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }

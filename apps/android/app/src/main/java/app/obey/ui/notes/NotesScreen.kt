@@ -92,6 +92,10 @@ fun NotesScreen(
         vm.refresh()
         onPauseOrDispose { }
     }
+    if (app.obey.ui.theme.Design.warm) {
+        WarmNotes(journal, vm, state, replies, snackbar, onOpen, onNew, onSwitch)
+        return
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }

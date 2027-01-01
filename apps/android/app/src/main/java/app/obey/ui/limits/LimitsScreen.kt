@@ -362,6 +362,19 @@ fun LimitsScreen(onEdit: () -> Unit, vm: LimitsViewModel = hiltViewModel()) {
         else -> "You've rated ${mine.rated} of $total. ${partner.displayName} sees yours only once you've both finished."
     }
 
+    if (app.obey.ui.theme.Design.warm) {
+        WarmLimitsResults(
+            state, snackbar, status,
+            startLabel = if (mine != null && mine.finishedAt == null) (if (mine.fromProfile) "Review and finish" else if (mine.rated > 0) "Carry on" else "Start") else null,
+            onStart = { edit(if (mine?.fromProfile == true) list?.let { byCategory(it.items).firstOrNull()?.second?.firstOrNull()?.key } else null) },
+            both = both, partnerName = partner?.displayName, rows = rows, answered = answered, counts = counts, tab = tab, onTab = { picked = it },
+            finished = mine?.finishedAt != null,
+            onOpen = edit,
+            onShare = if (list != null) ({ vm.share(context, rows, names, colors) }) else null,
+            onRetry = { vm.load() },
+        )
+        return
+    }
     Scaffold(
         topBar = {
             app.obey.ui.common.PageHeader("Limits") {
@@ -486,7 +499,7 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
         topBar = {
             TopAppBar(
                 title = {},
-                navigationIcon = { BackLink("Limits", onClose) },
+                navigationIcon = { if (app.obey.ui.theme.Design.warm) IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, "Close") } else BackLink("Limits", onClose) },
                 actions = {
                     if (item != null && item.custom && item.createdBy == self.userId) {
                         Box {
@@ -508,9 +521,16 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
                 is Load.Ready -> {
                     if (mine == null) return@Column
                     val inCategory = item?.let { i -> items.filter { it.category == i.category } }.orEmpty()
+                    if (app.obey.ui.theme.Design.warm) {
+                        Text(if (item != null) "${index + 1} of ${items.size}" else "${mine.rated} of ${items.size} rated", style = app.obey.ui.kit.KitType.rowSub, color = c.outline)
+                        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(c.surfaceContainerHigh)) {
+                            Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(4.dp).clip(CircleShape).background(c.primary))
+                        }
+                    } else {
                     Eyebrow(if (item != null) "${item.category} · ${inCategory.indexOf(item) + 1} of ${inCategory.size}" else "${mine.rated} of ${items.size} rated")
                     Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(3.dp).background(c.outlineVariant)) {
                         Box(Modifier.fillMaxWidth(index.coerceAtMost(items.size).toFloat() / items.size.coerceAtLeast(1)).height(3.dp).background(c.onSurface))
+                    }
                     }
                     if (item != null) {
                         ItemStep(
@@ -532,7 +552,10 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
                     } else {
                         Text(if (mine.finishedAt != null) "All saved" else "That's all of them", style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(top = 40.dp))
                         Text("You've rated ${mine.rated} of ${items.size}.", style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                        Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (app.obey.ui.theme.Design.warm) Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            app.obey.ui.kit.PrimaryButton(if (mine.finishedAt != null) "Done" else "Finish", finish, enabled = !busy)
+                            app.obey.ui.kit.TextAction("Add your own", { adding = true })
+                        } else Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(onClick = finish, enabled = !busy, colors = inkButtonColors()) { Text(if (mine.finishedAt != null) "Done" else "Finish") }
                             OutlinedButton(onClick = { adding = true }) { Text("Add your own") }
                         }
@@ -552,6 +575,15 @@ fun LimitsEditScreen(onClose: () -> Unit, vm: LimitsViewModel = hiltViewModel())
         }
     }
 
+    if (app.obey.ui.theme.Design.warm) {
+        noting?.let { (noted, side) ->
+            WarmNotePanel(limitSentence(if (side == "dom") noted.sentences.dom else noted.sentences.sub, partner?.displayName), answers[side][noted.key]?.note.orEmpty(), { noting = null }) { note ->
+                vm.answer(noted, side, answers[side][noted.key]?.rating, note); noting = null
+            }
+        }
+        if (adding) WarmAddPanel(busy, { adding = false }) { cat, t -> vm.add(cat, t) { adding = false; openAt = null; at = null } }
+        return
+    }
     noting?.let { (noted, side) ->
         var note by remember(noted.key, side) { mutableStateOf(answers[side][noted.key]?.note.orEmpty()) }
         Sheet(
@@ -615,6 +647,10 @@ internal fun ItemStep(
     onPrevious: (() -> Unit)?,
     onNext: () -> Unit,
 ) {
+    if (app.obey.ui.theme.Design.warm) {
+        WarmItemStep(item, answers, sides, optional, partnerName, onRate, onNote, onPrevious, onNext)
+        return
+    }
     val c = MaterialTheme.colorScheme
     val rated = answers.dom[item.key]?.rating != null || answers.sub[item.key]?.rating != null
     Text(item.title, style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(top = 40.dp))

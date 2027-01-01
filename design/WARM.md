@@ -151,12 +151,12 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Rewards, spending, adjust | 061–066, 125 | build | done on the kit; the editor is a Panel (board 065's "Ask me first" isn't built: no such setting exists) | done on the kit, editor a Panel; adjust and spend-to-get-out still Letters sheets |
 | Consequences | 067–069 | build | done on the kit; editor, picker and assign are Panels (board 068's "Due" and "Needs your approval" are on assign, where they live) | done on the kit, editor a Panel; assign still the Letters sheet |
 | More | 070–071 | build | done | done |
-| Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | — |
-| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | done (mood chart is a Panel from the journal's header; tags and pin/private/let-edit in the note's ⋯ menu) | — |
-| Limits | 084–085 | thread 2 | done (results, fill-in and Your limits from Settings share the icon answers; the saved image still draws the old diamonds) | — |
-| Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | — |
-| Scenes | 090–092 | thread 2 | done (logging a scene, your side and the morning after are Panels; sides stay hidden until you share yours, so no "Blind until" switch; the check-in time is the app's next morning) | — |
-| Chastity | 093–095 | thread 2 | done (asks, time, photo check, keybox and starting a lock are Panels; no "Hide the time" switch on a running lock, since the app sets that only when the lock starts; "Set a time" kept) | — |
+| Rules, protocols, rule log | 072–077 | thread 2 | done (no "Agreed by both", "Propose a change" or "owned up" switch: no such features; Jake prefers them left out) | done |
+| Notes, journal, history, mood chart | 078–083, 124 | thread 2 | done (mood chart is a Panel from the journal's header; tags and pin/private/let-edit in the note's ⋯ menu) | done |
+| Limits | 084–085 | thread 2 | done (results, fill-in and Your limits from Settings share the icon answers; the saved image still draws the old diamonds) | done (Your limits in Settings still opens its note and add-your-own in the old sheets; the saved image still draws diamonds) |
+| Agreement | 086–089 | thread 2 | done (Versions and past versions open in a Panel; sections edit in a Panel) | done (sections reorder by dragging their handle) |
+| Scenes | 090–092 | thread 2 | done (logging a scene, your side and the morning after are Panels; sides stay hidden until you share yours, so no "Blind until" switch; the check-in time is the app's next morning) | done |
+| Chastity | 093–095 | thread 2 | done (asks, time, photo check, keybox and starting a lock are Panels; no "Hide the time" switch on a running lock, since the app sets that only when the lock starts; "Set a time" kept) | done |
 | Location, places, curfew | 096–099 | thread 3 | done | built; emulator check pending |
 | Stats, monthly review | 100–102 | thread 3 | done | built; emulator check pending |
 | Kits | 103–104 | thread 3 | done | built; emulator check pending |

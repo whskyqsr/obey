@@ -159,6 +159,10 @@ fun RuleLogScreen(onBack: () -> Unit, onOpenTask: (String) -> Unit, vm: RuleLogV
         vm.refresh()
         onPauseOrDispose { }
     }
+    if (app.obey.ui.theme.Design.warm) {
+        WarmRuleLog(vm, snackbar, onBack, onOpenTask)
+        return
+    }
     val session = vm.session
     val me = session?.userId
     val readOnly = session?.readOnly == true

@@ -178,15 +178,15 @@ fun fmtMinutes(minutes: Int) = fmtSpan(kotlin.math.abs(minutes).toLong())
 val LOCK_TIME_CHOICES = listOf(60, 180, 360, 720, 1440, 2880, 4320, 10080)
 
 private val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private fun zoned(iso: String) = parseInstant(iso).atZone(ZoneId.systemDefault())
+internal fun zoned(iso: String) = parseInstant(iso).atZone(ZoneId.systemDefault())
 
 /** "Sat, Oct 25 at 8:00 PM" */
 fun fmtLockTime(iso: String) = zoned(iso).let { "${it.format(DateTimeFormatter.ofPattern("EEE, MMM d"))} at ${it.format(timeFmt)}" }
-private fun clock(iso: String) = zoned(iso).format(timeFmt)
+internal fun clock(iso: String) = zoned(iso).format(timeFmt)
 
 /** The current time, ticking every half minute, for the countdowns. */
 @Composable
-private fun rememberNow(): Long {
+internal fun rememberNow(): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {

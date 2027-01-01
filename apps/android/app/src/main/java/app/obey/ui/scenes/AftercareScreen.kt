@@ -98,6 +98,10 @@ fun AftercareScreen(onBack: () -> Unit, vm: AftercareViewModel = hiltViewModel()
     val snackbar = remember { SnackbarHostState() }
     MessageEffect(message, snackbar, vm::messageShown)
     val session = vm.session ?: return
+    if (app.obey.ui.theme.Design.warm) {
+        WarmAftercare(state, session, busy, snackbar, onBack, vm::load) { input, done -> vm.save(input, done) }
+        return
+    }
     val me = session.userId
     var editing by remember { mutableStateOf<AftercarePlan?>(null) }
 

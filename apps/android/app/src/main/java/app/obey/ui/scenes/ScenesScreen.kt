@@ -130,6 +130,17 @@ fun ScenesScreen(onOpenSettings: () -> Unit, onOpen: (String) -> Unit, onAfterca
     val mine = plans.firstOrNull { it.userId == session.userId }
     val others = plans.filter { it.userId != session.userId && (it.needs.isNotEmpty() || it.note.isNotBlank()) }
     val names = andList(session.partners.map { it.displayName })
+    if (app.obey.ui.theme.Design.warm) {
+        WarmScenes(
+            state, plans, session, busy, snackbar, onOpen, onAftercare,
+            onRetry = vm::load,
+            onLog = { input -> vm.log(input) { logging = false; onOpen(it.id) } },
+            onSavePlan = { input, done -> vm.savePlan(input, done) },
+            logging = logging,
+            setLogging = { logging = it },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
