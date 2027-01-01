@@ -5,7 +5,7 @@ import { useEvents, usePendingReschedules, useTasks } from "../api/hooks";
 import type { Occurrence } from "../api/types";
 import { DayRescheduleSheet, WholeDayContext } from "../components/DayRescheduleSheet";
 import { isOverdue } from "../components/OccurrenceCard";
-import { RowGroup, RowLink, TaskRow } from "../components/TaskRow";
+import { DeskRows, RowGroup, RowLink, TaskRow } from "../components/TaskRow";
 import { CurfewStrip } from "../components/CurfewStrip";
 import { TodayInbox } from "../components/Inbox";
 import { SceneCards } from "../components/SceneCards";
@@ -19,6 +19,7 @@ import { PartnerColumn } from "../components/PartnerColumn";
 import { KitPrompt } from "./Kits";
 import { Button, Diamond, Empty, ErrorBox, Fab, Icon, Loading, PageHeader, Section, cx } from "../components/ui";
 import { isWarm } from "../lib/design";
+import { Check, Tile } from "../components/kit";
 import { useOpenTaskForm } from "../lib/taskForm";
 import { SetupCard } from "../screens/SetupCard";
 import { MoodAskCard, MoodNeedsYou, PartnerMoodCard } from "../screens/MoodCheckinScreen";
@@ -108,74 +109,113 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
   const newTask = () => openTaskForm();
   useRowShortcuts(addsTasks ? newTask : undefined);
 
+  const listProps = {
+    yours,
+    overdue,
+    today: theirToday,
+    todays,
+    doneToday,
+    title: isDom && !solo && partner ? `${memberName(partner.userId)}, later ${tonight}` : `Later ${tonight}`,
+    moreTime: myOpenToday.length > 1 ? () => setDaySheet(true) : undefined,
+    splitMine,
+    ended: !!rel.endedAt,
+  };
+  // Desktop with nothing for the left column (board 127): the day's lists take both columns instead of leaving one empty.
+  const quiet = wide && needs.count === 0 && !next;
+  const partnerNext = theirToday.filter((o) => o.status === "pending").sort((x, y) => x.dueAt.localeCompare(y.dueAt))[0];
+
   if (isWarm)
     return (
       <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
-        <RowLink.Provider value={wide ? (id) => ({ to: "/", search: { task: id }, current: id === selected }) : null}>
-          {/* Round 3 desktop (boards 121, 127): what needs you on the left, the day's lists on the right. */}
-          <div className={cx(wide && "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-2")}>
-            <div className="min-w-0">
-              <PageHeader eyebrow={fmtDate(t, { weekday: "short", month: "short", day: "numeric" })} title="Today" />
-              {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
-                <div className="px-5 pb-4 md:px-6">
-                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round((doneToday / todays.length) * 100)}%` }} />
-                  </div>
-                  {summary && <p className="mt-2 text-[14px] text-on-surface-variant">{summary}</p>}
-                </div>
-              )}
-              {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
-              <SetupCard />
-              <MoodAskCard />
-              <CountdownCard skip={next?.id} />
-              <PauseCard />
-              <RoleSwapCard />
-              <AiAccessAsk />
-              <SoloCards />
-              <ChastityToday />
-              <CurfewStrip />
-              <SceneCards />
-              {isDom && !rel.endedAt && <MoodNeedsYou />}
-              {isDom && !rel.endedAt && <TodayInbox />}
-              {next && <NextUp o={next} />}
-              {!isDom && !rel.endedAt && <TodayInbox />}
-              <KitPrompt />
-              {occ.isLoading && <Loading />}
-              {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
-              <PartnerMoodCard />
-              {!wide && occ.data && (
-                <WarmLists
-                  yours={yours}
-                  overdue={overdue}
-                  today={theirToday}
-                  todays={todays}
-                  doneToday={doneToday}
-                  title={isDom && !solo && partner ? `${memberName(partner.userId)}, later ${tonight}` : `Later ${tonight}`}
-                  moreTime={myOpenToday.length > 1 ? () => setDaySheet(true) : undefined}
-                  splitMine={splitMine}
-                  ended={!!rel.endedAt}
+        <RowLink.Provider
+          value={
+            wide
+              ? (id) => ({
+                  to: "/",
+                  search: { task: id },
+                  current: id === selected,
+                })
+              : null
+          }
+        >
+          <DeskRows.Provider value={wide}>
+            {/* Round 3 desktop: what needs you on the left and the day's lists on the right (board 121); with nothing
+              needing you, the partner's day on the left and Yours and Coming up on the right (board 127). */}
+            <div className={cx(wide && !quiet && "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-2")}>
+              <div className="min-w-0">
+                <PageHeader
+                  eyebrow={fmtDate(t, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                  title="Today"
                 />
-              )}
-              <DayRescheduleSheet tasks={myOpenToday} open={daySheet} onClose={() => setDaySheet(false)} />
-            </div>
-            {wide && (
-              <div className="min-w-0 pt-[88px]">
-                {occ.data && (
-                  <WarmLists
-                    yours={yours}
-                    overdue={overdue}
-                    today={theirToday}
-                    todays={todays}
-                    doneToday={doneToday}
-                    title={isDom && !solo && partner ? `${memberName(partner.userId)}, later ${tonight}` : `Later ${tonight}`}
-                    moreTime={myOpenToday.length > 1 ? () => setDaySheet(true) : undefined}
-                    splitMine={splitMine}
-                    ended={!!rel.endedAt}
-                  />
+                {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
+                  <div className="px-5 pb-4 md:px-6">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-high" aria-hidden>
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{
+                          width: `${Math.round((doneToday / todays.length) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    {summary && <p className="mt-2 text-row-sub text-on-surface-variant">{summary}</p>}
+                  </div>
                 )}
+                {/* The setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in. */}
+                <SetupCard />
+                <MoodAskCard />
+                <CountdownCard skip={next?.id} />
+                <PauseCard />
+                <RoleSwapCard />
+                <AiAccessAsk />
+                <SoloCards />
+                <ChastityToday />
+                <CurfewStrip />
+                <SceneCards />
+                {isDom && !rel.endedAt && <MoodNeedsYou />}
+                {isDom && !rel.endedAt && <TodayInbox />}
+                {quiet && isDom && !solo && partner && occ.data && !rel.endedAt && (
+                  <div className="px-5 pb-5 md:px-6">
+                    <Tile className="flex items-center gap-3 px-4 py-3.5">
+                      <Icon name="check_circle" size={22} className="text-primary" />
+                      <p className="min-w-0 flex-1 truncate text-row text-on-surface">
+                        <span className="font-semibold">Nothing needs you</span>
+                        {partnerNext && (
+                          <span className="text-outline">
+                            {" "}
+                            · {memberName(partner.userId)}&apos;s next is {partnerNext.title}
+                            {isAllDayDue(partnerNext.dueAt) ? "" : ` at ${fmtTime(partnerNext.dueAt)}`}.
+                          </span>
+                        )}
+                      </p>
+                    </Tile>
+                  </div>
+                )}
+                {next && <NextUp o={next} />}
+                {!isDom && !rel.endedAt && <TodayInbox />}
+                <KitPrompt />
+                {occ.isLoading && <Loading />}
+                {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
+                <PartnerMoodCard />
+                {!wide && occ.data && <WarmLists {...listProps} />}
+                {quiet && occ.data && (
+                  <div className="grid grid-cols-2 items-start">
+                    <div className="-mr-3 min-w-0">
+                      <WarmLists {...listProps} part="main" />
+                    </div>
+                    <div className="-ml-3 min-w-0">
+                      <WarmLists {...listProps} part="side" />
+                    </div>
+                  </div>
+                )}
+                <DayRescheduleSheet tasks={myOpenToday} open={daySheet} onClose={() => setDaySheet(false)} />
               </div>
-            )}
-          </div>
+              {wide && !quiet && <div className="min-w-0 pt-[88px]">{occ.data && <WarmLists {...listProps} />}</div>}
+            </div>
+          </DeskRows.Provider>
           {/* A row opened on desktop: the task slides in from the right over Today, as the task form does (board 123). */}
           {wide && selected && renderTask && (
             <>
@@ -191,7 +231,17 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
 
   return (
     <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
-      <RowLink.Provider value={wide ? (id) => ({ to: "/", search: { task: id }, current: id === selected }) : null}>
+      <RowLink.Provider
+        value={
+          wide
+            ? (id) => ({
+                to: "/",
+                search: { task: id },
+                current: id === selected,
+              })
+            : null
+        }
+      >
         <div className="xl:flex xl:items-start">
           <div className="min-w-0 flex-1 xl:mx-auto xl:max-w-4xl">
             <PageHeader
@@ -425,8 +475,12 @@ function WarmLists(props: {
   moreTime?: () => void;
   splitMine: boolean;
   ended: boolean;
+  /** Desktop splits the lists over two columns (board 127): "main" is the partner's day, "side" is Yours and Coming up. */
+  part?: "all" | "main" | "side";
 }) {
-  const { yours, overdue, today: list, todays, doneToday, title, moreTime, splitMine, ended } = props;
+  const { yours, overdue, today: list, todays, doneToday, title, moreTime, splitMine, ended, part = "all" } = props;
+  const main = part !== "side";
+  const side = part !== "main";
   const t = today();
   const finished = (o: Occurrence) => o.status === "completed" || o.status === "submitted" || o.status === "excused";
   const open = list.filter((o) => !finished(o));
@@ -447,7 +501,7 @@ function WarmLists(props: {
   );
   return (
     <>
-      {yours.length > 0 && (
+      {side && yours.length > 0 && (
         <Section title="Yours">
           <RowGroup>
             {yours.map((o) => (
@@ -456,7 +510,7 @@ function WarmLists(props: {
           </RowGroup>
         </Section>
       )}
-      {overdue.length > 0 && (
+      {main && overdue.length > 0 && (
         <Section title="Overdue">
           <RowGroup>
             {overdue.map((o) => (
@@ -465,7 +519,7 @@ function WarmLists(props: {
           </RowGroup>
         </Section>
       )}
-      {open.length > 0 ? (
+      {!main ? null : open.length > 0 ? (
         <Section title={title} action={splitMine ? undefined : action}>
           <RowGroup>
             {open.map((o) => (
@@ -481,8 +535,8 @@ function WarmLists(props: {
           </Section>
         )
       )}
-      {done.length > 0 && <DoneFold done={done} />}
-      <ComingUp />
+      {main && done.length > 0 && <DoneFold done={done} />}
+      {side && <ComingUp />}
     </>
   );
 }
@@ -523,12 +577,28 @@ function ComingUp() {
   const tasks = useTasks(rel.id);
   const events = useEvents(rel.id, from, to);
   const daily = new Set((tasks.data ?? []).filter((x) => x.schedule.rule?.freq === "daily").map((x) => x.id));
-  type Item = { key: string; day: string; endDay?: string; at: string; title: string; when: string; plan?: string; task?: Occurrence };
+  type Item = {
+    key: string;
+    day: string;
+    endDay?: string;
+    at: string;
+    title: string;
+    when: string;
+    plan?: string;
+    task?: Occurrence;
+  };
   const items: Item[] = [];
   for (const o of occ.data ?? []) {
     const d = dueDay(o);
     if (d < from || d > to || o.status !== "pending" || o.curfew || daily.has(o.seriesId)) continue;
-    items.push({ key: o.id, day: d, at: o.dueAt, title: o.title, when: isAllDayDue(o.dueAt) ? "Any time" : fmtTime(o.dueAt), task: o });
+    items.push({
+      key: o.id,
+      day: d,
+      at: o.dueAt,
+      title: o.title,
+      when: isAllDayDue(o.dueAt) ? "Any time" : fmtTime(o.dueAt),
+      task: o,
+    });
   }
   for (const e of events.data ?? []) {
     const start = e.allDay ? (e.startDate ?? localDateOf(new Date(e.startsAt))) : localDateOf(new Date(e.startsAt));
@@ -555,11 +625,18 @@ function ComingUp() {
     <Section title="Coming up">
       <div className="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">
         {items.slice(0, 8).map((i, n) => (
-          <div key={i.key} className="flex min-h-[52px] items-center gap-3 py-2.5">
-            <span className="w-[72px] shrink-0 text-[13px] font-semibold text-on-surface">{n > 0 && items[n - 1]!.day === i.day ? "" : dayLabel(i)}</span>
-            {i.plan ? <span className={cx("h-5 w-1 shrink-0 rounded-full", i.plan)} /> : <Diamond state="open" />}
-            <span className="min-w-0 flex-1 truncate text-[15px] text-on-surface">{i.title}</span>
-            <span className="shrink-0 text-[12px] text-outline">{i.when}</span>
+          // Same height, hairlines and checkbox as the task rows above it (boards 121, 127).
+          <div key={i.key} className="-mx-3.5 flex min-h-12 items-center gap-3 px-3.5 py-2">
+            <span className="w-[72px] shrink-0 text-row-sub font-semibold text-on-surface">{n > 0 && items[n - 1]!.day === i.day ? "" : dayLabel(i)}</span>
+            {i.plan ? (
+              <span className="grid w-[22px] shrink-0 place-items-center">
+                <span className={cx("h-5 w-1 rounded-full", i.plan)} />
+              </span>
+            ) : (
+              <Check on={false} />
+            )}
+            <span className="min-w-0 flex-1 truncate text-row text-on-surface">{i.title}</span>
+            <span className="shrink-0 text-row-sub text-outline">{i.when}</span>
           </div>
         ))}
       </div>
