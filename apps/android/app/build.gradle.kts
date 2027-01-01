@@ -98,6 +98,22 @@ android {
         abortOnError = true
     }
 
+    testOptions {
+        unitTests {
+            // Screen renders (shots/README.md) need the app's real resources and fonts.
+            isIncludeAndroidResources = true
+            all { test ->
+                val plan = providers.gradleProperty("fealty.shots").orNull
+                if (plan != null) {
+                    test.systemProperty("fealty.shots.plan", rootProject.file(plan).absolutePath)
+                    test.systemProperty("fealty.shots.out", rootProject.file("build/shots").absolutePath)
+                    test.systemProperty("roborazzi.test.record", "true")
+                    test.maxHeapSize = "3g"
+                }
+            }
+        }
+    }
+
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
@@ -154,4 +170,10 @@ dependencies {
     implementation(libs.googleid)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }
