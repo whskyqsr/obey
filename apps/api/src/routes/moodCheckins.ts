@@ -1,5 +1,6 @@
 import { moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
+import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
 import type { Deps } from "../app.js";
 import type { Db } from "../db/index.js";
@@ -38,12 +39,39 @@ const safeZone = (zone: string) => {
   }
 };
 
-/** The latest of today's times that has come, if today is one of the days. */
-export function dueSlot(s: Pick<Row, "times" | "days" | "timezone">, now: Date): { date: string; slot: string } | null {
-  const { date, time, weekday } = localParts(now, safeZone(s.timezone));
-  if (s.days && !s.days.includes(weekday)) return null;
-  const slot = [...s.times].sort().filter((t) => t <= time).at(-1);
-  return slot ? { date, slot } : null;
+/** How long a check-in stays open at most; the next time closes it sooner. */
+export const OPEN_MINUTES = 180;
+
+const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/**
+ * The check-in that's open now, if any: each time opens at its time and stays open until the next one or for three
+ * hours, whichever comes first, then it's gone (unanswered, never missed, no catching up). A late evening one keeps its
+ * hours past midnight and is filed under the day it was asked. Times in `skip` (added after they'd come) aren't asked.
+ */
+export function dueSlot(s: Pick<Row, "times" | "days" | "timezone"> & { skip?: string[] | null }, now: Date): { date: string; slot: string; closesAt: Date } | null {
+  const here = DateTime.fromJSDate(now).setZone(safeZone(s.timezone));
+  const nowMin = here.hour * 60 + here.minute;
+  const times = [...new Set(s.times)].sort();
+  if (!times.length) return null;
+  const asks = (day: DateTime) => !s.days || s.days.includes(day.weekday % 7);
+  // Today's times, then yesterday's (only a late one can still be open).
+  for (const [day, offset] of [[here, 0], [here.minus({ days: 1 }), 1440]] as const) {
+    if (!asks(day)) continue;
+    const at = nowMin + offset;
+    for (let i = times.length - 1; i >= 0; i--) {
+      const start = minutesOf(times[i]!);
+      if (start > at) continue;
+      // The next time: later the same day, or the first one the next day if that day asks too.
+      const next = i + 1 < times.length ? minutesOf(times[i + 1]!) : asks(day.plus({ days: 1 })) ? minutesOf(times[0]!) + 1440 : Infinity;
+      const end = Math.min(next, start + OPEN_MINUTES);
+      if (at >= end) break;
+      const date = day.toFormat("yyyy-MM-dd");
+      if (s.skip?.includes(`${date} ${times[i]}`)) return null;
+      return { date, slot: times[i]!, closesAt: new Date(now.getTime() + (end - at) * 60_000 - here.second * 1000) };
+    }
+  }
+  return null;
 }
 
 const settingDto = (r: Row): MoodCheckinSetting => ({
@@ -159,12 +187,18 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       updatedAt: deps.now(),
     };
     const zone = values.timezone;
-    const slot = dueSlot({ ...values, timezone: zone }, deps.now());
+    // A time added (or turned on) after it has already come isn't asked that day; one that was already there stays.
+    const recent = DateTime.fromJSDate(deps.now()).setZone(zone).minus({ days: 1 }).toFormat("yyyy-MM-dd");
+    const kept = (current?.skip ?? []).filter((k) => k >= recent);
+    const open = dueSlot({ ...values, skip: kept }, deps.now());
+    const isNew = open && !(current?.times ?? []).includes(open.slot);
+    const skip = isNew ? [...kept, `${open.date} ${open.slot}`] : kept;
+    const slot = open;
     const lastSent = slot ? `${slot.date} ${slot.slot}` : (current?.lastSent ?? null);
     const [row] = await db
       .insert(moodCheckinSettings)
-      .values({ relationshipId, userId, ...values, lastSent })
-      .onConflictDoUpdate({ target: [moodCheckinSettings.relationshipId, moodCheckinSettings.userId], set: { ...values, lastSent } })
+      .values({ relationshipId, userId, ...values, skip, lastSent })
+      .onConflictDoUpdate({ target: [moodCheckinSettings.relationshipId, moodCheckinSettings.userId], set: { ...values, skip, lastSent } })
       .returning();
     // Only when it goes from off to on, not on every change of time or day.
     if (!own && !current) {
@@ -188,8 +222,10 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const setting = requestScope.getStore()?.ai ? saved : await adoptZone(saved, input.timezone);
     const zone = safeZone(setting?.timezone ?? input.timezone);
     const due = setting ? dueSlot(setting, deps.now()) : null;
-    const slot = input.slot ?? due?.slot ?? null;
-    const date = localParts(deps.now(), zone).date;
+    // Filed under a check-in only while that one is open; an answer from an old notification still saves, unfiled.
+    const filed = due && (!input.slot || input.slot === due.slot) ? due : null;
+    const slot = filed?.slot ?? null;
+    const date = filed?.date ?? localParts(deps.now(), zone).date;
     const [row] = await db
       .insert(moodCheckins)
       .values({ relationshipId, userId: req.user.id, slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
@@ -271,15 +307,13 @@ export async function sendMoodCheckins(db: Db, notifier: Notifier, now: Date) {
       .set({ lastSent: key })
       .where(and(eq(moodCheckinSettings.relationshipId, s.relationshipId), eq(moodCheckinSettings.userId, s.userId), s.lastSent ? eq(moodCheckinSettings.lastSent, s.lastSent) : undefined))
       .returning();
+    // A worker that was down sends only while the check-in is still open (dueSlot's window), never a stale one.
     if (!claimed.length) continue;
-    // Only a time that came in the last two hours; a worker that was down doesn't send a stale morning ask at night.
-    const [h, m] = slot.slot.split(":").map(Number);
-    const local = localParts(now, safeZone(s.timezone)).time.split(":").map(Number);
-    if ((local[0]! * 60 + local[1]!) - (h! * 60 + m!) > 120) continue;
     await notifier.send([s.userId], {
       title: "How are you feeling?",
       body: `${partOfDay(slot.slot)} check-in`,
-      data: { type: "mood_checkin", relationshipId: s.relationshipId, slot: slot.slot, energy: s.energy ? "1" : "0" },
+      // The phone takes the reminder away when the check-in closes.
+      data: { type: "mood_checkin", relationshipId: s.relationshipId, slot: slot.slot, energy: s.energy ? "1" : "0", closesAt: slot.closesAt.toISOString() },
     });
     sent++;
   }

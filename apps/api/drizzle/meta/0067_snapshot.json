@@ -1,5 +1,5 @@
 {
-  "id": "0c41c177-ed07-4b9a-bd71-b4afce727594",
+  "id": "a54f3032-846f-4e14-8a62-af0a4fcf16d9",
   "prevId": "418d362f-a9ff-4fa4-9065-f5667362114b",
   "version": "7",
   "dialect": "postgresql",
@@ -3168,6 +3168,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "skip": {
+          "name": "skip",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "last_sent": {
           "name": "last_sent",

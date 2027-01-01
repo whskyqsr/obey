@@ -1209,6 +1209,8 @@ export const moodCheckinSettings = pgTable(
     ownZone: boolean("own_zone").notNull().default(false),
     /** A Dominant who turned it on for this person; they alone can change it then. Null when it's their own. */
     setBy: uuid("set_by").references(() => users.id, { onDelete: "set null" }),
+    /** Check-ins not asked ("YYYY-MM-DD HH:MM" local): a time added or turned on after it had already come that day. */
+    skip: text("skip").array().notNull().default([]),
     /** The last time a reminder went out ("YYYY-MM-DD HH:MM" local), so each one goes once. */
     lastSent: text("last_sent"),
     updatedAt: ts("updated_at").notNull().defaultNow(),
