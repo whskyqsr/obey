@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Remove
@@ -600,7 +601,7 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A step inside the panel (Join or start another, then Join) goes back to the one before.
-                if (onBack != null) IconButton(onClick = onBack) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text(title, style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
             }
