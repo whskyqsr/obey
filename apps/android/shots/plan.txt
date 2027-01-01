@@ -1,5 +1,20 @@
 # What the "Android screens" workflow draws. See README.md for the steps.
 user dom
+shot dom-today
+tapl More
+tap Rules
+shot dom-rules
+tap Show protocols
+shot dom-protocols
+user sub
+shot sub-today
+tapl More
+tap Notes
+shot sub-notes
+user sub classic
+shot sub-today-classic
+# The month view with plans (seed-plans.py)
+user dom
 tap Calendar
 tap Show the month
 wait 2
