@@ -101,7 +101,7 @@ files named `Warm*.kt`. So put new screens there, and in the live page just swit
 (see `pages/Rewards.tsx`), or on Android call your `Warm*.kt` code from the screen when `Design.warm`.
 In those files it fails on: raw colours (hex, `Color(0x…)`, `WarmGold`: use theme colours and the kit's `warn`), raw
 font sizes (`text-[13px]`, `13.sp`: use the kit type roles `text-page-title`, `text-stat`, `text-panel-title`,
-`text-group`, `text-row`, `text-row-sub`, `text-field-label`, `text-meta`, or `KitType` on Android), raw corner sizes
+`text-group`, `text-row`, `text-row-sub`, `text-reading` (notes, protocols, descriptions), `text-field-label`, `text-meta`, or `KitType` on Android), raw corner sizes
 (use `rounded-md/lg/xl/2xl` or `MaterialTheme.shapes`), and home-made overlays, dialogs, cards, buttons and fields.
 If the kit is missing something, ask the build thread to add it rather than drawing your own.
 

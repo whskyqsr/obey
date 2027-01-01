@@ -150,7 +150,7 @@ private fun annotated(spans: List<MdSpan>, codeBg: androidx.compose.ui.graphics.
 @Composable
 fun MarkdownPreview(markdown: String, onToggleCheck: ((Int) -> Unit)?, modifier: Modifier = Modifier, letters: Boolean = false) {
     val codeBg = MaterialTheme.colorScheme.surfaceContainerHighest
-    val body: TextStyle = if (letters) LettersBody else MaterialTheme.typography.bodyLarge
+    val body: TextStyle = if (letters) LettersBody else if (app.obey.ui.theme.Design.warm) app.obey.ui.kit.KitType.reading else MaterialTheme.typography.bodyLarge
     Column(modifier) {
         MarkdownParser.parse(markdown).forEach { b ->
             when (b) {

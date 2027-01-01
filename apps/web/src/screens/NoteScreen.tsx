@@ -244,7 +244,7 @@ function HistoryPanel({ note, onClose }: { note: Note; onClose(): void }) {
       {reading ? (
         <>
           {reading.title && <div className="font-serif text-panel-title text-on-surface">{reading.title}</div>}
-          <div className="text-on-surface [&_.prose-m3]:text-row">
+          <div className="text-on-surface [&_.prose-m3]:text-reading">
             <Suspense fallback={<Loading />}>
               <MarkdownEditor value={reading.bodyMd} onChange={() => {}} editable={false} bare />
             </Suspense>
@@ -343,7 +343,7 @@ function JournalEntry({ note, inline }: { note?: Note; inline?: boolean }) {
           </>
         }
       />
-      <div className={cx("text-on-surface [&_.prose-m3]:text-row", !inline && "mx-4 md:mx-6")}>
+      <div className={cx("text-on-surface [&_.prose-m3]:text-reading", !inline && "mx-4 md:mx-6")}>
         <Suspense fallback={<Loading />}>
           <MarkdownEditor value={n.bodyMd} onChange={() => {}} editable={false} bare />
         </Suspense>

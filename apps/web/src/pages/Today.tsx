@@ -112,8 +112,9 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
     return (
       <WholeDayContext.Provider value={myOpenToday.length > 1 ? openDaySheet : null}>
         <RowLink.Provider value={wide ? (id) => ({ to: "/", search: { task: id }, current: id === selected }) : null}>
-          <div className="xl:flex xl:items-start">
-            <div className="min-w-0 flex-1 xl:mx-auto xl:max-w-4xl">
+          {/* Round 3 desktop (boards 121, 127): what needs you on the left, the day's lists on the right. */}
+          <div className={cx(wide && "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-2")}>
+            <div className="min-w-0">
               <PageHeader eyebrow={fmtDate(t, { weekday: "short", month: "short", day: "numeric" })} title="Today" />
               {isDom && !solo && todays.length > 0 && rel.pause?.status !== "active" && (
                 <div className="px-5 pb-4 md:px-6">
@@ -142,7 +143,7 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
               {occ.isLoading && <Loading />}
               {occ.error && <ErrorBox error={occ.error} onRetry={() => occ.refetch()} />}
               <PartnerMoodCard />
-              {occ.data && (
+              {!wide && occ.data && (
                 <WarmLists
                   yours={yours}
                   overdue={overdue}
@@ -158,14 +159,32 @@ export function TodayPage({ selected, renderTask }: { selected?: string; renderT
               <DayRescheduleSheet tasks={myOpenToday} open={daySheet} onClose={() => setDaySheet(false)} />
             </div>
             {wide && (
-              <aside
-                className="sticky top-0 h-dvh w-[400px] shrink-0 overflow-y-auto border-l border-outline-variant bg-surface-container-lowest"
-                aria-label={selected ? "Task details" : "At a glance"}
-              >
-                {selected && renderTask ? renderTask(selected, () => navigate({ to: "/", search: {} })) : <PartnerColumn />}
-              </aside>
+              <div className="min-w-0 pt-[88px]">
+                {occ.data && (
+                  <WarmLists
+                    yours={yours}
+                    overdue={overdue}
+                    today={theirToday}
+                    todays={todays}
+                    doneToday={doneToday}
+                    title={isDom && !solo && partner ? `${memberName(partner.userId)}, later ${tonight}` : `Later ${tonight}`}
+                    moreTime={myOpenToday.length > 1 ? () => setDaySheet(true) : undefined}
+                    splitMine={splitMine}
+                    ended={!!rel.endedAt}
+                  />
+                )}
+              </div>
             )}
           </div>
+          {/* A row opened on desktop: the task slides in from the right over Today, as the task form does (board 123). */}
+          {wide && selected && renderTask && (
+            <>
+              <button type="button" aria-label="Close" className="fixed inset-0 z-40 bg-scrim/30" onClick={() => navigate({ to: "/", search: {} })} />
+              <aside className="fixed inset-y-0 right-0 z-50 w-[480px] overflow-y-auto border-l border-outline-variant bg-surface shadow-xl" aria-label="Task details">
+                {renderTask(selected, () => navigate({ to: "/", search: {} }))}
+              </aside>
+            </>
+          )}
         </RowLink.Provider>
       </WholeDayContext.Provider>
     );

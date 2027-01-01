@@ -140,6 +140,9 @@
   --text-row--line-height: 1.4;
   --text-row-sub: 0.8125rem;
   --text-row-sub--line-height: 1.35;
+  /* Reading text: a note, a protocol or a task's description. */
+  --text-reading: 1rem;
+  --text-reading--line-height: 1.55;
   --text-field-label: 0.8125rem;
   --text-field-label--line-height: 1.2;
   --text-meta: 0.75rem;
@@ -188,6 +191,7 @@
   --text-panel-title: 1.25rem;
   --text-group: 0.8125rem;
   --text-row: 0.9375rem;
+  --text-reading: 1.0625rem;
   letter-spacing: -0.005em;
 }
 /* Onest's tabular figures pad the 1 ("1 1:45 PM"), so round 3 keeps proportional figures everywhere. */
