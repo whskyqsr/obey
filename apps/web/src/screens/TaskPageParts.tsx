@@ -13,7 +13,7 @@ import { useReadOnly, useRel } from "../lib/relationship";
 export function taskEyebrow(task: Task, me: string, memberName: (id: string) => string, points: boolean) {
   return [
     task.assigneeId !== me ? memberName(task.assigneeId) : null,
-    `${task.summary}${task.dueTime ? ` ${fmtClock(task.dueTime)}` : ""}`,
+    `${everyPhrase(task.summary)}${task.dueTime ? ` ${fmtClock(task.dueTime)}` : ""}`,
     points && task.points !== 0 ? `${task.points} point${Math.abs(task.points) === 1 ? "" : "s"}` : null,
     task.assignedConsequenceId ? "consequence" : null,
     task.approvalRequired ? "approved by you" : null,
@@ -206,4 +206,9 @@ export function WarmComments({ o }: { o: Pick<Occurrence, "id" | "commentCount" 
       )}
     </section>
   );
+}
+
+/** Round 3 says "Every day 7:00 AM" (boards 051 and 052), not the summary's "Daily". */
+export function everyPhrase(summary: string) {
+  return summary.replace(/^Daily\b/, "Every day").replace(/^Weekly\b/, "Every week").replace(/^Monthly\b/, "Every month");
 }
