@@ -1,5 +1,7 @@
 package app.obey.ui.mood
 
+import app.obey.ui.common.formatClock
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -402,38 +404,72 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) 
     }
 }
 
+/** "at 12:00 PM", "tomorrow at 9:00 AM" or "Mon at 9:00 AM", for the next check-in. */
+private fun nextWhen(iso: String): String {
+    val at = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()) }.getOrNull() ?: return ""
+    val t = at.toLocalTime().format(clock)
+    val today = LocalDate.now()
+    return when (at.toLocalDate()) {
+        today -> "at $t"
+        today.plusDays(1) -> "tomorrow at $t"
+        else -> "${at.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())} at $t"
+    }
+}
+
+/** A Dominant's view of their partner's next task on Today: its name and time, or none left. */
+data class PartnerTask(val title: String?, val at: String?)
+
 /**
- * The partner's latest mood and energy, near the top of Today whatever the day (Jake, Jan 1 2027). Quieter when it's
- * from before today; "No check-ins from Kitten yet" while check-ins are on but unanswered. A low one waiting in my
- * Needs you leaves its note to that card. Tapping opens the chart.
+ * The partner at a glance, near the top of Today (Jake, Jan 1 2027): their latest mood and energy as icons with labels,
+ * then, for a Dominant, their next task, in one card. Before today's answer it says when they're asked next, or that
+ * one is open and not answered yet. A low one that's waiting in my Needs you leaves its note to that card.
  */
 @Composable
-fun WarmPartnerMood(onOpen: () -> Unit, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-partner")) {
+fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-partner")) {
     LaunchedEffect(Unit) { vm.load(30) }
     val data by vm.data.collectAsStateWithLifecycle()
     val s = vm.session ?: return
-    val d = data ?: return
     val rel = s.relationship ?: return
     if (rel.endedAt != null) return
-    val people = rel.members.filter { m -> m.userId != s.userId && (d.settings.any { it.userId == m.userId } || d.recent.any { it.userId == m.userId }) }
-    if (people.isEmpty()) return
+    val d = data
+    val people = if (d == null) emptyList() else rel.members.filter { m -> m.userId != s.userId && (d.settings.any { it.userId == m.userId } || d.recent.any { it.userId == m.userId }) }
+    if (people.isEmpty() && task == null) return
     val today = LocalDate.now()
     val isDom = s.canManage
     val c = MaterialTheme.colorScheme
     Rows(Modifier.padding(bottom = 24.dp)) {
         people.forEachIndexed { i, m ->
             if (i > 0) RowDivider()
-            val latest = d.recent.firstOrNull { it.userId == m.userId }
-            if (latest == null) {
+            val latest = d!!.recent.firstOrNull { it.userId == m.userId }
+            val setting = d.settings.firstOrNull { it.userId == m.userId }
+            val day = latest?.let { runCatching { Instant.parse(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
+            if (latest != null && (day == today || setting == null)) {
+                MoodLine(latest, m.displayName, quiet = day != today, hideNote = isDom && latest.mood <= 2 && !latest.seen, onClick = onOpen)
+            } else {
+                val waiting = setting?.open != null && !setting.openAnswered
+                val title = if (waiting) "No answer yet" else "Not checked in yet"
+                val next = setting?.nextAt?.let(::nextWhen)
+                val sub = if (waiting) listOfNotNull("Asked at ${formatClock(setting!!.open!!)}", next?.let { "next $it" }).joinToString(" · ") else next?.let { "Next check-in $it" }
                 ListRow(
-                    "No check-ins from ${m.displayName} yet",
-                    lead = { Icon(Icons.Outlined.SentimentNeutral, null, tint = c.outline, modifier = Modifier.size(22.dp)) },
-                    dim = true,
+                    if (people.size > 1) "${m.displayName}: ${title.lowercase()}" else title,
+                    sub,
+                    lead = {
+                        Box(Modifier.width(100.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.SentimentNeutral, null, tint = c.outline, modifier = Modifier.size(28.dp))
+                        }
+                    },
+                    chevron = true,
+                    label = "${m.displayName}: $title",
                     onClick = onOpen,
                 )
-            } else {
-                val day = runCatching { Instant.parse(latest.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-                MoodLine(latest, m.displayName, quiet = day != today, hideNote = isDom && latest.mood <= 2 && !latest.seen, onClick = onOpen)
+            }
+        }
+        if (task != null) {
+            if (people.isNotEmpty()) RowDivider()
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Next task", style = KitType.rowSub, color = c.outline, modifier = Modifier.width(92.dp))
+                Text(task.title ?: "Nothing left today", style = KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(if (task.title == null) "All done" else task.at.orEmpty(), style = KitType.rowSub, color = c.outline, modifier = Modifier.padding(start = 12.dp))
             }
         }
     }

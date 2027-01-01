@@ -781,6 +781,11 @@ data class MoodCheckinSetting(
     /** The zone the times are in, and whose it is: the person's own once their app has reported it. */
     val timezone: String? = null,
     val zoneOf: String? = null,
+    /** The check-in open for them now ("09:00"), answered or not, and whether they've answered it. */
+    val open: String? = null,
+    val openAnswered: Boolean = false,
+    /** When their next check-in is asked, for "Next check-in at 12:00 PM". */
+    val nextAt: String? = null,
 )
 
 @Serializable

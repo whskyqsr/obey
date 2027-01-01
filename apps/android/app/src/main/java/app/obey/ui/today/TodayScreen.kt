@@ -655,7 +655,16 @@ fun TodayScreen(
                     }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
                     // The partner's latest mood and energy, always near the top (Jake, Jan 1 2027).
-                    if (warm) item(key = "mood-partner") { app.obey.ui.mood.WarmPartnerMood(onOpen = onOpenMood) }
+                    if (warm) item(key = "mood-partner") {
+                        // A Dominant's card adds their partner's next task still to come (an overdue one only when nothing else is left).
+                        val task = if (isDom && !solo && partner != null) {
+                            val pending = theirToday.filter { it.status == OccurrenceStatus.Pending }.sortedBy { it.dueAt }
+                            val now = java.time.Instant.now()
+                            val o = pending.firstOrNull { runCatching { java.time.Instant.parse(it.dueAt).isAfter(now) }.getOrDefault(false) || formatTime(it.dueAt) == "All day" } ?: pending.firstOrNull()
+                            app.obey.ui.mood.PartnerTask(o?.title, o?.let { formatTime(it.dueAt).let { t -> if (t == "All day") "Today" else t } })
+                        } else null
+                        app.obey.ui.mood.WarmPartnerCard(onOpen = onOpenMood, task = task)
+                    }
                     // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in.
                     if (warm && session != null && !session.readOnly) {
                         // My check-in: while one is due, or opened from the icon beside "Today", so it sits right under it.

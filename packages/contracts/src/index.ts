@@ -677,6 +677,11 @@ export const moodCheckinSetting = z.object({
   /** The zone the times are in, and whose it is: the person's own once their app has reported it. */
   timezone: z.string().nullable().default(null),
   zoneOf: id.nullable().default(null),
+  /** The check-in open for them now ("09:00"), answered or not, and whether they've answered it. */
+  open: hhmm.nullable().default(null),
+  openAnswered: z.boolean().default(false),
+  /** When their next check-in is asked (an ISO time), for "Next check-in at 12:00 PM". */
+  nextAt: z.string().nullable().default(null),
 });
 export type MoodCheckinSetting = z.infer<typeof moodCheckinSetting>;
 
