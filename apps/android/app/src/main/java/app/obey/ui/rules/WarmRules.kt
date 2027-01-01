@@ -281,8 +281,8 @@ internal fun WarmProtocols(
                         Box(Modifier.padding(bottom = 12.dp)) {
                             Rows(Modifier.clickable { onOpen(p.id) }) {
                                 Column(Modifier.padding(vertical = 16.dp)) {
-                                    if (ruleIndex >= 0) Text("Spells out rule ${ruleIndex + 1}", style = KitType.meta, color = MaterialTheme.colorScheme.primary)
                                     Text(p.title, style = KitType.panelTitle, color = MaterialTheme.colorScheme.onSurface)
+                                    if (ruleIndex >= 0) Text("Rule ${ruleIndex + 1} · ${rules[ruleIndex].title}", style = KitType.rowSub, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     if (p.bodyMd.isNotBlank()) MarkdownPreview(p.bodyMd, onToggleCheck = null, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                                 }
                             }

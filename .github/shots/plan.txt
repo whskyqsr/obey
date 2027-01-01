@@ -1,81 +1,13 @@
-# One step per line. user dom|sub signs in fresh (clears the app); tap/tapc text taps exact/contains; shot name;
-# back; restart; scroll / scrollup (one screen); wait seconds.
+# Recheck after fixes
 user dom
 tapl More
 tap Rules
-shot dom-rules
-tapc Phone down
-shot dom-rule-editor
-back
-scroll
-shot dom-rules-bottom
 tap Show protocols
 shot dom-protocols
 user sub
 tapl More
-tap Rules
-shot sub-rules
-user dom
-tapl More
-tap Rules
-tap Broken rules
-shot dom-rulelog
-tap Log a broken rule
-shot dom-log-panel
-back
-back
-tapc Greeting at the door
-shot dom-protocol
-tap Edit
-shot dom-protocol-edit
-user sub
-tapl More
 tap Notes
-shot sub-notes
-tapc Things I want
-shot sub-note
-back
 tap Show journal
 shot sub-journal
 tap Mood
 shot sub-mood
-user sub
-tapl More
-tap Limits
-shot sub-limits
-scroll
-shot sub-limits-2
-user sub
-tapl More
-tap Scenes
-shot sub-scenes
-tap Log a scene
-shot sub-scene-log
-back
-tapc Anniversary
-shot sub-scene
-user dom
-tapl More
-tap Chastity
-shot dom-chastity
-scroll
-shot dom-chastity-2
-tap Add or take off time
-shot dom-chastity-time
-user sub
-tapl More
-tap Chastity
-shot sub-chastity
-tap Ask to be released
-shot sub-chastity-ask
-user dom
-tapl More
-tap Agreement
-shot dom-agreement
-tap Read all of version 2
-shot dom-agreement-all
-tap Versions
-shot dom-versions
-back
-tap Ask for changes
-shot dom-agree-ask

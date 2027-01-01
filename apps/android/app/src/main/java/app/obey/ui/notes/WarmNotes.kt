@@ -1,6 +1,13 @@
 package app.obey.ui.notes
 
 import androidx.compose.foundation.layout.Box
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -123,14 +130,15 @@ internal fun WarmNotes(
                             if (journal) {
                                 val reply = replies[n.id]?.let { r -> session?.nameOf(r.authorId) }
                                 ListRow(
-                                    journalExcerptWarm(n),
-                                    sub = listOfNotNull(
+                                    listOfNotNull(
                                         journalDayWarm(n.createdAt),
                                         n.mood?.let { m -> moods.firstOrNull { it.first == m }?.second?.lowercase() },
                                         author,
                                         reply?.takeIf { it.isNotBlank() }?.let { "$it replied" },
                                     ).joinToString(" · "),
-                                    lead = if (n.visibility == NoteVisibility.Private) ({ Icon(Icons.Outlined.Lock, "Private", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.outline) }) else null,
+                                    sub = journalExcerptWarm(n).let { if (it.length > 140) it.take(140).trimEnd() + "…" else it },
+                                    trailing = if (n.visibility == NoteVisibility.Private) ({ Icon(Icons.Outlined.Lock, "Private", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.outline) }) else null,
+                                    chevron = true,
                                     onClick = { onOpen(n.id) },
                                 )
                             } else {
@@ -156,7 +164,7 @@ internal fun WarmNotes(
         }
     }
 
-    if (chart) Panel("Mood", { chart = false }) { app.obey.ui.common.MoodCard(Modifier) }
+    if (chart) WarmMoodPanel { chart = false }
 }
 
 /** "Tue, Nov 24" in the reader's time zone. */
@@ -170,3 +178,75 @@ private fun journalExcerptWarm(n: Note): String = n.bodyMd.lineSequence()
     .joinToString(" ")
     .take(200)
     .ifBlank { n.title.ifBlank { "Untitled" } }
+
+private val MOOD_RANGES = listOf(30 to "Month", 90 to "3 months", 365 to "Year")
+
+/** Mood over time (board 083): a line per person, a key, and two figures: the usual mood and the low days. Same as the web. */
+@androidx.compose.runtime.Composable
+private fun WarmMoodPanel(vm: app.obey.ui.common.MoodViewModel = androidx.hilt.navigation.compose.hiltViewModel(key = "moods-warm"), onDismiss: () -> Unit) {
+    var range by rememberSaveable { mutableStateOf(30) }
+    androidx.compose.runtime.LaunchedEffect(range) { vm.load(range) }
+    val entries by vm.entries.collectAsStateWithLifecycle()
+    val shown by vm.days.collectAsStateWithLifecycle()
+    val session = vm.session
+    val c = MaterialTheme.colorScheme
+    val dark = c.surface.luminance() < 0.5f
+    val all = entries?.takeIf { shown == range }
+    val people = all.orEmpty().map { it.userId }.distinct()
+    val members = session?.relationship?.members.orEmpty()
+    fun isSub(id: String) = members.firstOrNull { it.userId == id }?.role == app.obey.api.Role.Submissive
+    val hasSub = people.any(::isSub)
+    fun color(id: String, i: Int) = if (isSub(id) || (!hasSub && i == 0)) c.primary else if (dark) app.obey.ui.theme.WarmPlanDomDark else app.obey.ui.theme.WarmPlanDom
+    Panel("Mood", onDismiss) {
+        Chips(range, MOOD_RANGES) { range = it }
+        when {
+            all == null -> LoadingBox()
+            all.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.ShowChart, "No moods in this stretch")
+            else -> {
+                val end = System.currentTimeMillis()
+                val start = end - range * 86_400_000L
+                androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.fillMaxWidth().height(160.dp)) {
+                    val w = size.width
+                    val h = size.height
+                    fun x(iso: String) = 4f + ((app.obey.ui.common.parseInstant(iso).toEpochMilli() - start).toFloat() / (end - start)) * (w - 8f)
+                    fun y(m: Int) = 8f + ((5 - m) / 4f) * (h - 16f)
+                    people.forEachIndexed { i, id ->
+                        val pts = all.filter { it.userId == id }.sortedBy { it.at }
+                        val col = color(id, i)
+                        if (pts.size == 1) {
+                            drawCircle(col, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(x(pts[0].at), y(pts[0].mood)), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+                        } else {
+                            val path = androidx.compose.ui.graphics.Path()
+                            pts.forEachIndexed { j, p -> if (j == 0) path.moveTo(x(p.at), y(p.mood)) else path.lineTo(x(p.at), y(p.mood)) }
+                            drawPath(path, col, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                        }
+                    }
+                }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+                    people.forEachIndexed { i, id ->
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(10.dp).clip(MaterialTheme.shapes.extraSmall).background(color(id, i)))
+                            Text(if (id == session?.userId) "You" else session?.nameOf(id).orEmpty(), style = app.obey.ui.kit.KitType.meta, color = c.outline)
+                        }
+                    }
+                }
+                val counts = IntArray(5).also { a -> all.forEach { a[(it.mood - 1).coerceIn(0, 4)]++ } }
+                val usual = app.obey.ui.common.MOOD_LABELS[counts.indices.maxBy { counts[it] }].lowercase()
+                val zone = java.time.ZoneId.systemDefault()
+                val lowDays = all.filter { it.mood <= 2 }.map { it.userId + ":" + app.obey.ui.common.parseInstant(it.at).atZone(zone).toLocalDate() }.toSet().size
+                androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                    listOf(usual to "most days", "$lowDays" to "low days").forEach { (v, l) ->
+                        Box(Modifier.weight(1f)) {
+                            app.obey.ui.kit.Rows(inset = false) {
+                                androidx.compose.foundation.layout.Column(Modifier.padding(vertical = 16.dp)) {
+                                    Text(v, style = app.obey.ui.kit.KitType.panelTitle, color = c.onSurface)
+                                    Text(l, style = app.obey.ui.kit.KitType.rowSub, color = c.outline)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
