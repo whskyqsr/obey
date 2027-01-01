@@ -6,12 +6,15 @@ Robolectric and Roborazzi, signed in as the seeded Sam (Dominant) or Kitten (sub
 instead of the emulator's ~25. Use it for layout checks: Warm and Classic, every page and panel.
 
 Keep the emulator for what Robolectric can't draw: notifications, widgets, the map (MapLibre is native code), the
-phone's own unlock prompt, and anything that needs a real device.
+phone's own unlock prompt, and anything that needs a real device. Screens here have no status bar, so the page starts
+at the very top; boards show one.
 
 ## Running it
 
 1. Edit `plan.txt` on your branch (see below) and push. A push to a `claude/` branch that changes this folder starts
-   the workflow; otherwise start it by hand from the Actions tab (Run workflow, pick the branch).
+   the workflow. To run it again without changing the plan:
+   `gh api -X POST repos/whskyqsr/obey/actions/workflows/android-screens.yml/dispatches -f ref=<branch>`
+   (or Actions tab > Android screens > Run workflow).
 2. Screens come back as the `android-screens` artifact. Where artifact downloads are blocked, read them from the log:
    `gh api repos/whskyqsr/obey/actions/jobs/<job id>/logs > log.txt; python3 apps/android/shots/fetch.py log.txt out/`
 
