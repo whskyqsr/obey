@@ -5,6 +5,8 @@ import { errorMessage } from "../api/client";
 import type { HistoryEntry, Occurrence } from "../api/types";
 import { fmtDate, fmtDateTime } from "../lib/dates";
 import { useRel } from "../lib/relationship";
+import { isWarm } from "../lib/design";
+import { TaskHistoryList } from "../screens/TaskHistoryList";
 import { Button, Checkbox, cx, Dialog, ErrorBox, Loading, SegmentedButtons, TextArea, TextField, useSnackbar } from "./ui";
 
 /**
@@ -40,7 +42,15 @@ export function TaskHistory({ taskId }: { taskId: string }) {
       {history.isLoading && <Loading />}
       {history.error && <ErrorBox error={history.error} onRetry={() => history.refetch()} />}
       {history.data && entries.length === 0 && <p className="text-body-large text-on-surface-variant">Nothing yet.</p>}
-      {entries.length > 0 && (
+      {isWarm && entries.length > 0 && (
+        <TaskHistoryList
+          entries={entries}
+          canEdit={isDom}
+          onOpen={setEditing}
+          more={history.hasNextPage ? { busy: history.isFetchingNextPage, load: () => void history.fetchNextPage() } : undefined}
+        />
+      )}
+      {!isWarm && entries.length > 0 && (
         <ul className="flex flex-col divide-y divide-outline-variant">
           {entries.map((h) => {
             const s = LABEL[h.status];
@@ -77,7 +87,7 @@ export function TaskHistory({ taskId }: { taskId: string }) {
           })}
         </ul>
       )}
-      {history.hasNextPage && (
+      {!isWarm && history.hasNextPage && (
         <Button variant="text" className="mt-2 -ml-3" busy={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
           Show older
         </Button>
