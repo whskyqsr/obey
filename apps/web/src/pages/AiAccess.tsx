@@ -1,14 +1,5 @@
-import { useNavigate } from "@tanstack/react-router";
-import { isWarm } from "../lib/design";
-import { useAiAccess, useDisconnectAiApp, useSetAiAccess } from "../api/hooks";
-import { errorMessage } from "../api/client";
-import type { AiAccess, Relationship } from "../api/types";
-import { Icon, SubHeader, Switch, cx, useSnackbar } from "../components/ui";
+import type { Relationship } from "../api/types";
 import { API_URL } from "../env";
-import { ago, fmtDate, fmtTime, localDateOf, today } from "../lib/dates";
-import { useRel } from "../lib/relationship";
-import { useBack } from "../lib/useBack";
-import { Group, Label, Row, useDynamicTitle } from "./Dynamic";
 
 import { AiAccessScreen } from "../screens/AiAccessScreen";
 
@@ -69,19 +60,6 @@ const DID: Record<string, string> = {
 };
 export const didWords = (tool: string) => DID[tool] ?? tool.replaceAll("_", " ");
 
-/** An AI app's mark. Every app gets the plain sparkle for now; real marks for known apps come from their brand kits. */
-export function AppMark({ size = 40, className }: { kind?: AiAccess["apps"][number]["kind"]; size?: number; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cx("inline-flex shrink-0 items-center justify-center rounded-[22%] bg-surface-container-high text-on-surface", className)}
-      style={{ width: size, height: size }}
-    >
-      <Icon name="auto_awesome" size={Math.round(size * 0.55)} />
-    </span>
-  );
-}
-
 /** "Waiting on Kitten", "On", "Off": the AI access row's state on Your dynamic. */
 export function aiAccessState(rel: Relationship, myId: string): string {
   const me = rel.members.find((m) => m.userId === myId);
@@ -90,121 +68,6 @@ export function aiAccessState(rel: Relationship, myId: string): string {
   return waiting.length === 0 ? "On" : `Waiting on ${waiting.map((m) => m.displayName).join(", ")}`;
 }
 
-const when = (iso: string) => (localDateOf(new Date(iso)) === today() ? fmtTime(iso) : fmtDate(localDateOf(new Date(iso))));
-
 export function AiAccessPage() {
-  return isWarm ? <AiAccessScreen /> : <LettersAiAccessPage />;
-}
-
-function LettersAiAccessPage() {
-  const { rel, me, memberName } = useRel();
-  const navigate = useNavigate();
-  const snack = useSnackbar();
-  const back = useBack(() => navigate({ to: "/dynamic" }));
-  const title = useDynamicTitle();
-  const q = useAiAccess(rel.id);
-  const set = useSetAiAccess(rel.id);
-  const disconnect = useDisconnectAiApp(rel.id);
-  const data = q.data;
-  const mine = data?.members.find((m) => m.userId === me.user.id)?.allowed ?? rel.members.find((m) => m.userId === me.user.id)?.aiAccess ?? false;
-  const others = rel.members.filter((m) => m.userId !== me.user.id);
-  const ended = rel.endedAt !== null;
-  const allowedBy = (id: string) => data?.members.find((m) => m.userId === id)?.allowed ?? false;
-  const who = (id: string) => (id === me.user.id ? me.user.displayName : memberName(id));
-  const calls = (data?.calls ?? []).filter((c) => c.ok);
-
-  return (
-    <div className="flex flex-col pb-10">
-      <div className={cx("w-full", !isWarm && "mx-auto max-w-2xl")}><SubHeader title="AI access" back="Your dynamic" onBack={back} /></div>
-      <div className={cx("w-full px-4 md:px-6", !isWarm && "mx-auto max-w-2xl")}>
-        <Group>
-          <div className="py-1.5">
-            <Switch
-              label="Allow for me"
-              checked={mine}
-              onChange={(v) => {
-                if (v && ended) return;
-                set.mutate(v, { onError: (e) => snack(errorMessage(e)) });
-              }}
-            />
-          </div>
-          {others.map((m) => (
-            <Row
-              key={m.userId}
-              headline={m.displayName}
-              trailing={<span className="shrink-0 text-body-medium text-on-surface-variant">{allowedBy(m.userId) ? "Allowed" : "Not yet"}</span>}
-            />
-          ))}
-        </Group>
-        {data && !data.reachable && (
-          <p className="pt-4 text-body-medium text-on-surface-variant">
-            AI apps reach {title} only once {others.length > 1 ? "all" : others.length === 1 ? "both" : "you"} of you allow it, and only what each of you can see here.
-          </p>
-        )}
-
-        {data && data.apps.length > 0 && (
-          <>
-            <Label>Connected apps</Label>
-            <Group>
-              {data.apps.map((a) => (
-                <Row
-                  key={a.id}
-                  leading={<AppMark kind={a.kind} />}
-                  headline={a.app}
-                  supporting={`${who(a.userId)} · ${a.lastUsedAt ? `used ${ago(a.lastUsedAt)}` : `connected ${ago(a.connectedAt)}`}`}
-                  trailing={
-                    a.userId === me.user.id && (
-                      <button
-                        type="button"
-                        className="state-layer shrink-0 rounded-full px-2 py-1 text-label-large text-primary"
-                        onClick={() => disconnect.mutate(a.id, { onSuccess: () => snack(`${a.app} disconnected`), onError: (e) => snack(errorMessage(e)) })}
-                      >
-                        Disconnect
-                      </button>
-                    )
-                  }
-                />
-              ))}
-            </Group>
-          </>
-        )}
-
-        {!ended && (
-          <Group>
-            <Row
-              headline={<span className="text-body-medium text-on-surface-variant">Address for AI apps</span>}
-              supporting={<span className="text-body-large text-on-surface">{MCP_URL.replace(/^https?:\/\//, "")}</span>}
-              trailing={
-                <button
-                  type="button"
-                  className="state-layer shrink-0 rounded-full px-2 py-1 text-label-large text-primary"
-                  onClick={() => void navigator.clipboard?.writeText(MCP_URL).then(() => snack("Address copied"))}
-                >
-                  Copy
-                </button>
-              }
-            />
-          </Group>
-        )}
-
-        {data?.reachable && calls.length > 0 && (
-          <>
-            <Label>Last 30 days</Label>
-            <Group>
-              {calls.map((c, i) => (
-                <div key={i} className="flex items-center gap-3 py-3">
-                  <AppMark kind={c.kind} size={22} />
-                  <span className="min-w-0 flex-1 text-body-large text-on-surface">
-                    {who(c.userId)} {didWords(c.tool)}
-                  </span>
-                  <span className="shrink-0 text-body-medium text-on-surface-variant">{when(c.at)}</span>
-                </div>
-              ))}
-            </Group>
-          </>
-        )}
-
-      </div>
-    </div>
-  );
+  return <AiAccessScreen />;
 }
