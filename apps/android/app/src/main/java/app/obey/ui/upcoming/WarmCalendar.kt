@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -118,9 +119,9 @@ internal fun LazyListScope.warmWeek(
                     .padding(start = inset + 4.dp, top = 12.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (folded) Row(Modifier.width(56.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(day.format(WEEKDAY).uppercase(), style = KitType.meta.copy(fontWeight = FontWeight.SemiBold), color = c.outline)
-                    Text("${day.dayOfMonth}", style = KitType.row.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface)
+                if (folded) Row(Modifier.widthIn(min = 56.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(day.format(WEEKDAY).uppercase(), style = KitType.meta.copy(fontWeight = FontWeight.SemiBold), color = c.outline, maxLines = 1, softWrap = false)
+                    Text("${day.dayOfMonth}", style = KitType.row.copy(fontWeight = FontWeight.SemiBold), color = c.onSurface, maxLines = 1, softWrap = false)
                 } else Column(Modifier.width(36.dp)) {
                     Text(day.format(WEEKDAY).uppercase(), style = KitType.meta.copy(fontWeight = FontWeight.SemiBold), color = if (isToday) c.primary else c.outline)
                     Text("${day.dayOfMonth}", style = KitType.panelTitle, color = if (isToday) c.primary else c.onSurface)
