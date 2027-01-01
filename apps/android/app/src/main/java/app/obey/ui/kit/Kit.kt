@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Remove
@@ -589,7 +590,7 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, sub:
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -598,7 +599,9 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)),
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            Row(Modifier.fillMaxWidth().padding(start = PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else PageGutter, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // A step inside the panel (Join or start another, then Join) goes back to the one before.
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text(title, style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
             }
@@ -639,4 +642,39 @@ fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () 
             ) { Text(action) }
         },
     )
+}
+
+/**
+ * How many columns a row of action tiles gets: up to five share one row, six or more split into even rows (6 as 3 + 3,
+ * 7 as 4 + 3, 8 as 4 + 4), so no tile is ever left alone on a row. The web's `tileColumns` is the same rule.
+ */
+fun tileColumns(n: Int): Int = if (n <= 5) n.coerceAtLeast(1) else (n + 1) / 2
+
+/**
+ * A panel's action tiles (board 014): equal tiles in one row, or even rows when there are more than five. When a label
+ * wouldn't fit five across (large text, a narrow phone), it splits evenly instead (5 as 3 + 2), never cutting a word.
+ */
+@Composable
+fun TileGrid(labels: List<String>, labelStyle: androidx.compose.ui.text.TextStyle, tile: @Composable (index: Int, modifier: Modifier) -> Unit) {
+    val n = labels.size
+    if (n == 0) return
+    val gap = 6.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        var cols = tileColumns(n)
+        if (n in 4..5) {
+            val room = with(density) { ((maxWidth - gap * (n - 1)) / n).toPx() } - with(density) { 6.dp.toPx() }
+            val widest = labels.maxOf { measurer.measure(it, labelStyle, maxLines = 1, softWrap = false).size.width }
+            if (widest > room) cols = (n + 1) / 2
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            (0 until n).chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { i -> tile(i, Modifier.weight(1f)) }
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
 }

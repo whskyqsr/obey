@@ -139,18 +139,11 @@ internal fun WarmOccurrenceRow(
                 // Board 012: a counted task adds one from its row.
                 o.isCounted && actions.onCount != null && o.status == OccurrenceStatus.Pending -> PlusOne(o.title, actions.onCount)
                 dense && !o.isStaying -> Text(formatTime(o.dueAt), style = KitType.rowSub, color = c.outline)
-                dueToday && !o.isStaying && !o.isCounted && formatTime(o.dueAt) != "All day" -> Text(
-                    parseInstant(o.dueAt).local().toLocalTime().format(SHORT_TIME),
-                    style = KitType.rowSub.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (missed && o.status != OccurrenceStatus.Completed) c.error else c.onSurfaceVariant,
-                )
                 else -> Unit
             }
         },
     )
 }
-
-private val SHORT_TIME = java.time.format.DateTimeFormatter.ofPattern("h:mm")
 
 /** Board 012's "5/8" box in the tick box's place: a tap adds one, holding changes the count. */
 @OptIn(ExperimentalFoundationApi::class)

@@ -206,7 +206,7 @@ export function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
                 key={r.id}
                 lead={<DynamicMark rel={r} size={32} />}
                 title={relTitle(r, me.user.id)}
-                sub={r.endedAt ? "Ended" : r.members.length === 1 ? "On your own" : self ? ROLE_LABEL[self.role] : undefined}
+                sub={r.endedAt ? "Ended" : r.members.length === 1 ? "On your own" : self ? `You're the ${ROLE_LABEL[self.role]}` : undefined}
                 trailing={r.id === rel.id ? <Icon name="check" size={20} className="text-primary" /> : <span />}
                 onClick={() => {
                   if (r.id === rel.id) return go("/dynamic");

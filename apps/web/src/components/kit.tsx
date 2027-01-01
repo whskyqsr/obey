@@ -6,7 +6,7 @@
  *
  * Changes to this file go through the build thread (design/WARM.md, "Who edits what").
  */
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { Children, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { Diamond, Icon, IconButton, Spinner, cx } from "./ui";
 import { warmLook } from "../lib/design";
@@ -111,6 +111,46 @@ export function Group({
       )}
       {children}
     </section>
+  );
+}
+
+/**
+ * How many columns a row of action tiles gets: up to five share one row, six or more split into even rows (6 as 3 + 3,
+ * 7 as 4 + 3, 8 as 4 + 4), so no tile is ever left alone on a row. Android's `tileColumns` is the same rule.
+ */
+export function tileColumns(n: number): number {
+  return n <= 5 ? Math.max(n, 1) : Math.ceil(n / 2);
+}
+
+const TILE_COLS = ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"];
+
+/** A panel's action tiles (board 014): one row of equal tiles, or even rows when there are more than five. Put each label in a `data-tile-label` span. */
+export function TileGrid({ children }: { children: ReactNode }) {
+  const n = Children.toArray(children).filter(Boolean).length;
+  // With large text or a very narrow screen a label may not fit five across; then it splits evenly (5 as 3 + 2)
+  // rather than cutting or breaking a word.
+  const ref = useRef<HTMLDivElement>(null);
+  const [split, setSplit] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || n < 4 || n > 5) return;
+    const check = () => {
+      // The room each tile would have five across, against each label's own width (labels never wrap).
+      const room = (el.clientWidth - (parseFloat(getComputedStyle(el).columnGap) || 0) * (n - 1)) / n;
+      const widest = Math.max(...[...el.querySelectorAll<HTMLElement>("[data-tile-label]")].map((l) => l.offsetWidth));
+      setSplit(widest > room - 2); // 2: the tile's border
+    };
+    check();
+    document.fonts?.ready.then(check);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [n]);
+  const cols = split && n <= 5 ? Math.ceil(n / 2) : tileColumns(n);
+  return (
+    <div ref={ref} className={cx("grid gap-1 md:gap-2", TILE_COLS[cols])}>
+      {children}
+    </div>
   );
 }
 
