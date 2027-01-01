@@ -66,7 +66,7 @@ function Key() {
 
 async function saveImage(rows: LimitRow[], names: string[], snack: (m: string) => void) {
   try {
-    const blob = await chartImage(rows, names);
+    const blob = await chartImage(rows, names, true);
     const file = new File([blob], "limits.png", { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "Limits" });
     const a = document.createElement("a");
