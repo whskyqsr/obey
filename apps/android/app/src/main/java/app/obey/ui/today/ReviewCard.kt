@@ -82,7 +82,7 @@ private fun missedWhen(o: Occurrence): String {
     val day = when (due.toLocalDate()) {
         today -> null
         today.minusDays(1) -> "yesterday"
-        else -> due.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM"))
+        else -> due.format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d"))
     }
     val allDay = due.hour == 23 && due.minute == 59
     return when {

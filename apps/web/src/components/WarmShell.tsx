@@ -72,8 +72,13 @@ function isActive(pathname: string, to: string) {
 const UNDER_MORE = ["/protocols", "/rule-log", "/dynamic", "/settings", "/places", "/curfew", "/aftercare", "/limits/edit", "/kits/new"];
 
 /** The tab a page belongs to, and whether it's the tab's own page (no back arrow) or one opened from it. */
-function placeOf(pathname: string, sections: WarmDest[], points: boolean): { tab: WarmDest; top: boolean } | null {
+function placeOf(pathname: string, sections: WarmDest[], points: boolean, filler?: WarmDest): { tab: WarmDest; top: boolean } | null {
   if (pathname === "/") return { tab: W_TODAY, top: true };
+  if (filler && pathname === filler.to) return { tab: filler, top: true };
+  if (filler && pathname.startsWith(filler.to + "/")) return { tab: filler, top: false };
+  // Rules' own other views (the Protocols toggle, the rule log) stay under Rules when it holds the spot.
+  if (filler?.to === "/rules" && (pathname === "/protocols" || pathname === "/rule-log")) return { tab: filler, top: pathname === "/protocols" };
+  if (filler?.to === "/rules" && pathname.startsWith("/protocols/")) return { tab: filler, top: false };
   if (pathname === W_CALENDAR.to) return { tab: W_CALENDAR, top: true };
   if (pathname === W_MORE.to) return { tab: W_MORE, top: true };
   if (points && pathname === W_REWARDS.to) return { tab: W_REWARDS, top: true };
@@ -217,7 +222,10 @@ export function WarmShell() {
   const { rel, self, solo, features, closePast } = useRel();
   const todayBadge = useNeedsYou().count;
   const sections = useWarmSections();
-  const place = placeOf(pathname, sections, !!features.points);
+  // With Rewards switched off, the phone bar's fourth spot goes to the first section that's on (Jake, Jan 1 2027), so the
+  // bar always has five buttons counting +. All tasks is skipped: Calendar already leads to it.
+  const filler = features.points ? undefined : (sections.find((d) => d.to !== "/tasks") ?? MORE_SECTIONS.find((d) => d.to === "/notes"));
+  const place = placeOf(pathname, sections, !!features.points, filler);
   const [newOpen, setNewOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -243,6 +251,7 @@ export function WarmShell() {
   );
   const canAdd = !rel.endedAt;
   const tabs = [W_TODAY, W_CALENDAR, ...(features.points ? [W_REWARDS] : []), W_MORE];
+  const phoneTabs = [W_TODAY, W_CALENDAR, features.points ? W_REWARDS : filler!, W_MORE];
 
   return (
     <MenuContext.Provider value={menu}>
@@ -307,14 +316,14 @@ export function WarmShell() {
         </main>
         <TaskFormDrawer onNew={() => setNewOpen(true)} />
 
-        {/* Phone tab bar: Today, Calendar, +, Rewards, More */}
+        {/* Phone tab bar: Today, Calendar, +, Rewards (or the first section that's on), More */}
         <nav
           className={cx(
             "fixed inset-x-0 bottom-0 z-30 flex h-[calc(76px+env(safe-area-inset-bottom))] items-start justify-around border-t border-outline-variant bg-surface-container-lowest px-2 pt-2 pb-[env(safe-area-inset-bottom)] md:hidden",
             !place && "hidden",
           )}
         >
-          {tabs.slice(0, 2).map((d) => (
+          {phoneTabs.slice(0, 2).map((d) => (
             <Tab key={d.to} d={d} active={home === d} badge={d === W_TODAY ? todayBadge : 0} />
           ))}
           {canAdd && (
@@ -328,7 +337,7 @@ export function WarmShell() {
               <Icon name="add" size={26} />
             </button>
           )}
-          {tabs.slice(2).map((d) => (
+          {phoneTabs.slice(2).map((d) => (
             <Tab key={d.to} d={d} active={home === d} />
           ))}
         </nav>

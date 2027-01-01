@@ -5,5 +5,5 @@ cd "$(dirname "$0")"
 REL=$(bash seed-tasks.sh | tail -1)
 export REL
 bash seed-rewards.sh
-for f in seed2 seed-limits seed-agree seed-scenes seed-chastity; do python3 $f.py "$REL" || echo "seed $f failed"; done
+for f in seed2 seed-limits seed-agree seed-scenes seed-chastity seed-plans; do python3 $f.py "$REL" || echo "seed $f failed"; done
 echo "seeded $REL"

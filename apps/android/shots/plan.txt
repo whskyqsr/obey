@@ -13,3 +13,9 @@ tap Notes
 shot sub-notes
 user sub classic
 shot sub-today-classic
+# The month view with plans (seed-plans.py)
+user dom
+tap Calendar
+tap Show the month
+wait 2
+shot dom-month

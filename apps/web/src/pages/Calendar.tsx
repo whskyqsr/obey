@@ -253,6 +253,10 @@ export function CalendarPage() {
                         <span className="flex h-[5px] items-center">{state === "owed" && !on && <span className="size-[5px] rounded-full bg-error" />}</span>
                         {monthLanes.rows.map((lane, i) => {
                           const e = lane.find((x) => eventOn(x, d));
+                          // A short plan takes the first lane the long ones leave free, so its week keeps its height.
+                          const free = monthLanes.rows.findIndex((r) => !r.some((x) => eventOn(x, d)));
+                          const short = monthLanes.short(d);
+                          if (!e && short && i === free) return <span key={i} className={cx("h-[3px] w-4 rounded-full", planTone(short, rel).dot)} />;
                           if (!e) return <span key={i} className="h-[3px]" />;
                           const first = localDateOf(new Date(e.startsAt)) >= d;
                           const last = localDateOf(new Date(new Date(e.endsAt).getTime() - 1)) <= d;
@@ -264,7 +268,9 @@ export function CalendarPage() {
                             />
                           );
                         })}
-                        {monthLanes.short(d) && <span className={cx("h-[3px] w-4 rounded-full", planTone(monthLanes.short(d)!, rel).dot)} />}
+                        {monthLanes.short(d) && monthLanes.rows.every((r) => r.some((x) => eventOn(x, d))) && (
+                          <span className={cx("h-[3px] w-4 rounded-full", planTone(monthLanes.short(d)!, rel).dot)} />
+                        )}
                       </span>
                     ) : (
                       <span className="flex h-2 items-center gap-1.5">
