@@ -16,6 +16,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.obey.MainActivity
 import app.obey.data.SettingsStore
+import app.obey.push.PendingNav
 import app.obey.ui.theme.Design
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -53,7 +54,7 @@ class ScreenShots(private val name: String, private val steps: List<String>) {
         val classic = look == "classic"
         app.getSharedPreferences("design", Context.MODE_PRIVATE).edit().putBoolean("classic", classic).commit()
         Design.load(app)
-        app.obey.push.PendingNav.target.value = null
+        PendingNav.target.value = null
         runBlocking { SettingsStore(app).setDevUserId(USERS[who] ?: error("Unknown user $who (dom or sub)")) }
         scenario = ActivityScenario.launch(MainActivity::class.java)
         settle(4000)
