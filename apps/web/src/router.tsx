@@ -3,12 +3,12 @@ import { importPage } from "./lib/staleBuild";
 import { createRootRoute, createRoute, createRouter, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { AppShell } from "./components/AppShell";
 import { WarmShell } from "./components/WarmShell";
-import { isWarm, warmLook } from "./lib/design";
+import { warmLook } from "./lib/design";
 import { MorePage } from "./pages/More";
 import type { Features } from "./api/types";
-import { BackLink, Button, Empty, ErrorBox, Loading, PageHeader } from "./components/ui";
+import { BackLink, Button, Empty, ErrorBox, Loading } from "./components/ui";
 import { linkedRel, useRel } from "./lib/relationship";
-import { startWelcome, useWelcome } from "./lib/welcome";
+import { useWelcome } from "./lib/welcome";
 import { CalendarPage } from "./pages/Calendar";
 import { ConsequencesPage } from "./pages/Consequences";
 import { DynamicPage, PeoplePage, HowItWorksPage } from "./pages/Dynamic";
@@ -16,7 +16,6 @@ import { AiAccessPage } from "./pages/AiAccess";
 import { MoodChartScreen, MoodSettingsScreen } from "./screens/MoodCheckinScreen";
 import { AdminReportsPage } from "./pages/AdminReports";
 import { NoteRoutePage, NotesPage } from "./pages/Notes";
-import { Onboarding } from "./pages/Onboarding";
 import { AddDynamicScreen } from "./screens/SetupCard";
 import { RewardsPage } from "./pages/Rewards";
 import { ProtocolsPage } from "./pages/Protocols";
@@ -271,27 +270,7 @@ const sceneRoute = createRoute({
 });
 
 function OnboardingRoute() {
-  return isWarm ? <AddDynamicScreen /> : <LettersOnboardingRoute />;
-}
-
-function LettersOnboardingRoute() {
-  const navigate = useNavigate();
-  const { select } = useRel();
-  return (
-    <>
-      <PageHeader title="Add a relationship" subtitle="Start a new dynamic or join one with an invite code." />
-      <div className="max-w-md px-4 md:px-6">
-        <Onboarding
-          embedded
-          onDone={(id) => {
-            select(id);
-            startWelcome(id);
-            void navigate({ to: "/" });
-          }}
-        />
-      </div>
-    </>
-  );
+  return <AddDynamicScreen />;
 }
 
 const routeTree = rootRoute.addChildren([
@@ -299,7 +278,7 @@ const routeTree = rootRoute.addChildren([
   page("/calendar", CalendarPage),
   page("/us", UsPage),
   // Round 3's More tab; the live design still uses Us.
-  page("/more", () => (isWarm ? <MorePage /> : <UsPage />)),
+  page("/more", () => (<MorePage />)),
   page("/tasks", TasksPage),
   taskRoute,
   taskEditRoute,
@@ -337,9 +316,9 @@ const routeTree = rootRoute.addChildren([
   page("/dynamic/people", PeoplePage),
   page("/dynamic/how", HowItWorksPage),
   page("/dynamic/ai", AiAccessPage),
-  page("/dynamic/mood", () => (isWarm ? <MoodChartScreen /> : <DynamicPage />)),
-  page("/mood", () => (isWarm ? <MoodChartScreen /> : <DynamicPage />)),
-  page("/dynamic/checkins", () => (isWarm ? <MoodSettingsScreen /> : <DynamicPage />)),
+  page("/dynamic/mood", () => (<MoodChartScreen />)),
+  page("/mood", () => (<MoodChartScreen />)),
+  page("/dynamic/checkins", () => (<MoodSettingsScreen />)),
   page("/places", gated("location", PlacesPage)),
   page("/location", gated("location", LocationPage)),
   page("/curfew", gated("location", CurfewPage)),
