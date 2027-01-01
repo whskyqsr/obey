@@ -326,7 +326,15 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     // The navigation follows the look: Classic keeps Today / Week / Us around the round 3 pages.
     val warm = app.obey.ui.theme.Design.warmLook
     val sections = remember(features) { if (warm) warmSections(features) else sections(features) }
-    val tabs = if (warm) listOfNotNull(TodayTab, CalendarTab, RewardsTab.takeIf { features.points }, MoreTab) else listOf(TodayTab, WeekTab, UsTab)
+    // With Rewards switched off, its spot goes to the first section that's on (Jake, Jan 1 2027), so the bar always has
+    // five buttons counting +. All tasks is skipped: Calendar already leads to it. Rules keeps its Protocols view.
+    val filler = remember(sections, features.points) {
+        if (features.points || !warm) null
+        else sections.firstOrNull { it.route != TaskListRoute }?.let { f ->
+            if (f.route == RulesRoute) TopLevel(RulesRoute, f.label, f.icon) { it.hasRoute<RulesRoute>() || it.hasRoute<ProtocolsRoute>() } else f
+        }
+    }
+    val tabs = if (warm) listOfNotNull(TodayTab, CalendarTab, if (features.points) RewardsTab else filler, MoreTab) else listOf(TodayTab, WeekTab, UsTab)
     // The tab a section page belongs to when nothing behind it says otherwise: Us, or in round 3 More (Rewards for Consequences).
     val onConsequences = destination?.hierarchy?.any { it.hasRoute<ConsequencesRoute>() } == true
     val listTab = if (!warm) UsTab else if (onConsequences && features.points) RewardsTab else MoreTab
@@ -391,7 +399,7 @@ private fun MainScaffold(session: Session, settingsVm: SettingsViewModel = hiltV
     // On a page under Us, the tab it was reached from stays marked: Week for All tasks opened from Week.
     val prev = remember(entry) { nav.previousBackStackEntry?.destination }
     val homeTab = if (!onSection) null else prev?.let { p -> tabs.firstOrNull { t -> p.hierarchy.any(t.matches) } } ?: listTab
-    fun marked(t: TopLevel) = selected(t) || (onSection && t === homeTab)
+    fun marked(t: TopLevel) = selected(t) || (onSection && !onTab && t === homeTab)
     // Tapping the marked tab from a page under it goes back to that tab (Week from All tasks), not to the saved page.
     fun tab(t: TopLevel) {
         when {
