@@ -68,6 +68,7 @@ import app.obey.ui.kit.ListRow
 import app.obey.ui.kit.PageGutter
 import app.obey.ui.kit.Panel
 import app.obey.ui.kit.PrimaryButton
+import app.obey.ui.kit.RowDivider
 import app.obey.ui.kit.Rows
 import app.obey.ui.kit.TextAction
 import app.obey.ui.kit.TextInput
@@ -134,15 +135,16 @@ fun WarmKitsScreen(onAdded: (ApplyKitResult) -> Unit, onOpenKit: (String) -> Uni
             is Load.Failed -> ErrorBox(s.message, vm::refresh)
             is Load.Ready -> {
                 Group("Starter kits") {
-                    Rows { usable(s.value).forEach { k -> ListRow(k.title, warmCounts(k.items), onClick = { open = k }) } }
+                    usable(s.value).forEachIndexed { i, k ->
+                        if (i > 0) RowDivider()
+                        ListRow(k.title, warmCounts(k.items), onClick = { open = k })
+                    }
                 }
                 val own = (mine as? Load.Ready)?.value.orEmpty()
                 if (own.isNotEmpty()) {
                     Group("Yours") {
-                        Rows {
-                            own.forEach { k ->
-                                ListRow(k.title, listOfNotNull(warmCounts(k.items), if (k.shareCode != null) "shared" else null).joinToString(" · "), onClick = { onOpenKit(k.id) })
-                            }
+                        own.forEach { k ->
+                            ListRow(k.title, listOfNotNull(warmCounts(k.items), if (k.shareCode != null) "shared" else null).joinToString(" · "), onClick = { onOpenKit(k.id) })
                         }
                     }
                 }

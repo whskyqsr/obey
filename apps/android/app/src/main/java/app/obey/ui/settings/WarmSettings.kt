@@ -173,60 +173,52 @@ private fun MainPage(s: Session, vm: SettingsViewModel, onOpenDynamic: () -> Uni
     val partner = rel?.members?.firstOrNull { it.userId != s.userId }
 
     Group("You") {
-        Rows {
-            ListRow("Name and photo", trailing = { RowValue(user.displayName) }, chevron = true, onClick = { open("you") })
-            RowDivider()
-            ListRow("Your limits", trailing = limits?.takeIf { it.rated > 0 }?.let { l -> { RowValue("${l.rated} of ${l.items.size}") } }, chevron = true, onClick = onOpenLimits)
-            RowDivider()
-            ListRow("Email", trailing = { Text(user.email ?: "None", style = KitType.rowSub, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp)) }, chevron = true, onClick = { open("you") })
-        }
+        ListRow("Name and photo", trailing = { RowValue(user.displayName) }, chevron = true, onClick = { open("you") })
+        RowDivider()
+        ListRow("Your limits", trailing = limits?.takeIf { it.rated > 0 }?.let { l -> { RowValue("${l.rated} of ${l.items.size}") } }, chevron = true, onClick = onOpenLimits)
+        RowDivider()
+        ListRow("Email", trailing = { Text(user.email ?: "None", style = KitType.rowSub, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp)) }, chevron = true, onClick = { open("you") })
     }
     if (rel != null) Group(if (partner != null && !s.solo) "${partner.displayName} and you" else "Your dynamic") {
-        Rows {
-            ListRow("Your dynamic", trailing = { Text(dynamicTitle(rel, s.userId), style = KitType.rowSub, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) }, chevron = true, onClick = onOpenDynamic)
-            if (!rel.ended) {
-                RowDivider()
-                ListRow("Features", trailing = { RowValue("${featureRows.count { it.get(rel.features) }} on") }, chevron = true, onClick = { open("features") })
-                RowDivider()
-                ListRow("How it works", onClick = onOpenHow)
-            }
-            if (!s.solo) {
-                RowDivider()
-                val mine = rel.members.firstOrNull { it.userId == s.userId }?.aiAccess == true
-                val waiting = rel.members.filter { !it.aiAccess }
-                ListRow("AI access", trailing = { RowValue(if (!mine) "Off" else if (waiting.isEmpty()) "On" else "Waiting") }, chevron = true, onClick = { open("ai") })
-            }
+        ListRow("Your dynamic", trailing = { Text(dynamicTitle(rel, s.userId), style = KitType.rowSub, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp)) }, chevron = true, onClick = onOpenDynamic)
+        if (!rel.ended) {
             RowDivider()
-            ListRow("Switch dynamic", trailing = { RowValue(s.me.relationships.count { !it.ended }.toString()) }, chevron = true, onClick = { panel = "switch" })
-            if (s.past.isNotEmpty()) {
-                RowDivider()
-                ListRow("Past dynamics", trailing = { RowValue(s.past.size.toString()) }, chevron = true, onClick = { open("past") })
-            }
+            ListRow("Features", trailing = { RowValue("${featureRows.count { it.get(rel.features) }} on") }, chevron = true, onClick = { open("features") })
+            RowDivider()
+            ListRow("How it works", onClick = onOpenHow)
+        }
+        if (!s.solo) {
+            RowDivider()
+            val mine = rel.members.firstOrNull { it.userId == s.userId }?.aiAccess == true
+            val waiting = rel.members.filter { !it.aiAccess }
+            ListRow("AI access", trailing = { RowValue(if (!mine) "Off" else if (waiting.isEmpty()) "On" else "Waiting") }, chevron = true, onClick = { open("ai") })
+        }
+        RowDivider()
+        ListRow("Switch dynamic", trailing = { RowValue(s.me.relationships.count { !it.ended }.toString()) }, chevron = true, onClick = { panel = "switch" })
+        if (s.past.isNotEmpty()) {
+            RowDivider()
+            ListRow("Past dynamics", trailing = { RowValue(s.past.size.toString()) }, chevron = true, onClick = { open("past") })
         }
     }
     Group("Notifications") {
-        Rows {
-            val allowed = remember { NotificationManagerCompat.from(context).areNotificationsEnabled() }
-            val (heard, _) = notifyCount(user.mutedNotifications, rel?.features?.points == true)
-            ListRow("Notifications", trailing = { RowValue(if (allowed && heard > 0) "On" else "Off") }, chevron = true, onClick = { open("notifications") })
-            RowDivider()
-            ListRow("Quiet hours", trailing = { RowValue(user.quietHours?.let { quiet(it.start, it.end) } ?: "Off") }, chevron = true, onClick = { panel = "quiet" })
-        }
+        val allowed = remember { NotificationManagerCompat.from(context).areNotificationsEnabled() }
+        val (heard, _) = notifyCount(user.mutedNotifications, rel?.features?.points == true)
+        ListRow("Notifications", trailing = { RowValue(if (allowed && heard > 0) "On" else "Off") }, chevron = true, onClick = { open("notifications") })
+        RowDivider()
+        ListRow("Quiet hours", trailing = { RowValue(user.quietHours?.let { quiet(it.start, it.end) } ?: "Off") }, chevron = true, onClick = { panel = "quiet" })
     }
     Group("App") {
-        Rows {
-            ListRow("App lock", trailing = { RowValue(if (lockOn) "On" else "Off") }, chevron = true, onClick = { panel = "lock" })
-            RowDivider()
-            SwitchRow("Blur proof photos", checked = viewer?.revealProofs != true, onChange = { blur -> if (blur) proof.setReveal(false) else panel = "reveal" })
-            RowDivider()
-            ListRow("Disguise the app icon", trailing = { RowValue(stringResource(appIcon.label)) }, chevron = true, onClick = { panel = "icon" })
-            RowDivider()
-            SwitchRow("Names on widgets", checked = names && !lockOn, enabled = !lockOn, onChange = widgets::setNames)
-            RowDivider()
-            ListRow("Week starts on", trailing = { RowValue(if (s.weekStart == java.time.DayOfWeek.MONDAY) "Monday" else "Sunday") }, chevron = true, onClick = { panel = "week" })
-            RowDivider()
-            ListRow("Look", trailing = { RowValue("Warm") }, chevron = true, onClick = { panel = "look" })
-        }
+        ListRow("App lock", trailing = { RowValue(if (lockOn) "On" else "Off") }, chevron = true, onClick = { panel = "lock" })
+        RowDivider()
+        SwitchRow("Blur proof photos", checked = viewer?.revealProofs != true, onChange = { blur -> if (blur) proof.setReveal(false) else panel = "reveal" })
+        RowDivider()
+        ListRow("Disguise the app icon", trailing = { RowValue(stringResource(appIcon.label)) }, chevron = true, onClick = { panel = "icon" })
+        RowDivider()
+        SwitchRow("Names on widgets", checked = names && !lockOn, enabled = !lockOn, onChange = widgets::setNames)
+        RowDivider()
+        ListRow("Week starts on", trailing = { RowValue(if (s.weekStart == java.time.DayOfWeek.MONDAY) "Monday" else "Sunday") }, chevron = true, onClick = { panel = "week" })
+        RowDivider()
+        ListRow("Look", trailing = { RowValue("Warm") }, chevron = true, onClick = { panel = "look" })
     }
     Column(Modifier.padding(horizontal = PageGutter), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row { GhostButton("Sign out", onClick = vm::signOut) }
@@ -379,22 +371,20 @@ private fun YouPage(s: Session, vm: SettingsViewModel) {
         if (name.isNotBlank() && name.trim() != user.displayName) Row { PrimaryButton("Save", onClick = { vm.updateDisplayName(name) }, busy = busy) }
     }
     Group {
-        Rows {
-            ListRow("Email", trailing = { RowValue(user.email ?: "None") })
-            RowDivider()
-            ListRow(
-                "Signed in with",
-                trailing = {
-                    RowValue(
-                        when ((authState as? AuthState.Firebase)?.provider) {
-                            "password" -> "Email"
-                            "google.com" -> "Google"
-                            else -> if (authState is AuthState.Dev) "Dev sign-in" else "Google"
-                        },
-                    )
-                },
-            )
-        }
+        ListRow("Email", trailing = { RowValue(user.email ?: "None") })
+        RowDivider()
+        ListRow(
+            "Signed in with",
+            trailing = {
+                RowValue(
+                    when ((authState as? AuthState.Firebase)?.provider) {
+                        "password" -> "Email"
+                        "google.com" -> "Google"
+                        else -> if (authState is AuthState.Dev) "Dev sign-in" else "Google"
+                    },
+                )
+            },
+        )
     }
 }
 
@@ -406,22 +396,18 @@ private fun NotificationsPage(s: Session, vm: SettingsViewModel) {
     val partner = s.relationship?.members?.firstOrNull { it.userId != s.userId }?.displayName
     Box(Modifier.padding(horizontal = PageGutter).padding(bottom = 16.dp)) { PushTile() }
     Group {
-        SwitchRows {
-            SwitchRow(
-                partner?.let { "Show $it's words" } ?: "Show your partner's words",
-                checked = user.notifyDetails,
-                onChange = vm::setNotifyDetails,
-                sub = "Otherwise they say \"You have an update\"",
-                enabled = !busy,
-            )
-        }
+        SwitchRow(
+            partner?.let { "Show $it's words" } ?: "Show your partner's words",
+            checked = user.notifyDetails,
+            onChange = vm::setNotifyDetails,
+            sub = "Otherwise they say \"You have an update\"",
+            enabled = !busy,
+        )
     }
     Group("Send me") {
-        SwitchRows {
-            notifyTypes(s.relationship?.features?.points == true).forEachIndexed { i, (key, label) ->
-                if (i > 0) RowDivider()
-                SwitchRow(label, checked = key !in user.mutedNotifications, onChange = { vm.setNotificationType(key, it, user.mutedNotifications) }, enabled = !busy)
-            }
+        notifyTypes(s.relationship?.features?.points == true).forEachIndexed { i, (key, label) ->
+            if (i > 0) RowDivider()
+            SwitchRow(label, checked = key !in user.mutedNotifications, onChange = { vm.setNotificationType(key, it, user.mutedNotifications) }, enabled = !busy)
         }
     }
 }
@@ -487,11 +473,9 @@ private fun FeaturesPage(s: Session, vm: SettingsViewModel) {
     val busy by vm.busy.collectAsStateWithLifecycle()
     val canChange = s.canManage && !rel.ended
     Group {
-        SwitchRows {
-            featureRows.forEachIndexed { i, (label, _, get, set) ->
-                if (i > 0) RowDivider()
-                SwitchRow(label, checked = get(rel.features), enabled = canChange && !busy, onChange = { on -> vm.setFeatures(set(rel.features, on), if (on) "$label on" else "$label off") })
-            }
+        featureRows.forEachIndexed { i, (label, _, get, set) ->
+            if (i > 0) RowDivider()
+            SwitchRow(label, checked = get(rel.features), enabled = canChange && !busy, onChange = { on -> vm.setFeatures(set(rel.features, on), if (on) "$label on" else "$label off") })
         }
     }
 }
@@ -500,17 +484,15 @@ private fun FeaturesPage(s: Session, vm: SettingsViewModel) {
 @Composable
 private fun PastPage(s: Session, vm: SettingsViewModel, onOpened: () -> Unit) {
     Group {
-        Rows {
-            s.past.forEachIndexed { i, r ->
-                if (i > 0) RowDivider()
-                val who = r.members.firstOrNull { it.userId != s.userId }
-                ListRow(
-                    dynamicTitle(r, s.userId),
-                    sub = endedOn(r),
-                    lead = who?.let { { Avatar(it.userId, it.displayName, it.avatarVersion, vm::loadAvatar, size = 36.dp) } },
-                    onClick = { vm.selectRelationship(r.id); onOpened() },
-                )
-            }
+        s.past.forEachIndexed { i, r ->
+            if (i > 0) RowDivider()
+            val who = r.members.firstOrNull { it.userId != s.userId }
+            ListRow(
+                dynamicTitle(r, s.userId),
+                sub = endedOn(r),
+                lead = who?.let { { Avatar(it.userId, it.displayName, it.avatarVersion, vm::loadAvatar, size = 36.dp) } },
+                onClick = { vm.selectRelationship(r.id); onOpened() },
+            )
         }
     }
 }
@@ -531,17 +513,15 @@ fun WarmAiAccess(s: Session, rel: Relationship, vm: AiAccessViewModel = hiltView
     val c = MaterialTheme.colorScheme
 
     Group {
-        Rows {
-            ListRow(
-                "You",
-                lead = { Check(mine) },
-                trailing = { RowValue(if (mine) "Allowed" else "Off") },
-                onClick = if (busy || (rel.ended && !mine)) null else ({ vm.setAllowed(!mine) }),
-            )
-            others.forEach { m ->
-                RowDivider()
-                ListRow(m.displayName, lead = { Check(allowed(m.userId)) }, trailing = { RowValue(if (allowed(m.userId)) "Allowed" else "Not yet") })
-            }
+        ListRow(
+            "You",
+            lead = { Check(mine) },
+            trailing = { RowValue(if (mine) "Allowed" else "Off") },
+            onClick = if (busy || (rel.ended && !mine)) null else ({ vm.setAllowed(!mine) }),
+        )
+        others.forEach { m ->
+            RowDivider()
+            ListRow(m.displayName, lead = { Check(allowed(m.userId)) }, trailing = { RowValue(if (allowed(m.userId)) "Allowed" else "Not yet") })
         }
         Text(
             "Apps can connect once ${if (others.size > 1) "you all" else "you both"} allow it. Either of you can turn it off.",
@@ -564,25 +544,21 @@ fun WarmAiAccess(s: Session, rel: Relationship, vm: AiAccessViewModel = hiltView
     }
     val d = data
     if (d != null && d.apps.isNotEmpty()) Group("Connected apps") {
-        Rows {
-            d.apps.forEachIndexed { i, a ->
-                if (i > 0) RowDivider()
-                val mineApp = a.userId == s.userId
-                ListRow(
-                    a.app,
-                    sub = (if (mineApp) "" else "${who(a.userId)} · ") + "Connected ${whenText(a.connectedAt)}" + (a.lastUsedAt?.let { " · last used ${whenText(it)}" } ?: ""),
-                    trailing = if (mineApp) ({ PrimaryButton("Disconnect", onClick = { vm.disconnect(a.id, a.app) }, busy = busy) }) else null,
-                )
-            }
+        d.apps.forEachIndexed { i, a ->
+            if (i > 0) RowDivider()
+            val mineApp = a.userId == s.userId
+            ListRow(
+                a.app,
+                sub = (if (mineApp) "" else "${who(a.userId)} · ") + "Connected ${whenText(a.connectedAt)}" + (a.lastUsedAt?.let { " · last used ${whenText(it)}" } ?: ""),
+                trailing = if (mineApp) ({ PrimaryButton("Disconnect", onClick = { vm.disconnect(a.id, a.app) }, busy = busy) }) else null,
+            )
         }
     }
     val calls = d?.calls?.filter { it.ok }.orEmpty()
     if (d?.reachable == true && calls.isNotEmpty()) Group("Last 30 days") {
-        Rows {
-            calls.forEachIndexed { i, call ->
-                if (i > 0) RowDivider()
-                ListRow("${who(call.userId)} ${didWords(call.tool)}", trailing = { RowValue(whenText(call.at)) })
-            }
+        calls.forEachIndexed { i, call ->
+            if (i > 0) RowDivider()
+            ListRow("${who(call.userId)} ${didWords(call.tool)}", trailing = { RowValue(whenText(call.at)) })
         }
     }
     Spacer(Modifier.height(8.dp))

@@ -78,6 +78,7 @@ import app.obey.ui.kit.ListRow
 import app.obey.ui.kit.PageGutter
 import app.obey.ui.kit.Panel
 import app.obey.ui.kit.PrimaryButton
+import app.obey.ui.kit.RowDivider
 import app.obey.ui.kit.RowValue
 import app.obey.ui.kit.Rows
 import app.obey.ui.kit.SelectBox
@@ -245,16 +246,18 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
     val dates = rel.dates.sortedBy { d -> runCatching { daysUntilNext(LocalDate.parse(d.date), today) }.getOrDefault(Long.MAX_VALUE) }
     if (s.canManage || dates.isNotEmpty()) {
         Group {
-            Rows {
-                dates.forEach { d ->
-                    ListRow(
-                        d.label,
-                        soon(d.date, today),
-                        trailing = { RowValue(runCatching { LocalDate.parse(d.date).format(medium) }.getOrDefault(d.date)) },
-                        onClick = if (s.canManage) ({ onDate(d) }) else null,
-                    )
-                }
-                if (s.canManage) ListRow("Add a date", trailing = {}, onClick = { onDate(DynamicDate("", "", "")) })
+            dates.forEachIndexed { i, d ->
+                if (i > 0) RowDivider()
+                ListRow(
+                    d.label,
+                    soon(d.date, today),
+                    trailing = { RowValue(runCatching { LocalDate.parse(d.date).format(medium) }.getOrDefault(d.date)) },
+                    onClick = if (s.canManage) ({ onDate(d) }) else null,
+                )
+            }
+            if (s.canManage) {
+                if (dates.isNotEmpty()) RowDivider()
+                ListRow("Add a date", trailing = {}, onClick = { onDate(DynamicDate("", "", "")) })
             }
         }
     }
@@ -264,56 +267,65 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
     val inSwap = swap != null && (swap.requestedBy == s.userId || swap.partnerId == s.userId)
     val pause = rel.pause
     Group("Together") {
-        Rows {
-            ListRow("How it works", onClick = onHow)
-            app.obey.ui.mood.WarmMoodCheckinsRow(onClick = { onPage("checkins") })
-            if (swapWith != null || inSwap) {
-                ListRow(
-                    when {
-                        swap?.active == true -> "Roles swapped"
-                        swap != null -> "Swap asked for"
-                        else -> "Swap roles"
-                    },
-                    when {
-                        swap == null -> null
-                        swap.active -> swap.endsAt?.let { "Until ${formatSwapEnd(it)}" } ?: "Until one of you swaps back"
-                        swap.requestedBy == s.userId -> "Waiting for ${s.nameOf(swap.partnerId)}"
-                        else -> "${s.nameOf(swap.requestedBy)} asked; answer on Today"
-                    },
-                    onClick = when {
-                        swap == null -> ({ onPanel("swap") })
-                        swap.active || swap.requestedBy == s.userId -> ({ onPanel("end-swap") })
-                        else -> null
-                    },
-                )
-            }
+        ListRow("How it works", onClick = onHow)
+        RowDivider()
+        app.obey.ui.mood.WarmMoodCheckinsRow(onClick = { onPage("checkins") })
+        if (swapWith != null || inSwap) {
+            RowDivider()
             ListRow(
                 when {
-                    pause?.active == true -> "Paused"
-                    pause != null -> "Pause asked for"
-                    else -> "Pause the dynamic"
+                    swap?.active == true -> "Roles swapped"
+                    swap != null -> "Swap asked for"
+                    else -> "Swap roles"
                 },
                 when {
-                    pause == null -> null
-                    pause.active -> listOfNotNull("Since ${formatPauseStart(pause.startedAt ?: pause.createdAt)}", pause.reason?.let { "“$it”" }).joinToString(" · ")
-                    pause.requestedBy == s.userId -> "Waiting for an answer"
-                    else -> "${pause.requestedBy?.let(s::nameOf) ?: "Someone"} asked; answer on Today"
+                    swap == null -> null
+                    swap.active -> swap.endsAt?.let { "Until ${formatSwapEnd(it)}" } ?: "Until one of you swaps back"
+                    swap.requestedBy == s.userId -> "Waiting for ${s.nameOf(swap.partnerId)}"
+                    else -> "${s.nameOf(swap.requestedBy)} asked; answer on Today"
                 },
                 onClick = when {
-                    pause == null -> ({ onPanel("pause") })
-                    pause.active || pause.requestedBy == s.userId -> ({ onPanel("resume") })
+                    swap == null -> ({ onPanel("swap") })
+                    swap.active || swap.requestedBy == s.userId -> ({ onPanel("end-swap") })
                     else -> null
                 },
             )
-            if (!s.solo) ListRow("AI access", aiAccessState(rel, s.userId), onClick = onAi)
-            ListRow("Invite someone", onClick = { vm.clearInvite(); onPanel("invite") })
         }
+        RowDivider()
+        ListRow(
+            when {
+                pause?.active == true -> "Paused"
+                pause != null -> "Pause asked for"
+                else -> "Pause the dynamic"
+            },
+            when {
+                pause == null -> null
+                pause.active -> listOfNotNull("Since ${formatPauseStart(pause.startedAt ?: pause.createdAt)}", pause.reason?.let { "“$it”" }).joinToString(" · ")
+                pause.requestedBy == s.userId -> "Waiting for an answer"
+                else -> "${pause.requestedBy?.let(s::nameOf) ?: "Someone"} asked; answer on Today"
+            },
+            onClick = when {
+                pause == null -> ({ onPanel("pause") })
+                pause.active || pause.requestedBy == s.userId -> ({ onPanel("resume") })
+                else -> null
+            },
+        )
+        if (!s.solo) {
+            RowDivider()
+            ListRow("AI access", aiAccessState(rel, s.userId), onClick = onAi)
+        }
+        RowDivider()
+        ListRow("Invite someone", onClick = { vm.clearInvite(); onPanel("invite") })
     }
     Group("Leaving") {
-        Rows {
-            ListRow(if (s.partners.isEmpty()) "Leave" else "End the dynamic", trailing = {}, danger = true, onClick = { onPanel("end") })
-            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") }) }
-            s.partners.forEach { m -> ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") }) }
+        ListRow(if (s.partners.isEmpty()) "Leave" else "End the dynamic", trailing = {}, danger = true, onClick = { onPanel("end") })
+        s.partners.forEach { m ->
+            RowDivider()
+            ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") })
+        }
+        s.partners.forEach { m ->
+            RowDivider()
+            ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") })
         }
     }
 }
@@ -321,17 +333,24 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
 @Composable
 private fun EndedBody(s: Session, rel: Relationship, onAi: () -> Unit, onPanel: (String) -> Unit) {
     Group {
-        Rows {
-            ListRow(
-                "Delete for me",
-                if (s.partners.isNotEmpty()) "It's erased once both of you delete it." else null,
-                trailing = {},
-                danger = true,
-                onClick = { onPanel("delete") },
-            )
-            s.partners.forEach { m -> ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") }) }
-            s.partners.forEach { m -> ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") }) }
-            if (rel.members.any { it.userId == s.userId && it.aiAccess }) ListRow("AI access", onClick = onAi)
+        ListRow(
+            "Delete for me",
+            if (s.partners.isNotEmpty()) "It's erased once both of you delete it." else null,
+            trailing = {},
+            danger = true,
+            onClick = { onPanel("delete") },
+        )
+        s.partners.forEach { m ->
+            RowDivider()
+            ListRow("Block ${m.displayName}", trailing = {}, danger = true, onClick = { onPanel("block:${m.userId}") })
+        }
+        s.partners.forEach { m ->
+            RowDivider()
+            ListRow("Report ${m.displayName}", trailing = {}, onClick = { onPanel("report:${m.userId}") })
+        }
+        if (rel.members.any { it.userId == s.userId && it.aiAccess }) {
+            RowDivider()
+            ListRow("AI access", onClick = onAi)
         }
     }
 }
@@ -614,14 +633,21 @@ private fun WarmHowItWorks(s: Session, rel: Relationship, vm: SettingsViewModel)
     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         if (!manage) {
             Group {
-                Rows {
-                    rel.name?.let { ListRow("Name", trailing = { RowValue(it) }) }
-                    ListRow("Who moves deadlines", trailing = { RowValue(policies.first { it.first == rel.reschedulePolicy }.second) })
-                    if (rel.reschedulePolicy == ReschedulePolicy.Allowance) ListRow("Free moves a week", trailing = { RowValue(rel.weeklyDelayAllowance.toString()) })
-                    ListRow("$subName adds tasks", trailing = { RowValue(adding.first { it.first == rel.subTasks }.second) })
-                    ListRow("Reminder for tasks with no time", trailing = { RowValue(formatClock(rel.anytimeReminder)) })
-                    ListRow("$subName can write notes", trailing = { RowValue(if (rel.subNotes) "Yes" else "No") })
+                rel.name?.let {
+                    ListRow("Name", trailing = { RowValue(it) })
+                    RowDivider()
                 }
+                ListRow("Who moves deadlines", trailing = { RowValue(policies.first { it.first == rel.reschedulePolicy }.second) })
+                if (rel.reschedulePolicy == ReschedulePolicy.Allowance) {
+                    RowDivider()
+                    ListRow("Free moves a week", trailing = { RowValue(rel.weeklyDelayAllowance.toString()) })
+                }
+                RowDivider()
+                ListRow("$subName adds tasks", trailing = { RowValue(adding.first { it.first == rel.subTasks }.second) })
+                RowDivider()
+                ListRow("Reminder for tasks with no time", trailing = { RowValue(formatClock(rel.anytimeReminder)) })
+                RowDivider()
+                ListRow("$subName can write notes", trailing = { RowValue(if (rel.subNotes) "Yes" else "No") })
             }
             // Anyone in it may set how long proof photos stay.
             if (!rel.ended) Box(Modifier.padding(horizontal = PageGutter)) {

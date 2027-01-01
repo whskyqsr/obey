@@ -218,11 +218,9 @@ fun WarmFirstSetupScreen(vm: SettingsViewModel = hiltViewModel(), setup: SetupVi
                 if (s != null && s.past.isNotEmpty()) {
                     Spacer(Modifier.height(24.dp))
                     Group("Past dynamics") {
-                        Rows {
-                            s.past.forEachIndexed { i, r ->
-                                if (i > 0) RowDivider()
-                                ListRow(app.obey.ui.settings.dynamicTitle(r, s.userId), onClick = { vm.selectRelationship(r.id) })
-                            }
+                        s.past.forEachIndexed { i, r ->
+                            if (i > 0) RowDivider()
+                            ListRow(app.obey.ui.settings.dynamicTitle(r, s.userId), onClick = { vm.selectRelationship(r.id) })
                         }
                     }
                 }

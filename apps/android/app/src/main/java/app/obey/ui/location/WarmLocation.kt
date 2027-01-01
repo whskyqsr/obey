@@ -450,7 +450,7 @@ fun WarmPlaceEditor(
                         value = draft.radiusM.toFloat(),
                         onValueChange = { draft = draft.copy(radiusM = (Math.round(it / 50f) * 50).coerceIn(MIN_RADIUS, MAX_RADIUS)) },
                         valueRange = MIN_RADIUS.toFloat()..MAX_RADIUS.toFloat(),
-                        colors = SliderDefaults.colors(thumbColor = c.surfaceContainerLowest, activeTrackColor = c.primary, inactiveTrackColor = c.outlineVariant),
+                        colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.outlineVariant),
                     )
                 }
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
