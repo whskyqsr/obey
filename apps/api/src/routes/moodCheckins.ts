@@ -1,4 +1,4 @@
-import { MOOD_CHANGE_MINUTES, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, moodAlertsInput, moodWords, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
@@ -148,7 +148,11 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const mine = settings.find((s) => s.userId === req.user.id);
     const slot = mine ? dueSlot(mine, deps.now()) : null;
     const answered = slot && recent.some((a) => a.userId === req.user.id && a.date === slot.date && a.slot === slot.slot);
-    return { settings: settings.map(settingDto), due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
+    const [me] = await db
+      .select({ alerts: memberships.moodAlerts })
+      .from(memberships)
+      .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
+    return { settings: settings.map(settingDto), alerts: me?.alerts ?? "all", due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
   });
 
   /** Turning it on or off for someone: themselves, or a Dominant for their submissive. */
@@ -230,16 +234,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       .insert(moodCheckins)
       .values({ relationshipId, userId: req.user.id, createdAt: deps.now(), slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
       .returning();
-    const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
-      .map((m) => m.userId)
-      .filter((u) => u !== req.user.id);
-    // Only a low mood is news worth a push; the rest shows on Today.
-    if (row!.mood <= 2 && others.length)
-      await notifier.send(others, {
-        title: "Fealty",
-        body: `${req.user.displayName} is feeling low`,
-        data: { type: "mood_low", relationshipId, checkinId: row!.id },
-      });
+    await tellPartners(relationshipId, req.user, row!, null);
     reply.status(201);
     return answerDto(row!);
   });
@@ -248,6 +243,45 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
    * Changing my own answer while it's still on Today (an hour). The partner sees the new one; a low mood that isn't low
    * any more leaves their Needs you, and one that becomes low joins it (with the same push as a new low answer).
    */
+  /** When I'm told my partner answered: every check-in, only when low, or off. My own setting, for this dynamic. */
+  app.put<{ Params: { id: string } }>("/relationships/:id/mood-checkins/alerts", async (req) => {
+    const { id: relationshipId } = req.params;
+    await requireMember(db, relationshipId, req.user.id);
+    const { alerts } = moodAlertsInput.parse(req.body);
+    await db.update(memberships).set({ moodAlerts: alerts }).where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
+    return { alerts };
+  });
+
+  /**
+   * Tells the partners about an answer, each by their own setting (Jake, Jan 1 2027). A low mood always does, as one
+   * push. A changed answer ([before]) replaces the earlier push through the shared tag, and also goes to anyone who got
+   * the first one, so what's on their phone stays true. The lock screen shows the answer only with "Show your
+   * partner's words" on; otherwise it just says they checked in. Tapping opens the Mood page.
+   */
+  async function tellPartners(
+    relationshipId: string,
+    me: { id: string; displayName: string },
+    row: typeof moodCheckins.$inferSelect,
+    before: typeof moodCheckins.$inferSelect | null,
+  ) {
+    const others = (await db.select({ userId: memberships.userId, alerts: memberships.moodAlerts }).from(memberships).where(eq(memberships.relationshipId, relationshipId))).filter(
+      (m) => m.userId !== me.id,
+    );
+    const told = (a: { mood: number; energy: number | null }, alerts: string) =>
+      a.mood <= 2 || alerts === "all" || (alerts === "low" && a.energy != null && a.energy <= 2);
+    const to = others.filter((m) => told(row, m.alerts) || (before != null && told(before, m.alerts))).map((m) => m.userId);
+    if (!to.length) return;
+    const low = row.mood <= 2;
+    const push = {
+      title: "Fealty",
+      body: low ? `${me.displayName} is feeling low` : `${me.displayName} checked in`,
+      tag: `mood-${row.id}`,
+      data: { type: low ? "mood_low" : "mood_answer", relationshipId, checkinId: row.id },
+    };
+    const words = [moodWords(row.mood, row.energy), row.note && `“${row.note}”`].filter(Boolean).join(" · ");
+    await sendWithWords(db, notifier, to, push, { ...push, body: `${me.displayName}: ${words}` });
+  }
+
   app.patch<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId", async (req): Promise<MoodCheckin> => {
     const { id: relationshipId, checkinId } = req.params;
     await requireMember(db, relationshipId, req.user.id);
@@ -275,13 +309,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       })
       .where(eq(moodCheckins.id, checkinId))
       .returning();
-    if (becameLow) {
-      const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
-        .map((m) => m.userId)
-        .filter((u) => u !== req.user.id);
-      if (others.length)
-        await notifier.send(others, { title: "Fealty", body: `${req.user.displayName} is feeling low`, data: { type: "mood_low", relationshipId, checkinId } });
-    }
+    await tellPartners(relationshipId, req.user, row!, a);
     return answerDto(row!);
   });
 

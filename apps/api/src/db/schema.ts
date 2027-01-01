@@ -81,6 +81,8 @@ export const memberships = pgTable(
     locationPausedUntil: ts("location_paused_until"),
     /** This member lets AI apps (over MCP) reach the dynamic. Every member has to, see services/aiAccess.ts. */
     aiAccess: boolean("ai_access").notNull().default(false),
+    /** When this member is told a partner answered a mood check-in: "all", "low" or "off" (contracts moodAlerts). */
+    moodAlerts: text("mood_alerts", { enum: ["all", "low", "off"] }).notNull().default("all"),
     /** This member deleted the ended dynamic from their list. Once every member has, the dynamic is deleted for good. */
     hiddenAt: ts("hidden_at"),
     createdAt: createdAt(),

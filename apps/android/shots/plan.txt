@@ -28,3 +28,15 @@ user sub
 shot sub-today-mood
 tap Change
 shot sub-mood-change
+# Mood check-ins settings: "When Kitten checks in" (every check-in / only when low / off)
+user dom
+tapl More
+scroll
+scroll
+tap Settings
+tap Your dynamic
+scroll
+scroll
+tap Mood check-ins
+scroll
+shot dom-mood-alerts

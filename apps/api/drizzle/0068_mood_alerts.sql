@@ -1,0 +1,1 @@
+ALTER TABLE "memberships" ADD COLUMN "mood_alerts" text DEFAULT 'all' NOT NULL;

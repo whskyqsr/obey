@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runJobs } from "../src/jobs.js";
+import { eq } from "drizzle-orm";
+import { users } from "../src/db/schema.js";
 import { setup } from "./helpers.js";
 
 let ctx: Awaited<ReturnType<typeof setup>>;
@@ -149,5 +151,49 @@ describe("mood check-ins", () => {
     expect(pushesTo(domId, before)[0]?.body).toMatch(/feeling low/);
     ctx.clock.now = new Date("2026-12-29T15:06:00Z");
     expect((await sub.patch(`/relationships/${relId}/mood-checkins/${low.body.id}`, { mood: 5 })).status).toBe(403);
+  });
+
+  it("tells the partner about each answer by their own setting; a low mood always, once; a change replaces it", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z");
+    const { dom, sub, relId, domId, subId } = await ctx.pair();
+    await dom.put(`/relationships/${relId}/mood-checkins/settings/${subId}`, { on: true, times: ["09:00"], timezone: "UTC" });
+    const answer = async (body: object) => (await sub.post(`/relationships/${relId}/mood-checkins`, { timezone: "UTC", ...body })).body;
+    const told = (from: number) => pushesTo(domId, from).filter((p) => p.data?.type === "mood_answer" || p.data?.type === "mood_low");
+
+    // Every check-in (the default), kept off the lock screen without "Show your partner's words".
+    expect((await dom.get(`/relationships/${relId}/mood-checkins`)).body.alerts).toBe("all");
+    let before = ctx.notifier.sent.length;
+    const good = await answer({ mood: 4, energy: 2, note: "Slept badly" });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub checked in", tag: `mood-${good.id}`, data: expect.objectContaining({ type: "mood_answer", checkinId: good.id }) })]);
+
+    // With words on, the answer itself. A change replaces it under the same tag.
+    await ctx.db.update(users).set({ notifyDetails: true }).where(eq(users.id, domId));
+    before = ctx.notifier.sent.length;
+    await sub.patch(`/relationships/${relId}/mood-checkins/${good.id}`, { mood: 4, energy: 4, note: null });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Good, with good energy", tag: `mood-${good.id}` })]);
+
+    // Only when low: a fine answer says nothing; low energy does.
+    expect((await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "low" })).body).toEqual({ alerts: "low" });
+    before = ctx.notifier.sent.length;
+    await answer({ mood: 5, energy: 5 });
+    expect(told(before)).toHaveLength(0);
+    const tired = await answer({ mood: 3, energy: 1 });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Okay, but drained", tag: `mood-${tired.id}` })]);
+    // Changed to fine within the hour: the earlier push is still replaced, so it doesn't say drained any more.
+    before = ctx.notifier.sent.length;
+    await sub.patch(`/relationships/${relId}/mood-checkins/${tired.id}`, { mood: 4, energy: 4 });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Good, with good energy", tag: `mood-${tired.id}` })]);
+
+    // Off: nothing, except a low mood, which always comes through as one push.
+    await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "off" });
+    before = ctx.notifier.sent.length;
+    await answer({ mood: 3, energy: 1 });
+    expect(told(before)).toHaveLength(0);
+    const low = await answer({ mood: 1, energy: 1, note: "Rough day" });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Low and drained · “Rough day”", data: expect.objectContaining({ type: "mood_low" }) })]);
+    // It's each person's own setting.
+    expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.alerts).toBe("all");
+    expect((await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "sometimes" })).status).toBe(400);
+    void low;
   });
 });

@@ -830,10 +830,15 @@ const val MOOD_CHANGE_MINUTES = 60L
 @Serializable
 data class MoodReplyInput(val text: String)
 
+@Serializable
+data class MoodAlertsInput(val alerts: String)
+
 /** Everyone's settings, my check-in that's due ("09:00") and recent answers. */
 @Serializable
 data class MoodCheckins(
     val settings: List<MoodCheckinSetting> = emptyList(),
+    /** When I'm told my partner answered: "all", "low" or "off". */
+    val alerts: String = "all",
     val due: String? = null,
     val recent: List<MoodCheckin> = emptyList(),
 )
