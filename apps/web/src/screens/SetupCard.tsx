@@ -10,7 +10,7 @@ import { useApplyKit, useCreateRelationship, useJoinRelationship, useTasks, useU
 import { errorMessage } from "../api/client";
 import { Avatar } from "../components/Avatar";
 import { Icon, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Check, Chips, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, SwitchRow, SwitchRows, TextAction, TextInput, Tile } from "../components/kit";
+import { Check, Chips, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, SwitchRow, SwitchRows, TextAction, TextInput, Tile, useDirty } from "../components/kit";
 import { FEATURE_ROWS } from "../pages/Dynamic";
 import { useKits } from "../pages/Kits";
 import { InvitePanel } from "./DynamicScreen";
@@ -164,8 +164,9 @@ export function FirstSetupScreen({ me, past, onOpenPast }: { me: Me; past: Relat
 export function JoinPanel({ onClose, onJoined }: { onClose(): void; onJoined?(id: string): void }) {
   const join = useJoinRelationship();
   const [code, setCode] = useState("");
+  const dirty = useDirty([code]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Join your partner"

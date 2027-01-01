@@ -26,6 +26,7 @@ import {
   TextBox,
   TextInput,
   useAsk,
+  useDirty,
 } from "../components/kit";
 import { useTodayOccurrences } from "../lib/today";
 import { useOpenOnNew } from "../lib/newParam";
@@ -217,6 +218,7 @@ function LogPanel({ onClose, defaultSubject }: { onClose(): void; defaultSubject
   const [due, setDue] = useState(addDays(today(), 1));
   const [dueTime, setDueTime] = useState("20:00");
   const [approval, setApproval] = useState(false);
+  const dirty = useDirty([subject, what, on, note, consequenceId, due, dueTime, approval]);
   const submit = () => {
     const [kind, id] = what.split(":");
     add.mutate(
@@ -233,7 +235,7 @@ function LogPanel({ onClose, defaultSubject }: { onClose(): void; defaultSubject
   };
   const others = rel.members.length > 1;
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={isDom ? "Log a broken rule" : "Own up to one"}

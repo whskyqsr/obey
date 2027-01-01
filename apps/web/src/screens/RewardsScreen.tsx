@@ -25,6 +25,7 @@ import {
   TextBox,
   TextInput,
   useAsk,
+  useDirty,
 } from "../components/kit";
 import { History, LetOffDialog } from "../pages/Rewards";
 import { RedeemedDialog } from "../components/NeedsYou";
@@ -223,6 +224,7 @@ export function RewardEditor({ reward, onClose }: { reward: Reward | null; onClo
   const [body, setBody] = useState(reward?.bodyMd ?? "");
   const [does, setDoes] = useState<Does>(reward?.letsOff ? "letsOff" : reward?.lockMinutes ? "lock" : "treat");
   const [lock, setLock] = useState(String(reward?.lockMinutes ?? LOCK_TIME_OPTIONS.find((o) => o.value)?.value ?? ""));
+  const dirty = useDirty([title, cost, body, does, lock]);
   const options: { value: Does; label: string }[] = [
     { value: "treat", label: "A treat" },
     { value: "letsOff", label: "Gets out of a consequence" },
@@ -245,7 +247,7 @@ export function RewardEditor({ reward, onClose }: { reward: Reward | null; onClo
       { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={reward ? "Edit reward" : "New reward"}
@@ -314,10 +316,11 @@ export function AdjustPanel({ open, onClose, userId: initial }: { open: boolean;
   const [userId, setUserId] = useState(initial ?? partners[0]?.userId ?? me.user.id);
   const [delta, setDelta] = useState(25);
   const [note, setNote] = useState("");
+  const dirty = useDirty([userId, delta, note]);
   const who = memberName(userId);
   const ok = delta !== 0 && !!note.trim();
   return (
-    <Panel
+    <Panel dirty={dirty}
       open={open}
       onClose={onClose}
       title={`Adjust ${who}'s points`}

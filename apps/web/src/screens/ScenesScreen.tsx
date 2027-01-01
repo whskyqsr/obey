@@ -10,7 +10,7 @@ import { useAftercarePlans, useDeleteScene, useSaveAftercarePlan, useSaveScene, 
 import { errorMessage } from "../api/client";
 import type { AftercarePlan, Scene, SceneSide } from "../api/types";
 import { ErrorBox, Icon, Loading, OverflowMenu, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Chips, EmptyState, Field, Group, ListRow, Panel, PrimaryButton, RowButton, Rows, TextAction, TextBox, TextInput, ToggleChip, useAsk } from "../components/kit";
+import { Chips, EmptyState, Field, Group, ListRow, Panel, PrimaryButton, RowButton, Rows, TextAction, TextBox, TextInput, ToggleChip, useAsk, useDirty } from "../components/kit";
 import { MOOD_LABELS } from "../components/Mood";
 import { SceneComments } from "../pages/Scenes";
 import { useOpenOnNew } from "../lib/newParam";
@@ -145,6 +145,7 @@ function ScenePanel({ scene, onClose }: { scene?: Scene; onClose(): void }) {
   const [what, setWhat] = useState(scene?.what ?? "");
   const [safeword, setSafeword] = useState<Safeword>(scene?.safeword ?? "none");
   const [aftercare, setAftercare] = useState<string[]>(scene?.aftercare ?? []);
+  const dirty = useDirty([title, at, what, safeword, aftercare]);
   const submit = () =>
     save.mutate(
       {
@@ -167,7 +168,7 @@ function ScenePanel({ scene, onClose }: { scene?: Scene; onClose(): void }) {
       },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={scene ? "Edit scene" : "Log a scene"}
@@ -354,12 +355,13 @@ function SidePanel({ s, onClose }: { s: Scene; onClose(): void }) {
   const [worked, setWorked] = useState("");
   const [change, setChange] = useState("");
   const [need, setNeed] = useState("");
+  const dirty = useDirty([m, worked, change, need]);
   const to = partners
     .filter((p) => p.userId !== me.user.id)
     .map((p) => p.displayName)
     .join(" and ");
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Your side"
@@ -397,8 +399,9 @@ export function CheckPanel({ s, onClose }: { s: Scene; onClose(): void }) {
   const check = useSceneCheck(rel.id);
   const [m, setM] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  const dirty = useDirty([m, note]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="The morning after"
@@ -461,8 +464,9 @@ function PlanPanel({ plan, onClose }: { plan: AftercarePlan; onClose(): void }) 
   const save = useSaveAftercarePlan(rel.id);
   const [needs, setNeeds] = useState(plan.needs);
   const [note, setNote] = useState(plan.note);
+  const dirty = useDirty([needs, note]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Your aftercare"

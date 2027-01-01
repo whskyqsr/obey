@@ -93,11 +93,15 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
   const [saved, setSaved] = useState<CalendarEvent | null>(event);
   const [draft, setDraft] = useState(() => draftFor(event, day ?? today()));
   const [editing, setEditing] = useState(!event);
+  // What the form held when it opened, so closing it by accident can ask before dropping changes.
+  const [base, setBase] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setSaved(event);
-    setDraft(draftFor(event, day ?? today()));
+    const d = draftFor(event, day ?? today());
+    setDraft(d);
+    setBase(JSON.stringify(d));
     setEditing(!event);
     setRemoving(false);
   }, [open, event, day]);
@@ -178,7 +182,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
           {clashes.body}
           {mine && (
             <div className="flex justify-center">
-              <TextAction onClick={() => setEditing(true)}>Change the plan</TextAction>
+              <TextAction onClick={() => (setBase(JSON.stringify(draft)), setEditing(true))}>Change the plan</TextAction>
             </div>
           )}
         </Panel>
@@ -202,7 +206,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
               </>
             ) : (
               <>
-                <GhostButton onClick={() => setEditing(true)}>Edit</GhostButton>
+                <GhostButton onClick={() => (setBase(JSON.stringify(draft)), setEditing(true))}>Edit</GhostButton>
                 <TextAction tone="danger" onClick={() => (current.seriesId ? setRemoving(true) : remove(false))}>
                   Remove
                 </TextAction>
@@ -237,7 +241,8 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
       ask={curfew.ask ? curfew.who : asksPause ? who : null}
       busy={save.isPending}
       valid={!!valid}
-      onCancel={current ? () => setEditing(false) : onClose}
+      onCancel={current ? () => (setDraft(draftFor(current, day ?? today())), setEditing(false)) : onClose}
+      dirty={!!base && JSON.stringify(draft) !== base}
       onSave={submit}
     />
   );

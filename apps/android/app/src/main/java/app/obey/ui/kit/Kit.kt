@@ -56,6 +56,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -606,16 +610,47 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, sub:
 // ---------- Panels
 
 /**
+ * Whether anything passed here differs from what it was when the form opened: pass everything the form edits (data
+ * classes compare by value) and hand the answer to [Panel]'s `dirty`.
+ */
+@Composable
+fun rememberDirty(vararg values: Any?): Boolean {
+    val first = remember { values.toList() }
+    return values.toList() != first
+}
+
+/**
  * The slide-up panel for anything you fill in or pick from (forms, pickers, a task's actions): a title with a close
  * button, the content (scrolls), then [footer] (usually a [PrimaryButton]).
+ *
+ * A form passes [dirty] (see [rememberDirty]) once anything in it has changed: then a tap outside, a swipe down, Back
+ * or the close button asks "Discard changes?" first, so nothing typed is lost by accident (Jake, Jan 1 2027). The
+ * form's own Save still calls [onDismiss] straight away.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope.() -> Unit)? = null, onBack: (() -> Unit)? = null, dirty: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
+    val dirtyNow by androidx.compose.runtime.rememberUpdatedState(dirty)
+    var asking by remember { mutableStateOf(false) }
+    // A swipe down or a tap outside asks the sheet to hide: while something has changed, it stays and asks instead.
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { v -> if (v == androidx.compose.material3.SheetValue.Hidden && dirtyNow) { asking = true; false } else true },
+    )
+    val close = { if (dirtyNow) asking = true else onDismiss() }
+    if (asking) Confirm(
+        "Discard changes?",
+        "Discard",
+        onConfirm = { asking = false; onDismiss() },
+        onDismiss = { asking = false },
+        body = "What you've typed here won't be kept.",
+        danger = true,
+        cancel = "Keep editing",
+    )
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = close,
+        sheetState = sheet,
         containerColor = c.surfaceContainerLowest,
         shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp), bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp)),
     ) {
@@ -624,7 +659,7 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
                 // A step inside the panel (Join or start another, then Join) goes back to the one before.
                 if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
                 Text(title, style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.weight(1f).semantics { heading() })
-                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close") }
+                IconButton(onClick = close) { Icon(Icons.Outlined.Close, "Close") }
             }
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = PageGutter).padding(top = 8.dp, bottom = 16.dp),
@@ -643,7 +678,7 @@ fun Panel(title: String, onDismiss: () -> Unit, footer: (@Composable ColumnScope
 
 /** A short yes/no question: a title, one line on what happens, then Cancel and the action. Anything with a field is a [Panel]. */
 @Composable
-fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, body: String? = null, danger: Boolean = false) {
+fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit, body: String? = null, danger: Boolean = false, cancel: String = "Cancel") {
     val c = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -651,7 +686,7 @@ fun Confirm(title: String, action: String, onConfirm: () -> Unit, onDismiss: () 
         shape = MaterialTheme.shapes.extraLarge,
         title = { Text(title, style = KitType.panelTitle) },
         text = body?.let { { Text(it, style = KitType.rowSub, color = c.onSurfaceVariant) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = c.primary) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(cancel, color = c.primary) } },
         confirmButton = {
             androidx.compose.material3.Button(
                 onClick = onConfirm,

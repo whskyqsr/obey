@@ -345,6 +345,7 @@ function TitleWrap({ linkTask, taskId, children }: { linkTask: boolean; taskId: 
 
 /** Marks an occurrence done, with an optional note. */
 export function CompleteDialog({ o, open, onClose }: { o: Occurrence; open: boolean; onClose: () => void }) {
-  return <WarmComplete o={o} open={open} onClose={onClose} />;
+  // Mounted only while open, so each opening starts fresh and "Discard" really discards.
+  return open ? <WarmComplete o={o} open onClose={onClose} /> : null;
 }
 

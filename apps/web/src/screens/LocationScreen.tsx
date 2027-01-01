@@ -10,7 +10,7 @@ import { errorMessage } from "../api/client";
 import { usePlaceLookup } from "../components/Location";
 import { MAX_RADIUS, MIN_RADIUS, PlaceMap, PlacesMap, fmtRadius, useAddressSearch, useImagery } from "../components/PlaceMap";
 import { Icon, IconButton, PageHeader, Spinner, useSnackbar } from "../components/ui";
-import { Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, Status, TextAction, TextInput, useAsk } from "../components/kit";
+import { Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, Status, TextAction, TextInput, useAsk, useDirty } from "../components/kit";
 import { fmtDateTime, fmtTime, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { fmtClock } from "../pages/Curfew";
@@ -204,6 +204,7 @@ export function PlacePanel({ place, onClose, onSaved }: { place: Place | null; o
   // The address picked from the list stays in the field without searching for it again.
   const [chosen, setChosen] = useState<string | null>(place?.address ?? null);
   const [view, setView] = useState<"map" | "satellite">("map");
+  const dirty = useDirty([draft, q, chosen]);
   const imagery = useImagery(true).data ?? null;
   const { found, state: searching } = useAddressSearch(q, draft, chosen);
   const set = (p: Partial<PlaceInput>) => setDraft((d) => ({ ...d, ...p }));
@@ -240,7 +241,7 @@ export function PlacePanel({ place, onClose, onSaved }: { place: Place | null; o
   const results = found.length > 0 && q !== chosen;
 
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={place ? place.name : "New place"}

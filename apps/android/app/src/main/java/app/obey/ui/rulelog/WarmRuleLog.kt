@@ -252,6 +252,7 @@ private fun LogPanel(vm: RuleLogViewModel, session: Session, onDismiss: () -> Un
     val options = choices.rules.mapIndexed { i, r -> Choice("${i + 1}. ${r.title}", ruleId = r.id) } + choices.protocols.map { Choice(it.title, protocolId = it.id) }
     val whatLabel = if (features.rules && features.protocols) "Rule or protocol" else if (features.protocols) "Protocol" else "Rule"
 
+    val dirty = app.obey.ui.kit.rememberDirty(subject, what, on, note, consequence, due, dueTime, approval)
     Panel(
         if (isDom) "Log a broken rule" else "Own up to one",
         onDismiss,
@@ -270,7 +271,7 @@ private fun LogPanel(vm: RuleLogViewModel, session: Session, onDismiss: () -> Un
                 )
                 onDismiss()
             }, enabled = what != null)
-        },
+        }, dirty = dirty,
     ) {
         Field(whatLabel) { SelectBox(what?.label.orEmpty(), { picking = "what" }, whatLabel, placeholder = "Pick one") }
         if (isDom && members.size > 1) {

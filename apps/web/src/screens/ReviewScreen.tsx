@@ -10,7 +10,7 @@ import { useMonth, usePastMonths, useSaveMonthReview, useSetFocus, useTasks } fr
 import type { MonthFocus, MonthReview, MonthSummary } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Check, Field, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, TextAction, TextBox, TextInput, ToggleChip } from "../components/kit";
+import { Check, Field, Group, ListRow, Panel, PrimaryButton, Rows, RowValue, TextAction, TextBox, TextInput, ToggleChip, useDirty } from "../components/kit";
 import { fmtDate, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { MonthMoodLine } from "../pages/MonthReview";
@@ -336,11 +336,12 @@ function FocusPanel({ month, focus, onClose }: { month: string; focus: MonthFocu
   const snack = useSnackbar();
   const [goal, setGoal] = useState(focus?.goal ?? "");
   const [picked, setPicked] = useState<string[]>(focus?.taskIds ?? []);
+  const dirty = useDirty([goal, picked]);
   const sub = rel.members.find((m) => m.role === "submissive")?.userId ?? rel.members.find((m) => m.role === "switch" && m.userId !== me.user.id)?.userId;
   const pickable = (tasks.data ?? []).filter((t) => t.active && !t.draft && !t.assignedConsequenceId && t.assigneeId === sub);
   const toggle = (id: string) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(0, 10));
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={`${monthName(month)}'s focus`}

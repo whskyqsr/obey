@@ -21,6 +21,7 @@ import {
   TextBox,
   TextInput,
   useAsk,
+  useDirty,
 } from "../components/kit";
 import { OwedList, useOwed } from "../components/Owed";
 import { LOCK_TIME_OPTIONS, fmtMinutes } from "../components/Chastity";
@@ -157,6 +158,7 @@ export function ConsequenceEditor({ consequence, onClose }: { consequence: Conse
   const [body, setBody] = useState(consequence?.bodyMd ?? "");
   const [severity, setSeverity] = useState(consequence?.severity ?? 1);
   const [lock, setLock] = useState(consequence?.lockMinutes ? String(consequence.lockMinutes) : "");
+  const dirty = useDirty([title, body, severity, lock]);
   const showLock = features.chastity || !!consequence?.lockMinutes;
   const ok = title.trim() !== "";
   const submit = () =>
@@ -165,7 +167,7 @@ export function ConsequenceEditor({ consequence, onClose }: { consequence: Conse
       { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={consequence ? "Edit consequence" : "New consequence"}
@@ -246,6 +248,7 @@ function AssignPanel({ consequence, onClose }: { consequence: Consequence; onClo
   const [dueTime, setDueTime] = useState("21:00");
   const [reason, setReason] = useState("");
   const [approvalRequired, setApprovalRequired] = useState(false);
+  const dirty = useDirty([assigneeId, date, allDay, dueTime, reason, approvalRequired]);
   const lockTime = features.chastity ? consequence.lockMinutes : null;
   const submit = () =>
     assign.mutate(
@@ -262,7 +265,7 @@ function AssignPanel({ consequence, onClose }: { consequence: Consequence; onClo
       },
     );
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title={`Assign “${consequence.title}”`}

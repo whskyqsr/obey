@@ -223,6 +223,7 @@ internal fun WarmScenePanel(scene: Scene?, busy: Boolean, onDismiss: () -> Unit,
     var safeword by remember { mutableStateOf(scene?.safeword ?: "none") }
     var aftercare by remember { mutableStateOf(scene?.aftercare ?: emptyList()) }
     var picking by remember { mutableStateOf<String?>(null) }
+    val dirty = app.obey.ui.kit.rememberDirty(title, at, what, safeword, aftercare)
     Panel(
         if (scene == null) "Log a scene" else "Edit scene",
         onDismiss,
@@ -239,7 +240,7 @@ internal fun WarmScenePanel(scene: Scene?, busy: Boolean, onDismiss: () -> Unit,
                     ),
                 )
             }, enabled = !busy)
-        },
+        }, dirty = dirty,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) { Field("When") { SelectBox(at.format(dayFmt), { picking = "date" }, "When") } }
@@ -277,7 +278,8 @@ internal fun WarmScenePanel(scene: Scene?, busy: Boolean, onDismiss: () -> Unit,
 internal fun WarmPlanPanel(plan: AftercarePlan, busy: Boolean, onDismiss: () -> Unit, onSave: (AftercarePlanInput) -> Unit) {
     var needs by remember { mutableStateOf(plan.needs) }
     var note by remember { mutableStateOf(plan.note) }
-    Panel("Your aftercare", onDismiss, footer = { PrimaryButton("Save", { onSave(AftercarePlanInput(needs, note.trim())) }, enabled = !busy) }) {
+    val dirty = app.obey.ui.kit.rememberDirty(needs, note)
+    Panel("Your aftercare", onDismiss, footer = { PrimaryButton("Save", { onSave(AftercarePlanInput(needs, note.trim())) }, enabled = !busy) }, dirty = dirty) {
         Field("What you need afterwards") { WarmAftercarePicker(needs) { needs = it } }
         Field("Anything else") { TextInput(note, { note = it.take(1000) }, "Anything else", lines = 3) }
     }
@@ -420,9 +422,10 @@ private fun WarmSidePanel(to: String, busy: Boolean, onDismiss: () -> Unit, onSh
     var worked by remember { mutableStateOf("") }
     var change by remember { mutableStateOf("") }
     var need by remember { mutableStateOf("") }
+    val dirty = app.obey.ui.kit.rememberDirty(mood, worked, change, need)
     Panel("Your side", onDismiss, footer = {
         PrimaryButton(if (to.isNotEmpty()) "Share with $to" else "Save", { mood?.let { onShare(SceneSideInput(it, worked.trim(), change.trim(), need.trim())) } }, enabled = mood != null && !busy)
-    }) {
+    }, dirty = dirty) {
         Field("How you feel") { MoodChips(mood) { mood = it } }
         Field("What worked") { TextInput(worked, { worked = it.take(2000) }, "What worked", lines = 2) }
         Field("Next time") { TextInput(change, { change = it.take(2000) }, "Next time", lines = 2) }
@@ -434,7 +437,8 @@ private fun WarmSidePanel(to: String, busy: Boolean, onDismiss: () -> Unit, onSh
 internal fun WarmCheckPanel(busy: Boolean, onDismiss: () -> Unit, onSave: (Int, String) -> Unit) {
     var mood by remember { mutableStateOf<Int?>(null) }
     var note by remember { mutableStateOf("") }
-    Panel("The morning after", onDismiss, footer = { PrimaryButton("Send", { mood?.let { onSave(it, note.trim()) } }, enabled = mood != null && !busy) }) {
+    val dirty = app.obey.ui.kit.rememberDirty(mood, note)
+    Panel("The morning after", onDismiss, footer = { PrimaryButton("Send", { mood?.let { onSave(it, note.trim()) } }, enabled = mood != null && !busy) }, dirty = dirty) {
         Field("How you feel") { MoodChips(mood) { mood = it } }
         Field("Anything you still need") { TextInput(note, { note = it.take(500) }, "Anything you still need") }
     }

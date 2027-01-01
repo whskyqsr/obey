@@ -407,10 +407,11 @@ private fun WarmBothMoods(rel: Relationship, myId: String, onSeeAll: () -> Unit)
 private fun WarmPausePanel(s: Session, vm: PauseViewModel, busy: Boolean, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf("") }
     val direct = s.canManage
+    val dirty = app.obey.ui.kit.rememberDirty(reason)
     Panel(
         if (direct) "Pause the dynamic?" else "Ask to pause the dynamic?",
         onDismiss = onDismiss,
-        footer = { PrimaryButton(if (direct) "Pause" else "Ask", { vm.start(reason) { onDismiss() } }, busy = busy) },
+        footer = { PrimaryButton(if (direct) "Pause" else "Ask", { vm.start(reason) { onDismiss() } }, busy = busy) }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(
@@ -441,6 +442,8 @@ private fun WarmSwapPanel(s: Session, vm: RoleSwapViewModel, onDismiss: () -> Un
     val valid = endsAt == null || endsAt.isAfter(Instant.now())
     val sub = if (self.role == Role.Submissive) "your" else "${partner.displayName}'s"
     fun flip(r: Role) = if (r == Role.Dominant) Role.Submissive else Role.Dominant
+    // Before the pickers below, which return early: the starting point must be taken once, when the panel opens.
+    val dirty = app.obey.ui.kit.rememberDirty(timed, at, pause)
 
     when (picking) {
         "date" -> {
@@ -465,7 +468,7 @@ private fun WarmSwapPanel(s: Session, vm: RoleSwapViewModel, onDismiss: () -> Un
     Panel(
         "Swap roles with ${partner.displayName}",
         onDismiss = onDismiss,
-        footer = { PrimaryButton("Ask ${partner.displayName}", { vm.ask(endsAt, pause, onDismiss) }, enabled = valid, busy = busy) },
+        footer = { PrimaryButton("Ask ${partner.displayName}", { vm.ask(endsAt, pause, onDismiss) }, enabled = valid, busy = busy) }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Rows(inset = false) {
@@ -560,13 +563,14 @@ private fun WarmDatePanel(value: DynamicDate, onDismiss: () -> Unit, onSave: (Dy
     val state = rememberDatePickerState(initialSelectedDateMillis = initial?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
     val label = if (kind == "Other") other.trim() else kind
     val date = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+    val dirty = app.obey.ui.kit.rememberDirty(kind, other, state.selectedDateMillis)
     Panel(
         if (value.id.isEmpty()) "Add a date" else value.label,
         onDismiss = onDismiss,
         footer = {
             PrimaryButton("Save", { onSave(DynamicDate(value.id, label, date.toString())) }, enabled = label.isNotEmpty() && date != null)
             if (value.id.isNotEmpty()) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Remove date", onDelete, danger = true) }
-        },
+        }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Chips(kind, (WARM_DATE_PRESETS + "Other").map { it to it }) { kind = it }
@@ -582,10 +586,11 @@ private fun WarmReportPanel(person: Member, onDismiss: () -> Unit, vm: app.obey.
     var reason by remember { mutableStateOf(ReportReason.Other) }
     var details by remember { mutableStateOf("") }
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val dirty = app.obey.ui.kit.rememberDirty(reason, details)
     Panel(
         "Report ${person.displayName}",
         onDismiss = onDismiss,
-        footer = { PrimaryButton("Report", { vm.report(person.userId, null, reason, details.trim()); onDismiss() }, busy = busy) },
+        footer = { PrimaryButton("Report", { vm.report(person.userId, null, reason, details.trim()); onDismiss() }, busy = busy) }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Reports go to the Fealty team, not to ${person.displayName}.", style = KitType.rowSub, color = MaterialTheme.colorScheme.outline)

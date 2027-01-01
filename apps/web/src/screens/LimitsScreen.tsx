@@ -21,7 +21,7 @@ import {
 } from "../api/hooks";
 import type { LimitAnswer, LimitItem, LimitProfileMatch, LimitRating, LimitSide } from "../api/types";
 import { ErrorBox, Icon, IconButton, Loading, OverflowMenu, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Chips, Field, GhostButton, Group, Panel, PrimaryButton, Rows, SelectBox, SwitchRow, SwitchRows, TextAction, TextBox, TextInput } from "../components/kit";
+import { Chips, Field, GhostButton, Group, Panel, PrimaryButton, Rows, SelectBox, SwitchRow, SwitchRows, TextAction, TextBox, TextInput, useDirty } from "../components/kit";
 import { type LimitRow, RATINGS, type Verdict, byCategory, chartImage, limitRows, otherSide, usualSide, verdict } from "../lib/limits";
 import { useRel } from "../lib/relationship";
 import { useBack } from "../lib/useBack";
@@ -542,8 +542,9 @@ function NotePanel({
   onSave(side: LimitSide, note: string): void;
 }) {
   const [notes, setNotes] = useState(() => Object.fromEntries(sides.map((s) => [s, answers[s][item.key]?.note ?? ""])) as Record<LimitSide, string>);
+  const dirty = useDirty([notes]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Add a note"
@@ -573,8 +574,9 @@ function AddPanel({ onClose, onAdded }: { onClose(): void; onAdded(key: string):
   const snack = useSnackbar();
   const [title, setTitle] = useState("");
   const [cat, setCat] = useState<string>(OWN_CATEGORY);
+  const dirty = useDirty([title, cat]);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Add your own"

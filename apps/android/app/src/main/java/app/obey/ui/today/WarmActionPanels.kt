@@ -78,12 +78,13 @@ fun WarmDone(o: Occurrence, onDismiss: () -> Unit, sendTo: String?, onDone: (not
         o.askMood -> "Check in"
         else -> "Mark done"
     }
+    val dirty = app.obey.ui.kit.rememberDirty(note, mood, entry)
     Panel(
         title = title,
         onDismiss = onDismiss,
         footer = {
             PrimaryButton(action, { onDone(note, mood, entry.takeIf { o.asksJournal }) }, enabled = !needsProof && (!o.askMood || mood != null) && (!o.asksJournal || entry.isNotBlank()))
-        },
+        }, dirty = dirty,
     ) {
         if (sending && o.approvalRequired) Text("${sendTo ?: "Your Dominant"} approves it. Your count is locked until then.", style = KitType.rowSub, color = c.outline)
         if (o.asksJournal) {
@@ -141,6 +142,7 @@ fun WarmCount(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit, partn
         o.approvalRequired && partner != null -> "$partner approves the count at ${formatTime(o.dueAt)}, or when you send it."
         else -> "${o.countBounds.replaceFirstChar { it.uppercase() }}, by ${formatTime(o.dueAt)}."
     }
+    val dirty = app.obey.ui.kit.rememberDirty(n)
     Panel(
         title = o.title,
         onDismiss = onDismiss,
@@ -149,7 +151,7 @@ fun WarmCount(o: Occurrence, onDismiss: () -> Unit, onSave: (Int) -> Unit, partn
                 Box(Modifier.weight(1f)) { PrimaryButton("Save", { if (n == o.count) onDismiss() else onSave(n) }) }
                 if (canSend) Box(Modifier.weight(1f)) { GhostButton("Send now", { onSend!!(n) }) }
             }
-        },
+        }, dirty = dirty,
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ n -= 1 }, enabled = n > 0, modifier = Modifier.size(56.dp).clip(CircleShape).background(c.surfaceContainerHigh)) { Icon(Icons.Outlined.Remove, "One fewer") }
@@ -186,10 +188,11 @@ fun WarmSendBack(o: Occurrence, onDismiss: () -> Unit, who: String?, onConfirm: 
             d.toInstant().toString()
         }
     }
+    val dirty = app.obey.ui.kit.rememberDirty(text, again)
     Panel(
         title = "Send back ${o.title}",
         onDismiss = onDismiss,
-        footer = { PrimaryButton("Send back", { onConfirm(text.trim().ifEmpty { null }, dueAt()) }) },
+        footer = { PrimaryButton("Send back", { onConfirm(text.trim().ifEmpty { null }, dueAt()) }) }, dirty = dirty,
     ) {
         ProofPhotos(o.id, canAdd = false)
         Field("Say why") { TextInput(text, { if (it.length <= 2000) text = it }, "Say why", lines = 2, placeholder = who?.let { "$it sees this under the task" }) }

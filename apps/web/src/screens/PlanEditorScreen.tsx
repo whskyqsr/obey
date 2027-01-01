@@ -23,7 +23,9 @@ export function WarmPlanEditor({
   valid,
   onCancel,
   onSave,
+  dirty,
 }: {
+  dirty?: boolean;
   draft: Draft;
   set(p: Partial<Draft>): void;
   title: string;
@@ -134,6 +136,7 @@ export function WarmPlanEditor({
     <Panel
       open
       onClose={onCancel}
+      dirty={dirty}
       title={title}
       footer={
         <>

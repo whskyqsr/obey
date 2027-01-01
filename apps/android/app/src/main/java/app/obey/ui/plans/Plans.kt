@@ -41,6 +41,7 @@ import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -461,6 +462,10 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
     }
 
     var picking by remember { mutableStateOf<String?>(null) }
+    // Everything the form edits, as it opened: an accidental close asks before dropping changes (Jake, Jan 1 2027).
+    val dirty = app.obey.ui.kit.rememberDirty(draft, askReason)
+    // The time chip opens start and end together underneath it, as on the web (Jake, Jan 1 2027).
+    var timeOpen by remember { mutableStateOf(false) }
     val partner = session?.partners?.firstOrNull()?.let { session.nameOf(it.userId) }
     val zone = ZoneId.systemDefault()
     if (onCurfew && !draft.allDay) {
@@ -497,6 +502,7 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
     app.obey.ui.kit.Panel(
         title = if (current == null) "New plan" else "Edit plan",
         onDismiss = closeEditor,
+        dirty = dirty,
         footer = {
             if (n != null) app.obey.ui.kit.GhostButton("End at ${shortTime(n.dueAt)}", { endedAt = n.dueAt; draft = draft.copy(end = parseInstant(n.dueAt).local().toLocalDateTime()) })
             val verb = if (current == null) "Add" else "Save"
@@ -520,18 +526,18 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
             if (!draft.allDay) {
                 val a = formatTime(draft.start.atZone(zone).iso())
                 val b = formatTime(draft.end.atZone(zone).iso())
-                app.obey.ui.kit.ToggleChip("${if (a.takeLast(2) == b.takeLast(2)) shortTime(draft.start.atZone(zone).iso()) else a} – $b", false, { picking = "startTime" })
+                app.obey.ui.kit.ToggleChip("${if (a.takeLast(2) == b.takeLast(2)) shortTime(draft.start.atZone(zone).iso()) else a} – $b", timeOpen, { timeOpen = !timeOpen })
             }
             if (current == null) app.obey.ui.kit.ToggleChip(draft.every?.let { EVERY[it] } ?: "Once", draft.every != null, { choosingRepeat = true })
             // Plans made before per-task choices (Dec 21) may still skip everything; that can be switched off here.
             if (draft.pause) app.obey.ui.kit.ToggleChip("Skip tasks during it", true, { draft = draft.copy(pause = false) })
         }
+        if (timeOpen && !draft.allDay) PlanTimes(draft.start, draft.end) { start, end -> draft = draft.copy(start = start, end = end) }
         app.obey.ui.kit.SwitchRows {
             app.obey.ui.kit.SwitchRow("All day", draft.allDay, { on ->
                 draft = if (!on) draft.copy(allDay = false) else draft.copy(allDay = true, startDay = d, endDay = if (draft.endDay.isBefore(d)) d else draft.endDay)
             })
         }
-        if (!draft.allDay) TextButton(onClick = { picking = "endTime" }) { Text("Ends ${formatTime(draft.end.atZone(zone).iso())}${if (draft.end.toLocalDate().isAfter(d)) " the next day" else ""}", color = c.primary) }
         when {
             !onCurfew || draft.allDay -> {}
             pending != null -> WaitingOn(askWho, pending)
@@ -632,21 +638,43 @@ fun PlanDialog(event: CalendarEvent?, day: LocalDate, onDismiss: () -> Unit, onC
                 dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
             ) { DatePicker(state = state) }
         }
-        "startTime", "endTime" -> {
-            val at = if (p == "startTime") draft.start else draft.end
+    }
+}
+
+/**
+ * The plan's time, start and end in one place, under its chip (Jake, Jan 1 2027: the chip showed both but only set the
+ * start). Starts and Ends pick which one the clock changes. Moving the start keeps the length; an end at or before the
+ * start is the next day, and says so.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlanTimes(start: LocalDateTime, end: LocalDateTime, onChange: (LocalDateTime, LocalDateTime) -> Unit) {
+    var which by remember { mutableStateOf("start") }
+    val zone = ZoneId.systemDefault()
+    fun label(t: LocalDateTime) = formatTime(t.atZone(zone).iso())
+    val nextDay = end.toLocalDate().isAfter(start.toLocalDate())
+    val now by androidx.compose.runtime.rememberUpdatedState(start to end)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        app.obey.ui.kit.Chips(which, listOf("start" to "Starts ${label(start)}", "end" to "Ends ${label(end)}${if (nextDay) " the next day" else ""}"), { which = it })
+        // One clock, for whichever end is picked; a new state each time so it opens on that time.
+        key(which) {
+            val at = if (which == "start") start else end
             val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
-            Sheet(
-                onDismissRequest = { picking = null },
-                text = { TimePicker(state = state) },
-                confirmButton = {
-                    Button(onClick = {
-                        val t = LocalTime.of(state.hour, state.minute)
-                        draft = if (p == "startTime") draft.moveStart(draft.start.toLocalDate().atTime(t)) else draft.copy(end = draft.end.toLocalDate().atTime(t))
-                        picking = null
-                    }) { Text("OK") }
-                },
-                dismissButton = { TextButton(onClick = { picking = null }) { Text("Cancel") } },
-            )
+            LaunchedEffect(state.hour, state.minute) {
+                val (s, e) = now
+                val t = LocalTime.of(state.hour, state.minute)
+                if (which == "start") {
+                    if (t != s.toLocalTime()) {
+                        val length = Duration.between(s, e).coerceAtLeast(Duration.ofMinutes(15))
+                        val ns = s.toLocalDate().atTime(t)
+                        onChange(ns, ns.plus(length))
+                    }
+                } else if (t != e.toLocalTime()) {
+                    val same = s.toLocalDate().atTime(t)
+                    onChange(s, if (same.isAfter(s)) same else same.plusDays(1))
+                }
+            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = state) }
         }
     }
 }

@@ -153,6 +153,7 @@ export function NoteComments({ note }: { note: Note }) {
 
 /** Send a submitted task back, with an optional note on what to fix that lands in its comments. */
 export function SendBackDialog({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
-  return <WarmSendBack o={o} open={open} onClose={onClose} />;
+  // Mounted only while open, so each opening starts fresh and "Discard" really discards.
+  return open ? <WarmSendBack o={o} open onClose={onClose} /> : null;
 }
 

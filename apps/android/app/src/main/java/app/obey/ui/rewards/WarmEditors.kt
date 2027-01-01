@@ -65,6 +65,7 @@ internal fun RewardEditorPanel(existing: Reward?, chastity: Boolean, onDismiss: 
         if (chastity || existing?.lockMinutes != null) Does.Lock to "Time off the lock" else null,
     )
     val ok = title.isNotBlank() && cost.toIntOrNull() != null
+    val dirty = app.obey.ui.kit.rememberDirty(title, cost, body, does, lock)
     Panel(
         title = if (existing == null) "New reward" else "Edit reward",
         onDismiss = onDismiss,
@@ -85,7 +86,7 @@ internal fun RewardEditorPanel(existing: Reward?, chastity: Boolean, onDismiss: 
                 )
             })
             if (onDelete != null) TextAction("Delete reward", { deleting = true }, danger = true)
-        },
+        }, dirty = dirty,
     ) {
         Field("Name") { TextInput(title, { title = it.take(200) }, "Name", placeholder = "Breakfast in bed") }
         Field("Points") { TextInput(cost, { v -> cost = v.filter { it.isDigit() }.take(6) }, "Points", number = true) }
@@ -127,13 +128,14 @@ internal fun ConsequenceEditorPanel(existing: Consequence?, chastity: Boolean, o
     var lock by remember { mutableStateOf(existing?.lockMinutes) }
     var deleting by remember { mutableStateOf(false) }
     val showLock = chastity || existing?.lockMinutes != null
+    val dirty = app.obey.ui.kit.rememberDirty(title, body, severity, lock)
     Panel(
         title = if (existing == null) "New consequence" else "Edit consequence",
         onDismiss = onDismiss,
         footer = {
             PrimaryButton("Save", enabled = title.isNotBlank(), onClick = { onSave(ConsequenceInput(title.trim(), body, severity, if (showLock) lock else null)) })
             if (onDelete != null) TextAction("Delete consequence", { deleting = true }, danger = true)
-        },
+        }, dirty = dirty,
     ) {
         Field("Name") { TextInput(title, { title = it.take(200) }, "Name", placeholder = "Write lines, 50") }
         Field("How hard") { BoltPicker(severity) { severity = it } }
@@ -153,6 +155,7 @@ internal fun WarmAdjust(members: List<Pair<String, String>>, initial: String?, o
     var delta by remember { mutableStateOf(25) }
     var note by remember { mutableStateOf("") }
     val name = members.firstOrNull { it.first == user }?.second ?: "their"
+    val dirty = app.obey.ui.kit.rememberDirty(user, delta, note)
     app.obey.ui.kit.Panel(
         title = "Adjust $name's points",
         onDismiss = onDismiss,
@@ -162,7 +165,7 @@ internal fun WarmAdjust(members: List<Pair<String, String>>, initial: String?, o
                 onClick = { onSave(user, delta, note.trim()) },
                 enabled = user.isNotEmpty() && delta != 0 && note.isNotBlank(),
             )
-        },
+        }, dirty = dirty,
     ) {
         if (members.size > 2) app.obey.ui.kit.Chips(user, members) { user = it }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {

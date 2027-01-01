@@ -8,7 +8,7 @@ import type { Kit, KitItem } from "@obey/contracts";
 import { useApplyKit, useCopySharedKit, useDeleteKit, useLibrary, useMyKits, useSaveKit, useShareKit, useSharedKit, useTasks, useUpdateKit } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { ErrorBox, Icon, IconButton, Loading, PageHeader, cx, useSnackbar } from "../components/ui";
-import { Check, Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, TextAction, TextInput, useAsk } from "../components/kit";
+import { Check, Chips, EmptyState, Field, GhostButton, Group, ListRow, Panel, PrimaryButton, Rows, TextAction, TextInput, useAsk, useDirty } from "../components/kit";
 import { browserTimeZone, fmtClock, fmtDate, today } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { kitItemSummary, kitLink, usable, useKits } from "../pages/Kits";
@@ -288,9 +288,10 @@ function EditPanel({ kit, onClose }: { kit: Kit; onClose(): void }) {
   const [title, setTitle] = useState(kit.title);
   const [description, setDescription] = useState(kit.description);
   const [keep, setKeep] = useState(() => new Set(kit.items.map((i) => i.key)));
+  const dirty = useDirty([title, description, [...keep]]);
   const items = sorted(kit.items);
   return (
-    <Panel
+    <Panel dirty={dirty}
       open
       onClose={onClose}
       title="Edit kit"

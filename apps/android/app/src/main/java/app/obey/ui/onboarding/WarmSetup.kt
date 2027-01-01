@@ -243,10 +243,11 @@ fun WarmJoinPanel(vm: SettingsViewModel, onDismiss: () -> Unit) {
     var role by remember { mutableStateOf<Role?>(null) }
     var named by remember { mutableStateOf<Role?>(null) }
     LaunchedEffect(code) { named = if (code.trim().length >= 4) vm.previewInvite(code)?.role else null }
+    val dirty = app.obey.ui.kit.rememberDirty(code, role)
     Panel(
         "Join your partner",
         onDismiss = onDismiss,
-        footer = { PrimaryButton("Join", { vm.join(code, named ?: role ?: Role.Submissive); onDismiss() }, enabled = code.trim().length >= 4, busy = busy) },
+        footer = { PrimaryButton("Join", { vm.join(code, named ?: role ?: Role.Submissive); onDismiss() }, enabled = code.trim().length >= 4, busy = busy) }, dirty = dirty,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field("Invite link or code") { TextInput(code, { code = it }, "Invite link or code") }
