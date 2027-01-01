@@ -353,10 +353,16 @@ private fun WarmBothMoods(rel: Relationship, myId: String, onSeeAll: () -> Unit)
         Canvas(Modifier.padding(horizontal = PageGutter).fillMaxWidth().height(90.dp)) {
             val y = { m: Int -> 6.dp.toPx() + ((5 - m) / 4f) * (size.height - 12.dp.toPx()) }
             people.forEachIndexed { k, (m, _) ->
-                val pts = list.filter { it.userId == m.userId }.sortedBy { it.at }.map { e ->
-                    val t = runCatching { Instant.parse(e.at).toEpochMilli() }.getOrDefault(end)
-                    Offset(((t - start).toFloat() / (end - start)) * size.width, y(e.mood))
-                }
+                // One point a day (that day's average), so several check-ins in a day don't draw a cliff.
+                val zone = java.time.ZoneId.systemDefault()
+                val pts = list.filter { it.userId == m.userId }
+                    .groupBy { runCatching { Instant.parse(it.at).atZone(zone).toLocalDate() }.getOrNull() }
+                    .filterKeys { it != null }.toSortedMap(compareBy { it })
+                    .map { (day, es) ->
+                        val t = day!!.atTime(12, 0).atZone(zone).toInstant().toEpochMilli().coerceIn(start, end)
+                        val avg = es.map { it.mood }.average().toFloat()
+                        Offset(((t - start).toFloat() / (end - start)) * size.width, 6.dp.toPx() + ((5 - avg) / 4f) * (size.height - 12.dp.toPx()))
+                    }
                 val path = Path()
                 if (pts.size == 1) {
                     path.moveTo(0f, pts[0].y); path.lineTo(size.width, pts[0].y)

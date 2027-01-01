@@ -331,14 +331,21 @@ function BothMoods() {
   const H = 90;
   const end = Date.now();
   const start = end - 30 * 86_400_000;
-  const x = (iso: string) => ((new Date(iso).getTime() - start) / (end - start)) * W;
+  const x = (iso: string) => Math.max(0, Math.min(W, ((new Date(iso).getTime() - start) / (end - start)) * W));
   const y = (m: number) => 6 + ((5 - m) / 4) * (H - 12);
   return (
     <Group title={people.length > 1 ? "Mood, both of you" : "Mood"} action={<TextAction onClick={() => void navigate({ to: "/dynamic/mood" })}>See all</TextAction>}>
       <div className="px-4 md:px-6">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full" role="img" aria-label="Mood over the last 30 days">
           {people.map(({ id, i }) => {
-            const pts = list.filter((m) => m.userId === id).sort((a, b) => a.at.localeCompare(b.at));
+            // One point a day (that day's average), so several check-ins in a day don't draw a cliff.
+            const byDay = new Map<string, { at: string; sum: number; n: number }>();
+            for (const m of list.filter((e) => e.userId === id).sort((a, b) => a.at.localeCompare(b.at))) {
+              const d = localDateOf(new Date(m.at));
+              const cur = byDay.get(d) ?? { at: `${d}T12:00:00`, sum: 0, n: 0 };
+              byDay.set(d, { at: cur.at, sum: cur.sum + m.mood, n: cur.n + 1 });
+            }
+            const pts = [...byDay.values()].map((v) => ({ at: new Date(v.at).toISOString(), mood: v.sum / v.n }));
             const d = pts.length > 1 ? pts.map((p, j) => `${j ? "L" : "M"}${x(p.at).toFixed(1)},${y(p.mood).toFixed(1)}`).join(" ") : `M0,${y(pts[0]!.mood)} L${W},${y(pts[0]!.mood)}`;
             return <path key={id} d={d} fill="none" vectorEffect="non-scaling-stroke" strokeWidth={2} strokeLinejoin="round" className={STROKE[i % STROKE.length]} />;
           })}
