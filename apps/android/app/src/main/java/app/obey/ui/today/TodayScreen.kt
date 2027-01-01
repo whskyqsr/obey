@@ -654,6 +654,8 @@ fun TodayScreen(
                         else Greeting(greeting, if (quiet) "" else summary)
                     }
                     offlineSince?.let { at -> item(key = "offline") { OfflineBanner(at) } }
+                    // The partner's latest mood and energy, always near the top (Jake, Jan 1 2027).
+                    if (warm) item(key = "mood-partner") { app.obey.ui.mood.WarmPartnerMood(onOpen = onOpenMood) }
                     // Round 3: the setup list (boards 003–008) or "hasn't joined yet" (011), then today's mood check-in.
                     if (warm && session != null && !session.readOnly) {
                         item(key = "setup") { app.obey.ui.onboarding.WarmSetupCard() }
@@ -754,7 +756,6 @@ fun TodayScreen(
                         item(key = "h-over") { SectionHeader("Overdue") }
                         rows("o-", overdue)
                     }
-                    if (warm) item(key = "mood-partner") { app.obey.ui.mood.WarmPartnerMood(onOpen = onOpenMood) }
                     if (warm) {
                         if (openList.isNotEmpty()) item(key = "h-today") {
                             SectionHeader(

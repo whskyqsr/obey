@@ -1,4 +1,4 @@
-import { moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
@@ -228,7 +228,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const date = filed?.date ?? localParts(deps.now(), zone).date;
     const [row] = await db
       .insert(moodCheckins)
-      .values({ relationshipId, userId: req.user.id, slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
+      .values({ relationshipId, userId: req.user.id, createdAt: deps.now(), slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
       .returning();
     const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
       .map((m) => m.userId)
@@ -241,6 +241,47 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
         data: { type: "mood_low", relationshipId, checkinId: row!.id },
       });
     reply.status(201);
+    return answerDto(row!);
+  });
+
+  /**
+   * Changing my own answer while it's still on Today (an hour). The partner sees the new one; a low mood that isn't low
+   * any more leaves their Needs you, and one that becomes low joins it (with the same push as a new low answer).
+   */
+  app.patch<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId", async (req): Promise<MoodCheckin> => {
+    const { id: relationshipId, checkinId } = req.params;
+    await requireMember(db, relationshipId, req.user.id);
+    const input = moodCheckinChange.parse(req.body);
+    const [a] = await db
+      .select()
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.id, checkinId), eq(moodCheckins.relationshipId, relationshipId)));
+    if (!a) throw notFound();
+    if (a.userId !== req.user.id) throw forbidden("only your own answer can be changed");
+    if (deps.now().getTime() - a.createdAt.getTime() > MOOD_CHANGE_MINUTES * 60_000) throw forbidden("it's too late to change this one");
+    const [setting] = await db
+      .select()
+      .from(moodCheckinSettings)
+      .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, req.user.id)));
+    const becameLow = input.mood <= 2 && a.mood > 2;
+    const [row] = await db
+      .update(moodCheckins)
+      .set({
+        mood: input.mood,
+        energy: setting?.energy === false || a.energy === null && !setting ? null : input.energy,
+        note: input.note || null,
+        // Newly low: it asks the partner again, even if they'd seen the earlier answer.
+        ...(becameLow && { seenAt: null }),
+      })
+      .where(eq(moodCheckins.id, checkinId))
+      .returning();
+    if (becameLow) {
+      const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
+        .map((m) => m.userId)
+        .filter((u) => u !== req.user.id);
+      if (others.length)
+        await notifier.send(others, { title: "Fealty", body: `${req.user.displayName} is feeling low`, data: { type: "mood_low", relationshipId, checkinId } });
+    }
     return answerDto(row!);
   });
 

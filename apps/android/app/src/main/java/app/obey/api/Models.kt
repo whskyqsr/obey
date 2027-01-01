@@ -817,6 +817,16 @@ data class MoodCheckinInput(
     val timezone: String,
 )
 
+/** Changing my own answer within [MOOD_CHANGE_MINUTES] of sending it. Nulls are sent, so a note can be cleared. */
+@Serializable
+data class MoodCheckinChange(
+    val mood: Int,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val energy: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val note: String? = null,
+)
+
+const val MOOD_CHANGE_MINUTES = 60L
+
 @Serializable
 data class MoodReplyInput(val text: String)
 

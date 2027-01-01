@@ -717,6 +717,17 @@ export const moodCheckinInput = z.object({
 });
 export type MoodCheckinInput = z.input<typeof moodCheckinInput>;
 
+/** Changing my own answer within the hour it stays on Today. */
+export const moodCheckinChange = z.object({
+  mood,
+  energy: mood.nullable().default(null),
+  note: z.string().trim().max(300).nullable().default(null),
+});
+export type MoodCheckinChange = z.input<typeof moodCheckinChange>;
+
+/** How long my answer stays on Today as one line, and can be changed. */
+export const MOOD_CHANGE_MINUTES = 60;
+
 /** Everything Today and the chart need: everyone's settings, what's waiting for me, and recent answers. */
 export const moodCheckins = z.object({
   settings: z.array(moodCheckinSetting),

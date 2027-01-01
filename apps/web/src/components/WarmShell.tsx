@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import type { Features } from "../api/types";
 import { MenuContext, type Menu } from "../lib/menu";
+import { useMoodCheckins } from "../api/hooks";
 import { useRel } from "../lib/relationship";
 import { useHistoryTrail } from "../lib/origin";
 import { useNeedsYou } from "../lib/today";
@@ -26,6 +27,8 @@ export interface WarmDest {
   label: string;
   icon: string;
   feature?: keyof Features;
+  /** Shown only while mood check-ins are on for someone in the dynamic. */
+  mood?: boolean;
 }
 
 export const W_TODAY: WarmDest = { to: "/", label: "Today", icon: "today" };
@@ -48,6 +51,7 @@ const MORE_SECTIONS: WarmDest[] = [
   { to: "/location", label: "Location", icon: "location_on", feature: "location" },
   { to: "/chastity", label: "Chastity", icon: "lock", feature: "chastity" },
   { to: "/stats", label: "Stats", icon: "monitoring", feature: "stats" },
+  { to: "/mood", label: "Mood", icon: "mood", mood: true },
   { to: "/review", label: "Monthly review", icon: "insert_chart", feature: "review" },
   { to: "/kits", label: "Kits", icon: "inventory_2" },
 ];
@@ -57,10 +61,11 @@ const NOT_SOLO = ["/agreement", "/chastity"];
 
 /** More's sections for this dynamic. Consequences join them when Rewards (their usual home) is switched off. */
 export function useWarmSections(): WarmDest[] {
-  const { features, solo } = useRel();
+  const { features, solo, rel } = useRel();
+  const moodOn = !!useMoodCheckins(rel.id, 1).data?.settings.some((s) => s.on);
   const list = [...MORE_SECTIONS];
   if (!features.points) list.splice(2, 0, W_CONSEQUENCES);
-  return list.filter((d) => (!d.feature || features[d.feature]) && !(solo && NOT_SOLO.includes(d.to)));
+  return list.filter((d) => (!d.feature || features[d.feature]) && (!d.mood || moodOn) && !(solo && NOT_SOLO.includes(d.to)));
 }
 
 function isActive(pathname: string, to: string) {

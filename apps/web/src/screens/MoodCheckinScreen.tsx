@@ -3,10 +3,11 @@
  * (a Dominant can turn it on for their submissive), the card on Today while one is waiting, the partner's answer on
  * their Today, a low mood in Needs you, and the "Mood and energy" chart. Not a task: nothing is missed or counted.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { MOOD_CHANGE_MINUTES } from "@obey/contracts";
 import type { MoodCheckin, MoodCheckinSetting } from "../api/types";
-import { useAnswerMood, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useSetMoodCheckin } from "../api/hooks";
+import { useAnswerMood, useChangeMood, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useSetMoodCheckin } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { Avatar } from "../components/Avatar";
 import { Icon, PageHeader, cx, useSnackbar } from "../components/ui";
@@ -90,97 +91,222 @@ export function Scale({ kind, value, onPick, size = 48 }: { kind: "mood" | "ener
 }
 
 /** Board D: the faces, the batteries if asked, a word for the partner, Send. */
-function AnswerPanel({ slot, energy, start, onClose }: { slot: string | null; energy: boolean; start: { mood: number | null; energy: number | null }; onClose(): void }) {
+/** The faces, the batteries if asked, and after the first tap a word for the partner and Send, all in the card. */
+function AnswerForm({
+  askEnergy,
+  start,
+  action,
+  busy,
+  onSend,
+  onCancel,
+}: {
+  askEnergy: boolean;
+  start?: { mood: number; energy: number | null; note: string | null };
+  action: string;
+  busy: boolean;
+  onSend(v: { mood: number; energy: number | null; note: string | null }): void;
+  onCancel?(): void;
+}) {
   const { rel, me } = useRel();
-  const snack = useSnackbar();
-  const answer = useAnswerMood(rel.id);
-  const [mood, setMood] = useState(start.mood);
-  const [en, setEn] = useState(start.energy);
-  const [note, setNote] = useState("");
+  const [mood, setMood] = useState<number | null>(start?.mood ?? null);
+  const [en, setEn] = useState<number | null>(start?.energy ?? null);
+  const [note, setNote] = useState(start?.note ?? "");
   const partner = rel.members.find((m) => m.userId !== me.user.id)?.displayName;
+  const touched = mood != null || en != null;
   return (
-    <Panel
-      open
-      onClose={onClose}
-      title="How are you feeling?"
-      footer={
-        <PrimaryButton
-          busy={answer.isPending}
-          disabled={!mood || (energy && !en)}
-          onClick={() =>
-            answer.mutate({ mood: mood!, energy: energy ? en : null, note: note.trim() || null, slot }, { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) })
-          }
-        >
-          Send
-        </PrimaryButton>
-      }
-    >
+    <>
       <Field label="Mood">
-        <Scale kind="mood" value={mood} onPick={setMood} />
+        <Scale kind="mood" value={mood} onPick={setMood} size={44} />
       </Field>
-      {energy && (
+      {askEnergy && (
         <Field label="Energy">
-          <Scale kind="energy" value={en} onPick={setEn} />
+          <Scale kind="energy" value={en} onPick={setEn} size={44} />
         </Field>
       )}
-      <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A word for ${partner} (optional)` : "A word (optional)"} />
-    </Panel>
+      {touched ? (
+        <div className="flex flex-col gap-3">
+          <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A word for ${partner} (optional)` : "A word (optional)"} />
+          <PrimaryButton
+            busy={busy}
+            disabled={!mood || (askEnergy && !en)}
+            onClick={() => onSend({ mood: mood!, energy: askEnergy ? en : null, note: note.trim() || null })}
+          >
+            {action}
+          </PrimaryButton>
+          {onCancel && (
+            <div className="flex justify-center">
+              <TextAction onClick={onCancel}>Cancel</TextAction>
+            </div>
+          )}
+        </div>
+      ) : (
+        partner && <p className="text-row-sub text-outline">{partner} sees your answers.</p>
+      )}
+    </>
   );
 }
 
 /**
- * Board C: my check-in waiting on Today until it's answered. Tapping a face or battery opens the panel with it picked.
- * Draws nothing when none is due.
+ * One answer as a single line: face and battery, "Good, but tired", who and when, and the note. My own (for an hour
+ * after I send it) and the partner's latest on Today look the same; an answer from before today is quieter.
+ */
+function MoodLine({
+  answer,
+  who,
+  quiet,
+  hideNote,
+  divided,
+  onClick,
+  trailing,
+}: {
+  answer: MoodCheckin;
+  who: string;
+  quiet?: boolean;
+  hideNote?: boolean;
+  divided?: boolean;
+  onClick(): void;
+  trailing?: ReactNode;
+}) {
+  // Icons with their words under them (Jake, Jan 1 2027): a glance, and the word settles one-bar battery differences.
+  const badge = (icon: string, label: string, filled?: boolean) => (
+    <span className="flex w-12 flex-col items-center gap-0.5">
+      <Icon name={icon} size={28} filled={filled} className={quiet ? "text-outline" : "text-primary"} />
+      <span className="text-row-sub text-outline">{label}</span>
+    </span>
+  );
+  return (
+    <button type="button" onClick={onClick} aria-label={`${who}: ${moodWords(answer.mood, answer.energy)}`} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left", divided && "border-t border-outline-variant")}>
+      <span className="flex shrink-0 items-center gap-1">
+        {badge(FACE[answer.mood - 1]!, MOODS[answer.mood - 1]!)}
+        {answer.energy != null && badge(BATTERY[answer.energy - 1]!, ENERGIES[answer.energy - 1]!, true)}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cx("block truncate text-row", quiet ? "text-on-surface-variant" : "text-on-surface")}>{who}</span>
+        <span className="block text-row-sub text-outline">{[when(answer.createdAt), !hideNote && answer.note && `“${answer.note}”`].filter(Boolean).join(" · ")}</span>
+      </span>
+      {trailing ?? <Icon name="chevron_right" size={20} className="shrink-0 text-outline" />}
+    </button>
+  );
+}
+
+/** Re-renders once at `at` (ms), so a line that lasts an hour goes when the hour is up. */
+function useUntil(at: number | null) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (at == null) return;
+    const left = at - Date.now();
+    if (left <= 0) return;
+    const t = setTimeout(() => tick((n) => n + 1), Math.min(left + 500, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [at]);
+}
+
+/**
+ * Board C, answered in place (Jake, Jan 1 2027: the panel over the card was jarring): tap a face and a battery, then a
+ * word and Send open in the card. Once sent it becomes one line for an hour, which a tap turns back into the card to
+ * change it. Draws nothing when nothing is due and nothing was just sent.
  */
 export function MoodAskCard() {
   const { rel, me } = useRel();
   const q = useMoodCheckins(rel.id, 2);
-  const [open, setOpen] = useState<{ mood: number | null; energy: number | null } | null>(null);
+  const answer = useAnswerMood(rel.id);
+  const change = useChangeMood(rel.id);
+  const snack = useSnackbar();
+  const [editing, setEditing] = useState(false);
   const due = q.data?.due;
   const mine = q.data?.settings.find((s) => s.userId === me.user.id);
-  if (!due || !mine || rel.endedAt) return null;
-  const partner = rel.members.find((m) => m.userId !== me.user.id)?.displayName;
-  return (
-    <div className="mx-4 mb-6 md:mx-6">
+  const last = q.data?.recent.find((a) => a.userId === me.user.id);
+  const until = last ? new Date(last.createdAt).getTime() + MOOD_CHANGE_MINUTES * 60_000 : null;
+  useUntil(until);
+  if (rel.endedAt) return null;
+  const recent = last && until! > Date.now() ? last : null;
+  const askEnergy = mine?.energy ?? recent?.energy != null;
+  let body: ReactNode = null;
+  if (recent && editing) {
+    body = (
+      <Tile className="flex flex-col gap-4 p-4">
+        <div>
+          <div className="text-group text-primary uppercase">Your answer</div>
+          <h2 className="mt-1 font-serif text-panel-title text-on-surface">How are you feeling?</h2>
+        </div>
+        <AnswerForm
+          askEnergy={askEnergy}
+          start={recent}
+          action="Save"
+          busy={change.isPending}
+          onCancel={() => setEditing(false)}
+          onSend={(v) => change.mutate({ id: recent.id, ...v }, { onSuccess: () => setEditing(false), onError: (e) => snack(errorMessage(e)) })}
+        />
+      </Tile>
+    );
+  } else if (due && mine) {
+    body = (
       <Tile className="flex flex-col gap-4 p-4">
         <div>
           <div className="text-group text-primary uppercase">{checkinName(due)}</div>
           <h2 className="mt-1 font-serif text-panel-title text-on-surface">How are you feeling?</h2>
         </div>
-        <Field label="Mood">
-          <Scale kind="mood" value={null} onPick={(m) => setOpen({ mood: m, energy: null })} size={44} />
-        </Field>
-        {mine.energy && (
-          <Field label="Energy">
-            <Scale kind="energy" value={null} onPick={(e) => setOpen({ mood: null, energy: e })} size={44} />
-          </Field>
-        )}
-        {partner && <p className="text-row-sub text-outline">{partner} sees your answers.</p>}
+        <AnswerForm
+          key={due}
+          askEnergy={mine.energy}
+          action="Send"
+          busy={answer.isPending}
+          onSend={(v) => answer.mutate({ ...v, slot: due }, { onError: (e) => snack(errorMessage(e)) })}
+        />
       </Tile>
-      {open && <AnswerPanel slot={due} energy={mine.energy} start={open} onClose={() => setOpen(null)} />}
-    </div>
-  );
+    );
+  } else if (recent) {
+    body = (
+      <Tile>
+        <MoodLine answer={recent} who="You" onClick={() => setEditing(true)} trailing={<span className="shrink-0 text-row-sub text-primary">Change</span>} />
+      </Tile>
+    );
+  }
+  return body && <div className="mx-4 mb-6 md:mx-6">{body}</div>;
 }
 
-/** Board E: the partner's latest answer from today, under "Kitten's mood". Draws nothing without one. */
+/**
+ * The partner's latest mood and energy, near the top of Today whatever the day (Jake, Jan 1 2027: "a quick little
+ * insight to how she's feeling"). One line each, quieter when it's from before today; a line saying there's none yet
+ * while check-ins are on. A low one that's waiting in my Needs you leaves its note to that card. Tapping opens the chart.
+ */
 export function PartnerMoodCard() {
-  const { rel, me, memberName } = useRel();
+  const { rel, me, isDom, memberName } = useRel();
   const navigate = useNavigate();
-  const q = useMoodCheckins(rel.id, 2);
-  const latest = q.data?.recent.find((a) => a.userId !== me.user.id && localDateOf(new Date(a.createdAt)) === today());
-  if (!latest) return null;
+  const q = useMoodCheckins(rel.id, 30);
+  if (!q.data || rel.endedAt) return null;
+  const people = rel.members.filter(
+    (m) => m.userId !== me.user.id && (q.data.settings.some((s) => s.userId === m.userId) || q.data.recent.some((a) => a.userId === m.userId)),
+  );
+  if (!people.length) return null;
+  const open = () => void navigate({ to: "/mood" });
   return (
-    <Group title={`${memberName(latest.userId)}'s mood`}>
-      <Rows>
-        <ListRow
-          lead={<Icon name={FACE[latest.mood - 1]!} size={22} />}
-          title={moodWords(latest.mood, latest.energy)}
-          sub={[when(latest.createdAt), latest.note && `“${latest.note}”`].filter(Boolean).join(" · ")}
-          trailing={<Status tone="accent">{latest.slot ? "Check-in" : "Shared"}</Status>}
-          onClick={() => void navigate({ to: "/dynamic/mood" })}
-        />
-      </Rows>
-    </Group>
+    <div className="mx-4 mb-6 md:mx-6">
+      <Tile>
+        {people.map((m, i) => {
+          const latest = q.data.recent.find((a) => a.userId === m.userId);
+          if (!latest)
+            return (
+              <button key={m.userId} type="button" onClick={open} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
+                <Icon name="sentiment_neutral" size={22} className="shrink-0 text-outline" />
+                <span className="min-w-0 flex-1 truncate text-row text-on-surface-variant">No check-ins from {m.displayName} yet</span>
+              </button>
+            );
+          const inNeedsYou = isDom && latest.mood <= 2 && !latest.seen;
+          return (
+            <MoodLine
+              key={m.userId}
+              divided={i > 0}
+              answer={latest}
+              who={memberName(m.userId)}
+              quiet={localDateOf(new Date(latest.createdAt)) !== today()}
+              hideNote={inNeedsYou}
+              onClick={open}
+            />
+          );
+        })}
+      </Tile>
+    </div>
   );
 }
 
@@ -196,7 +322,7 @@ export function MoodNeedsYou() {
   return (
     <>
       {low.map((a) => (
-        <Tile key={a.id} className="mb-3 flex flex-col gap-3 p-4">
+        <Tile key={a.id} className="mx-4 mb-3 flex flex-col gap-3 p-4 md:mx-6">
           <div className="flex items-start gap-3">
             <Avatar userId={a.userId} name={memberName(a.userId)} version={rel.members.find((m) => m.userId === a.userId)?.avatarVersion ?? null} size={28} />
             <div className="min-w-0 flex-1">

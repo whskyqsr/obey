@@ -169,6 +169,10 @@ export const useAnswerMood = (rel: string) =>
   useMoodMutation(rel, (body: { mood: number; energy: number | null; note: string | null; slot?: string | null }) =>
     api<MoodCheckin>(`/relationships/${rel}/mood-checkins`, { method: "POST", body: { ...body, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
   );
+export const useChangeMood = (rel: string) =>
+  useMoodMutation(rel, ({ id, ...body }: { id: string; mood: number; energy: number | null; note: string | null }) =>
+    api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}`, { method: "PATCH", body }),
+  );
 export const useMoodCheckinSeen = (rel: string) => useMoodMutation(rel, (id: string) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/seen`, { method: "POST" }));
 export const useMoodReply = (rel: string) =>
   useMoodMutation(rel, ({ id, text }: { id: string; text: string }) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/reply`, { method: "POST", body: { text } }));
