@@ -162,5 +162,5 @@ Scenes, Chastity; thread 3 = Location, Stats, Kits, Your dynamic, Safe call, Set
 | Kits | 103–104 | thread 3 | done | built; emulator check pending |
 | Your dynamic, pause, switcher, ended | 105–111 | thread 3 | done (pause takes a reason) | built; emulator check pending |
 | Settings, features, notifications, appearance, AI access, delete | 112–118, 126 | thread 3 | done (Look: Warm / Classic in Theme; board 117's per-dynamic Connect Claude box not built, AI approval is per account) | built (Look row; no Light/Dark setting on Android); emulator check pending |
-| Android notifications and widgets | 119–120 | build | n/a | — |
+| Android notifications and widgets | 119–120 | build | n/a | buttons on reminders (Done, More time), approvals (Approve, Send back), curfew (I'm home) and asks for more time (Allow, Keep it) via `push/PushActions.kt`; widgets wear the Warm colours. Not built: board 120's "Quick" widget (Done next, Safe call). Not run on a device |
 | Mood (and energy) check-ins, built last | `mood-energy/mood-energy.png` | thread 3 | done (setting, chart, and `MoodAskCard` / `PartnerMoodCard` / `MoodNeedsYou` for the build thread to mount on Today) | built, with the two-step reminder notification; emulator check pending |

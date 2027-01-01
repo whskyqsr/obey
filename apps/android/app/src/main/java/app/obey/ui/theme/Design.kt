@@ -23,6 +23,8 @@ object Design {
     fun set(activity: Activity, on: Boolean) {
         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
         warm = on
+        // The widgets wear the same look (board 120).
+        app.obey.widget.Widgets.refresh(activity)
         activity.recreate()
     }
 }

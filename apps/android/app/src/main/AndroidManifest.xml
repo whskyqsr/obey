@@ -158,6 +158,9 @@
             android:name=".push.MoodAnswerReceiver"
             android:exported="false" />
         <receiver
+            android:name=".push.PushActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".location.LocationRefreshReceiver"
             android:exported="false">
             <intent-filter>
