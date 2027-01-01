@@ -14,6 +14,7 @@ import {
   useEndRoleSwap,
   useLeaveRelationship,
   useLibrary,
+  useMoodCheckins,
   useMoods,
   useReport,
   useStartPause,
@@ -202,6 +203,7 @@ export function DynamicScreen() {
       <Group title="Together">
         <Rows>
           <ListRow title="How it works" onClick={() => void navigate({ to: "/dynamic/how" })} />
+          <CheckinsRow />
           {(swapWith || inSwap) && (
             <ListRow
               title={swap?.status === "active" ? "Roles swapped" : swap ? "Swap asked for" : "Swap roles"}
@@ -301,8 +303,24 @@ export function DynamicScreen() {
 }
 
 /** Everyone's mood over the last month, one line each in their calendar colour, with a key. */
+function CheckinsRow() {
+  const { rel, me } = useRel();
+  const navigate = useNavigate();
+  const q = useMoodCheckins(rel.id, 1);
+  const mine = q.data?.settings.find((x) => x.userId === me.user.id);
+  const anyOn = q.data?.settings.some((x) => x.on);
+  return (
+    <ListRow
+      title="Mood check-ins"
+      sub={mine?.on ? mine.times.map(fmtClock).join(", ") : anyOn ? "On" : "Off"}
+      onClick={() => void navigate({ to: "/dynamic/checkins" })}
+    />
+  );
+}
+
 function BothMoods() {
   const { rel, me, memberName } = useRel();
+  const navigate = useNavigate();
   const moods = useMoods(rel.id, 30);
   const list = moods.data ?? [];
   if (!list.length) return null;
@@ -316,7 +334,7 @@ function BothMoods() {
   const x = (iso: string) => ((new Date(iso).getTime() - start) / (end - start)) * W;
   const y = (m: number) => 6 + ((5 - m) / 4) * (H - 12);
   return (
-    <Group title={people.length > 1 ? "Mood, both of you" : "Mood"}>
+    <Group title={people.length > 1 ? "Mood, both of you" : "Mood"} action={<TextAction onClick={() => void navigate({ to: "/dynamic/mood" })}>See all</TextAction>}>
       <div className="px-4 md:px-6">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full" role="img" aria-label="Mood over the last 30 days">
           {people.map(({ id, i }) => {
