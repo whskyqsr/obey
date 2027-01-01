@@ -13,9 +13,11 @@ import { CalendarPage } from "./pages/Calendar";
 import { ConsequencesPage } from "./pages/Consequences";
 import { DynamicPage, PeoplePage, HowItWorksPage } from "./pages/Dynamic";
 import { AiAccessPage } from "./pages/AiAccess";
+import { MoodChartScreen, MoodSettingsScreen } from "./screens/MoodCheckinScreen";
 import { AdminReportsPage } from "./pages/AdminReports";
 import { NoteRoutePage, NotesPage } from "./pages/Notes";
 import { Onboarding } from "./pages/Onboarding";
+import { AddDynamicScreen } from "./screens/SetupCard";
 import { RewardsPage } from "./pages/Rewards";
 import { ProtocolsPage } from "./pages/Protocols";
 import { RuleLogPage } from "./pages/RuleLog";
@@ -269,6 +271,10 @@ const sceneRoute = createRoute({
 });
 
 function OnboardingRoute() {
+  return isWarm ? <AddDynamicScreen /> : <LettersOnboardingRoute />;
+}
+
+function LettersOnboardingRoute() {
   const navigate = useNavigate();
   const { select } = useRel();
   return (
@@ -331,6 +337,8 @@ const routeTree = rootRoute.addChildren([
   page("/dynamic/people", PeoplePage),
   page("/dynamic/how", HowItWorksPage),
   page("/dynamic/ai", AiAccessPage),
+  page("/dynamic/mood", () => (isWarm ? <MoodChartScreen /> : <DynamicPage />)),
+  page("/dynamic/checkins", () => (isWarm ? <MoodSettingsScreen /> : <DynamicPage />)),
   page("/places", gated("location", PlacesPage)),
   page("/location", gated("location", LocationPage)),
   page("/curfew", gated("location", CurfewPage)),

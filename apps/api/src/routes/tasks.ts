@@ -1,3 +1,4 @@
+import { partOfDay } from "./moodCheckins.js";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { DateTime } from "luxon";
@@ -22,7 +23,7 @@ import {
 import { addDays, dueInstant, localDate } from "@obey/recurrence";
 import type { Deps } from "../app.js";
 import type { Tx } from "../db/index.js";
-import { consequences, notes, occurrences, places, pointsLedger, relationships, reschedules, taskSeries } from "../db/schema.js";
+import { consequences, moodCheckins, notes, occurrences, places, pointsLedger, relationships, reschedules, taskSeries } from "../db/schema.js";
 import { HttpError, forbidden, notFound, parsePatch } from "../errors.js";
 import { occurrenceDto, rescheduleDto, taskDto } from "../serialize.js";
 import { changeLockTime, openLock } from "../services/chastity.js";
@@ -580,7 +581,23 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
           or(eq(notes.visibility, "shared"), eq(notes.authorId, req.user.id)),
         ),
       );
+    // Mood check-ins (round 3) are check-ins too, with energy when it was asked.
+    const answers = await db
+      .select()
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.relationshipId, req.params.id), gte(moodCheckins.createdAt, since)));
     return [
+      ...answers.map((a) => ({
+        at: a.createdAt.toISOString(),
+        userId: a.userId,
+        mood: a.mood,
+        energy: a.energy,
+        source: "checkin" as const,
+        title: a.slot ? `${partOfDay(a.slot)} check-in` : "Check-in",
+        note: a.note,
+        occurrenceId: null,
+        noteId: null,
+      })),
       ...checkins.map(({ occ, title, assigneeId }) => ({
         at: occ.completedAt!.toISOString(),
         userId: assigneeId,

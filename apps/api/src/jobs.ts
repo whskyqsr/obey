@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import { type Notifier, wantsDetails } from "./notify.js";
 import { promptMonthReviews } from "./routes/months.js";
 import { sceneCheckIns } from "./routes/scenes.js";
+import { sendMoodCheckins } from "./routes/moodCheckins.js";
 import { finishLocks, fmtLength } from "./routes/chastity.js";
 import { deleteOldProofs } from "./services/proofRetention.js";
 import { deleteOldUpdates } from "./routes/updates.js";
@@ -137,7 +138,8 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
   }
   const reviews = await promptMonthReviews(db, notifier, now);
   const sceneChecks = await sceneCheckIns(db, notifier, now);
-  return { missed: missed.length, reminders: reminders.length, reviews, sceneChecks };
+  const moodChecks = await sendMoodCheckins(db, notifier, now);
+  return { missed: missed.length, reminders: reminders.length, reviews, sceneChecks, moodChecks };
 }
 
 async function nameOf(db: Db, userId: string): Promise<string> {

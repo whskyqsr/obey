@@ -1,0 +1,247 @@
+import { moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { and, desc, eq, gte } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import type { Deps } from "../app.js";
+import type { Db } from "../db/index.js";
+import { memberships, moodCheckinSettings, moodCheckins, relationships } from "../db/schema.js";
+import { forbidden, notFound } from "../errors.js";
+import { canManage, requestScope, requireMember } from "../services/access.js";
+import { sendWithWords, type Notifier } from "../notify.js";
+
+/**
+ * Mood check-ins (round 3, Jake approved the boards 2026-12-31): a per-dynamic setting for one member, at the times they
+ * pick, or a Dominant picks for their submissive (then only that Dominant changes it). Not a task: nothing is missed,
+ * earned or counted. Each answer is a mood and, if asked, an energy, plus an optional word; the partner always sees it.
+ * A low mood (1 or 2) waits in the partner's Needs you until they reply or mark it seen; low energy alone doesn't.
+ */
+
+type Row = typeof moodCheckinSettings.$inferSelect;
+type Answer = typeof moodCheckins.$inferSelect;
+
+/** "YYYY-MM-DD", "HH:MM" and the weekday (0 = Sunday) of `at` in `zone`. */
+export function localParts(at: Date, zone: string) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" })
+      .formatToParts(at)
+      .map((x) => [x.type, x.value]),
+  );
+  const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday!);
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, weekday };
+}
+
+const safeZone = (zone: string) => {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return zone;
+  } catch {
+    return "UTC";
+  }
+};
+
+/** The latest of today's times that has come, if today is one of the days. */
+export function dueSlot(s: Pick<Row, "times" | "days" | "timezone">, now: Date): { date: string; slot: string } | null {
+  const { date, time, weekday } = localParts(now, safeZone(s.timezone));
+  if (s.days && !s.days.includes(weekday)) return null;
+  const slot = [...s.times].sort().filter((t) => t <= time).at(-1);
+  return slot ? { date, slot } : null;
+}
+
+const settingDto = (r: Row): MoodCheckinSetting => ({ userId: r.userId, on: true, times: [...r.times].sort(), days: r.days ?? null, energy: r.energy, setBy: r.setBy });
+
+const answerDto = (a: Answer): MoodCheckin => ({
+  id: a.id,
+  userId: a.userId,
+  slot: a.slot,
+  date: a.date,
+  mood: a.mood,
+  energy: a.energy,
+  note: a.note,
+  createdAt: a.createdAt.toISOString(),
+  seen: !!a.seenAt,
+  reply: a.reply,
+  replyBy: a.replyBy,
+});
+
+/** "Morning", "Afternoon" or "Evening" for a time. */
+export const partOfDay = (slot: string) => (slot < "12:00" ? "Morning" : slot < "17:00" ? "Afternoon" : "Evening");
+
+export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) => {
+  const { db, notifier } = deps;
+
+  const settingsOf = (relationshipId: string) => db.select().from(moodCheckinSettings).where(eq(moodCheckinSettings.relationshipId, relationshipId));
+
+  app.get<{ Params: { id: string }; Querystring: { days?: string } }>("/relationships/:id/mood-checkins", async (req): Promise<MoodCheckins> => {
+    const relationshipId = req.params.id;
+    await requireMember(db, relationshipId, req.user.id);
+    const days = Math.min(Math.max(Number(req.query.days) || 30, 1), 400);
+    const settings = await settingsOf(relationshipId);
+    const recent = await db
+      .select()
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.relationshipId, relationshipId), gte(moodCheckins.createdAt, new Date(deps.now().getTime() - days * 86_400_000))))
+      .orderBy(desc(moodCheckins.createdAt));
+    const mine = settings.find((s) => s.userId === req.user.id);
+    const slot = mine ? dueSlot(mine, deps.now()) : null;
+    const answered = slot && recent.some((a) => a.userId === req.user.id && a.date === slot.date && a.slot === slot.slot);
+    return { settings: settings.map(settingDto), due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
+  });
+
+  /** Turning it on or off for someone: themselves, or a Dominant for their submissive. */
+  app.put<{ Params: { id: string; userId: string } }>("/relationships/:id/mood-checkins/settings/:userId", async (req): Promise<MoodCheckinSetting> => {
+    const { id: relationshipId, userId } = req.params;
+    if (requestScope.getStore()?.ai) throw forbidden("check-ins are set in the app");
+    const me = await requireMember(db, relationshipId, req.user.id);
+    const [them] = await db
+      .select()
+      .from(memberships)
+      .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, userId)));
+    if (!them) throw notFound();
+    const own = userId === req.user.id;
+    const [current] = await db
+      .select()
+      .from(moodCheckinSettings)
+      .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, userId)));
+    if (!own && !(canManage(me.role) && them.role === "submissive")) throw forbidden("only a Dominant can set this for their submissive");
+    // A Dominant's choice for their submissive stands until a Dominant changes it.
+    if (own && current?.setBy && current.setBy !== req.user.id) throw forbidden(`only a Dominant can change this`);
+    const input = moodCheckinSettingInput.parse(req.body);
+    if (!input.on) {
+      await db.delete(moodCheckinSettings).where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, userId)));
+      return { userId, on: false, times: [], days: null, energy: true, setBy: null };
+    }
+    const times = [...new Set(input.times)].sort();
+    // A time that has already passed today doesn't fire on saving.
+    const values = {
+      times,
+      days: input.days ?? null,
+      energy: input.energy,
+      timezone: own ? safeZone(input.timezone) : (current?.timezone ?? safeZone(input.timezone)),
+      setBy: own ? null : req.user.id,
+      updatedAt: deps.now(),
+    };
+    const zone = values.timezone;
+    const slot = dueSlot({ ...values, timezone: zone }, deps.now());
+    const lastSent = slot ? `${slot.date} ${slot.slot}` : (current?.lastSent ?? null);
+    const [row] = await db
+      .insert(moodCheckinSettings)
+      .values({ relationshipId, userId, ...values, lastSent })
+      .onConflictDoUpdate({ target: [moodCheckinSettings.relationshipId, moodCheckinSettings.userId], set: { ...values, lastSent } })
+      .returning();
+    if (!own) {
+      await notifier.send([userId], {
+        title: "Fealty",
+        body: `${req.user.displayName} turned on mood check-ins for you`,
+        data: { type: "mood_checkin_setting", relationshipId },
+      });
+    }
+    return settingDto(row!);
+  });
+
+  app.post<{ Params: { id: string } }>("/relationships/:id/mood-checkins", async (req, reply): Promise<MoodCheckin> => {
+    const relationshipId = req.params.id;
+    await requireMember(db, relationshipId, req.user.id);
+    const input = moodCheckinInput.parse(req.body);
+    const [setting] = await db
+      .select()
+      .from(moodCheckinSettings)
+      .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, req.user.id)));
+    const zone = safeZone(setting?.timezone ?? input.timezone);
+    const due = setting ? dueSlot(setting, deps.now()) : null;
+    const slot = input.slot ?? due?.slot ?? null;
+    const date = localParts(deps.now(), zone).date;
+    const [row] = await db
+      .insert(moodCheckins)
+      .values({ relationshipId, userId: req.user.id, slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
+      .returning();
+    const others = (await db.select({ userId: memberships.userId }).from(memberships).where(eq(memberships.relationshipId, relationshipId)))
+      .map((m) => m.userId)
+      .filter((u) => u !== req.user.id);
+    // Only a low mood is news worth a push; the rest shows on Today.
+    if (row!.mood <= 2 && others.length)
+      await notifier.send(others, {
+        title: "Fealty",
+        body: `${req.user.displayName} is feeling low`,
+        data: { type: "mood_low", relationshipId, checkinId: row!.id },
+      });
+    reply.status(201);
+    return answerDto(row!);
+  });
+
+  /** A partner saw a low one (Seen, or after replying). */
+  app.post<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId/seen", async (req): Promise<MoodCheckin> => {
+    const { id: relationshipId, checkinId } = req.params;
+    await requireMember(db, relationshipId, req.user.id);
+    const [a] = await db
+      .select()
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.id, checkinId), eq(moodCheckins.relationshipId, relationshipId)));
+    if (!a) throw notFound();
+    if (a.userId === req.user.id) throw forbidden("that's your own check-in");
+    const [row] = await db.update(moodCheckins).set({ seenAt: a.seenAt ?? deps.now() }).where(eq(moodCheckins.id, checkinId)).returning();
+    return answerDto(row!);
+  });
+};
+
+/** The reply route sits apart so it can use the sender's name in the push. */
+export const moodReplyRoutes = (deps: Deps) => async (app: FastifyInstance) => {
+  const { db, notifier } = deps;
+  app.post<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId/reply", async (req): Promise<MoodCheckin> => {
+    const { id: relationshipId, checkinId } = req.params;
+    await requireMember(db, relationshipId, req.user.id);
+    const text = moodReplyInput.parse(req.body).text;
+    const [a] = await db
+      .select()
+      .from(moodCheckins)
+      .where(and(eq(moodCheckins.id, checkinId), eq(moodCheckins.relationshipId, relationshipId)));
+    if (!a) throw notFound();
+    if (a.userId === req.user.id) throw forbidden("that's your own check-in");
+    const [row] = await db
+      .update(moodCheckins)
+      .set({ seenAt: a.seenAt ?? deps.now(), reply: text, replyBy: req.user.id })
+      .where(eq(moodCheckins.id, checkinId))
+      .returning();
+    await sendWithWords(
+      db,
+      notifier,
+      [a.userId],
+      { title: "Fealty", body: `${req.user.displayName} replied to your check-in`, data: { type: "mood_reply", relationshipId } },
+      { title: req.user.displayName, body: text, data: { type: "mood_reply", relationshipId } },
+    );
+    return answerDto(row!);
+  });
+};
+
+/** The worker's pass: each check-in time that has come and hasn't been sent yet gets one push. */
+export async function sendMoodCheckins(db: Db, notifier: Notifier, now: Date) {
+  const rows = await db
+    .select({ s: moodCheckinSettings, endedAt: relationships.endedAt })
+    .from(moodCheckinSettings)
+    .innerJoin(relationships, eq(relationships.id, moodCheckinSettings.relationshipId));
+  let sent = 0;
+  for (const { s, endedAt } of rows) {
+    if (endedAt) continue;
+    const slot = dueSlot(s, now);
+    if (!slot) continue;
+    const key = `${slot.date} ${slot.slot}`;
+    if (s.lastSent && s.lastSent >= key) continue;
+    // Claim it first, so two workers never both send.
+    const claimed = await db
+      .update(moodCheckinSettings)
+      .set({ lastSent: key })
+      .where(and(eq(moodCheckinSettings.relationshipId, s.relationshipId), eq(moodCheckinSettings.userId, s.userId), s.lastSent ? eq(moodCheckinSettings.lastSent, s.lastSent) : undefined))
+      .returning();
+    if (!claimed.length) continue;
+    // Only a time that came in the last two hours; a worker that was down doesn't send a stale morning ask at night.
+    const [h, m] = slot.slot.split(":").map(Number);
+    const local = localParts(now, safeZone(s.timezone)).time.split(":").map(Number);
+    if ((local[0]! * 60 + local[1]!) - (h! * 60 + m!) > 120) continue;
+    await notifier.send([s.userId], {
+      title: "How are you feeling?",
+      body: `${partOfDay(slot.slot)} check-in`,
+      data: { type: "mood_checkin", relationshipId: s.relationshipId, slot: slot.slot, energy: s.energy ? "1" : "0" },
+    });
+    sent++;
+  }
+  return sent;
+}
+

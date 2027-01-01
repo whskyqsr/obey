@@ -177,7 +177,7 @@ fun AppMark(size: Dp = 40.dp) {
 }
 
 private val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private fun whenText(iso: String): String {
+internal fun whenText(iso: String): String {
     val t = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()) }.getOrNull() ?: return ""
     return if (t.toLocalDate() == LocalDate.now()) t.format(timeFmt) else t.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
 }
@@ -309,7 +309,7 @@ fun AiAccessAsk(s: Session, vm: AiAccessViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun Messages(vm: AiAccessViewModel) {
+internal fun Messages(vm: AiAccessViewModel) {
     val message by vm.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(message) {

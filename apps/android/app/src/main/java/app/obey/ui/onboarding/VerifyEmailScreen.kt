@@ -33,6 +33,7 @@ import app.obey.ui.settings.SettingsViewModel
 /** Shown to email-and-password accounts until they click the link Firebase emailed them. */
 @Composable
 fun VerifyEmailScreen(email: String?, vm: SettingsViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmVerifyEmailScreen(email, vm)
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }

@@ -257,7 +257,7 @@ export function PlacesMap({ places, className }: { places: Pick<Place, "id" | "n
 type Imagery = { tiles: string; attribution: string };
 
 /** Satellite tiles, when the server has them. The signed link lasts two hours, so it's fetched again after one. */
-function useImagery(enabled: boolean) {
+export function useImagery(enabled: boolean) {
   return useQuery({
     queryKey: ["imagery"],
     queryFn: async () => {
@@ -271,7 +271,7 @@ function useImagery(enabled: boolean) {
 }
 
 /** Looks up addresses and businesses, nearest to [near] first, through our server. The [chosen] address isn't searched again. */
-function useAddressSearch(q: string, near: { lat: number; lng: number }, chosen: string | null) {
+export function useAddressSearch(q: string, near: { lat: number; lng: number }, chosen: string | null) {
   const [found, setFound] = useState<PlaceSearchResult[]>([]);
   const [state, setState] = useState<"idle" | "searching" | "done" | "failed">("idle");
   useEffect(() => {

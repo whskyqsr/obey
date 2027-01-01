@@ -7,7 +7,7 @@ import { curfewRequests, occurrences, relationships, taskSeries } from "../db/sc
 import { HttpError, forbidden, notFound } from "../errors.js";
 import { occurrenceDto } from "../serialize.js";
 import { canManage, managers, membership, requireManager, requireMember } from "../services/access.js";
-import { canTapHome, checkCurfew, checkHome, clockTime, curfewClashes, curfewNightNow, nightForPlan, pendingRequests, reportsHome, requestDto, saveCurfew } from "../services/curfew.js";
+import { canTapHome, checkCurfew, checkHome, clockTime, curfewClashes, curfewNightNow, nightForPlan, pendingRequests, recentNights, reportsHome, requestDto, saveCurfew } from "../services/curfew.js";
 import { sendWithWords } from "../notify.js";
 import { addComment } from "./comments.js";
 import { arriveAt, curfewEnd } from "../services/location.js";
@@ -47,6 +47,7 @@ export const curfewRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       night: await curfewNightNow(db, req.params.id, now, req.user.id),
       clashes: manager ? await curfewClashes(db, req.params.id, now) : [],
       requests: (await pendingRequests(db, req.params.id, now, manager ? undefined : req.user.id)).map(({ r, eventTitle }) => requestDto(r, eventTitle)),
+      recent: await recentNights(db, req.params.id, now),
     };
   });
 

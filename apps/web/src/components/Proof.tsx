@@ -133,7 +133,7 @@ function Viewer({ photo, onClose }: { photo: ProofPhoto; onClose(): void }) {
   );
 }
 
-const REASONS: { value: ReportReason; label: string }[] = [
+export const REASONS: { value: ReportReason; label: string }[] = [
   { value: "non_consensual", label: "Shared without someone's consent" },
   { value: "minor", label: "Shows someone under 18" },
   { value: "illegal", label: "Something illegal" },

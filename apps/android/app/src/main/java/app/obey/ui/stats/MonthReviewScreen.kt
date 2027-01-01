@@ -124,11 +124,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun zone() = ZoneId.systemDefault().id
-private fun currentMonth() = YearMonth.now().toString()
+internal fun currentMonth() = YearMonth.now().toString()
 private fun ym(month: String) = YearMonth.parse(month)
-private fun monthName(month: String, year: Boolean = false) = ym(month).format(DateTimeFormatter.ofPattern(if (year) "MMMM yyyy" else "MMMM"))
-private fun nextMonth(month: String) = ym(month).plusMonths(1).toString()
-private fun shortDate(date: String) = LocalDate.parse(date).format(DateTimeFormatter.ofPattern("MMM d"))
+internal fun monthName(month: String, year: Boolean = false) = ym(month).format(DateTimeFormatter.ofPattern(if (year) "MMMM yyyy" else "MMMM"))
+internal fun nextMonth(month: String) = ym(month).plusMonths(1).toString()
+internal fun shortDate(date: String) = LocalDate.parse(date).format(DateTimeFormatter.ofPattern("MMM d"))
 private fun pct(rate: Double?) = rate?.let { "${(it * 100).roundToInt()}%" } ?: "–"
 
 @HiltViewModel
@@ -191,7 +191,7 @@ class MonthReviewViewModel @Inject constructor(private val api: ObeyApi, private
 private fun Session.who(userId: String) = if (userId == this.userId) "You" else nameOf(userId)
 
 /** The sub's own regular tasks; the month's numbers are about them. */
-private fun pickable(session: Session, tasks: List<Task>): List<Task> {
+internal fun pickable(session: Session, tasks: List<Task>): List<Task> {
     val members = session.relationship?.members.orEmpty()
     val sub = members.firstOrNull { it.role == Role.Submissive }?.userId ?: members.firstOrNull { it.role == Role.Switch && it.userId != session.userId }?.userId
     return tasks.filter { it.active && it.assignedConsequenceId == null && it.assigneeId == sub }
@@ -201,6 +201,7 @@ private fun pickable(session: Session, tasks: List<Task>): List<Task> {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MonthReviewScreen(onOpenSettings: () -> Unit, onOpenStats: (month: String, who: String) -> Unit, vm: MonthReviewViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmReviewScreen(onOpenStats, vm)
     LaunchedEffect(Unit) { vm.load() }
     val state by vm.state.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
@@ -411,7 +412,7 @@ private fun TheMonth(s: MonthSummary, session: Session, onOpenStats: (String, St
 
 /** The sub's moods across the month as a line; no average and no comparison with last month, so it never reads as a score. */
 @Composable
-private fun MonthMoodLine(month: String, moods: List<app.obey.api.MoodPoint>) {
+internal fun MonthMoodLine(month: String, moods: List<app.obey.api.MoodPoint>) {
     val ink = MaterialTheme.colorScheme.onSurface
     val days = ym(month).lengthOfMonth()
     androidx.compose.foundation.Canvas(

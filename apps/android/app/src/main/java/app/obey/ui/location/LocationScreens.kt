@@ -164,6 +164,7 @@ private fun placeIcon(name: String): ImageVector = when {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationScreen(onCurfew: () -> Unit, vm: LocationViewModel = hiltViewModel()) {
+    if (app.obey.ui.theme.Design.warm) return WarmLocationScreen(onCurfew, vm)
     val context = LocalContext.current
     val setup by vm.setup.collectAsStateWithLifecycle()
     val watching by vm.watching.collectAsStateWithLifecycle()
