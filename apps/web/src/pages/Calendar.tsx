@@ -479,9 +479,11 @@ function daySummary(items: Occurrence[], events: CalendarEvent[], d: string, t: 
 }
 
 /**
- * Round 3's week (the "Combined" calendar Jake picked): a card with a row per day. A closed day shows its plans and the
- * tasks that aren't daily, and how the day went; tap it to open every task in place, with checkboxes. A plan that runs
- * over several days is one line down the side of those days.
+ * Round 3's week (the "Combined" calendar Jake picked): a card with a row per day. Today is open with its tasks to
+ * tick. A closed day to come shows its plans, the tasks that aren't daily and how many daily ones it has; a day gone by
+ * folds to its plans and how it went (Jake, Jan 1: "the past days should be more collapsed"). Tap a day to open every
+ * task in place. Each plan that runs over several days is its own unbroken bar down the side of its days, in its
+ * person's colour; overlapping ones sit side by side, each in its own lane for the week, named once where it starts.
  */
 function WarmWeek({
   days,
@@ -504,42 +506,62 @@ function WarmWeek({
 }) {
   const { rel } = useRel();
   const t = today();
-  const lastDay = (e: CalendarEvent) => localDateOf(new Date(new Date(e.endsAt).getTime() - 1));
+  const lanes = useMemo(() => planLanes(days, eventsOn), [days, eventsOn]);
+  const laneCount = lanes.reduce((n, l) => Math.max(n, l.lane + 1), 0);
+  const isLong = (e: CalendarEvent) => lanes.some((l) => l.e.id === e.id);
   return (
     <div className="mx-4 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest md:mx-6">
       {days.map((d, i) => {
         const items = byDay.get(d) ?? [];
-        const dayEvents = eventsOn(d);
-        const long = dayEvents.find((e) => inTopStrip(e) && localDateOf(new Date(e.startsAt)) !== lastDay(e));
-        const short = dayEvents.filter((e) => e !== long).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+        const short = eventsOn(d)
+          .filter((e) => !isLong(e))
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
         const open = d === openDay;
-        const shown = items.filter((o) => !daily.has(o.seriesId));
-        const summary = daySummary(items, [], d, t, loading);
+        const past = d < t;
+        const dailyCount = items.filter((o) => daily.has(o.seriesId)).length;
+        // Closed: a day gone by shows no tasks; one to come shows the ones that aren't daily.
+        const shown = past ? [] : items.filter((o) => !daily.has(o.seriesId));
+        const counted = daySummary(items, [], d, t, loading);
+        const summary = d > t && !counted && dailyCount ? `${dailyCount} daily` : counted === "Off day" && short.length ? "" : counted;
         const missed = items.some((o) => dayState(o) === "owed");
-        const startsHere = long && (localDateOf(new Date(long.startsAt)) === d || i === 0);
+        const here = lanes.filter((l) => l.first <= d && d <= l.last);
+        const named = here.filter((l) => l.first === d || (i === 0 && l.first < d));
+        const inset = laneCount ? 16 + laneCount * 7 : 16;
         return (
-          <div key={d} className={cx("border-b border-outline-variant last:border-b-0", d === t && "bg-primary-container/40", long && cx("border-l-4", planTone(long, rel).rule))}>
-            {startsHere && (
+          <div key={d} className={cx("relative border-b border-outline-variant last:border-b-0", d === t && "bg-primary-container/40")}>
+            {here.map((l) => (
+              <span
+                key={l.e.id}
+                aria-hidden
+                className={cx("absolute -bottom-px top-0 w-1", planTone(l.e, rel).dot)}
+                style={{ left: l.lane * 7 }}
+              />
+            ))}
+            {named.map((l) => (
               <button
+                key={l.e.id}
                 type="button"
-                onClick={() => onOpenPlan(long)}
-                className="block px-4 pt-2 text-left text-meta font-semibold"
-                style={{ color: `var(--md-${planTone(long, rel).rule.replace("border-", "")})` }}
+                onClick={() => onOpenPlan(l.e)}
+                className="block truncate pt-2 pr-4 text-left text-meta font-semibold"
+                style={{ paddingLeft: inset, color: `var(--md-${planTone(l.e, rel).rule.replace("border-", "")})` }}
               >
-                {long.title} · {planSpan(localDateOf(new Date(long.startsAt)), lastDay(long), d, days[days.length - 1]!)}
+                {l.e.title} · {planSpan(l.first, l.last, days[0]!, days[days.length - 1]!)}
               </button>
-            )}
+            ))}
             <button
               type="button"
               aria-expanded={open}
               onClick={() => setOpenDay(open ? "" : d)}
-              className="state-layer flex min-h-[60px] w-full items-start gap-4 px-4 py-3 text-left"
+              className={cx("state-layer flex w-full items-start gap-4 py-3 pr-4 text-left", past && !open ? "min-h-[48px]" : "min-h-[60px]")}
+              style={{ paddingLeft: inset }}
             >
-              <span className="flex w-9 shrink-0 flex-col">
+              <span className={cx("flex shrink-0", past && !open ? "min-w-14 items-baseline gap-1.5 whitespace-nowrap" : "w-9 flex-col")}>
                 <span className={cx("text-meta font-semibold tracking-wide uppercase", d === t ? "text-primary" : "text-outline")}>
                   {fmtDate(d, { weekday: "short" })}
                 </span>
-                <span className={cx("font-serif text-panel-title leading-6", d === t ? "text-primary" : "text-on-surface")}>{Number(d.slice(8))}</span>
+                <span className={cx("font-serif leading-6", past && !open ? "text-row" : "text-panel-title", d === t ? "text-primary" : "text-on-surface")}>
+                  {Number(d.slice(8))}
+                </span>
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
                 {short.map((e) => (
@@ -556,13 +578,11 @@ function WarmWeek({
                     </span>
                   ))}
               </span>
-              <span className={cx("shrink-0 pt-0.5 text-row-sub", missed ? "text-error" : "text-outline")}>
-                {summary === "Off day" && short.length ? "" : summary}
-              </span>
+              <span className={cx("shrink-0 pt-0.5 text-row-sub", missed ? "text-error" : "text-outline")}>{summary}</span>
               {items.length > 0 && <Icon name={open ? "expand_less" : "expand_more"} size={20} className="shrink-0 text-outline" />}
             </button>
             {open && items.length > 0 && (
-              <div className="flex flex-col divide-y divide-outline-variant px-3.5 pb-2 pl-[60px]">
+              <div className="flex flex-col divide-y divide-outline-variant pr-3.5 pb-2" style={{ paddingLeft: inset + 44 }}>
                 {items.map((o) => (
                   <TaskRow key={o.id} o={o} showDate={false} compact />
                 ))}
@@ -575,12 +595,38 @@ function WarmWeek({
   );
 }
 
+type Lane = { e: CalendarEvent; first: string; last: string; lane: number };
+
+/** The week's plans that run over several days, each in a lane of its own, packed so ones that don't overlap share one. */
+function planLanes(days: string[], eventsOn: (d: string) => CalendarEvent[]): Lane[] {
+  const seen = new Map<string, CalendarEvent>();
+  for (const d of days) for (const e of eventsOn(d)) if (inTopStrip(e)) seen.set(e.id, e);
+  const spans = [...seen.values()]
+    .map((e) => ({ e, first: planFirst(e), last: planLast(e) }))
+    .filter((x) => x.first !== x.last)
+    .sort((a, b) => a.first.localeCompare(b.first) || b.last.localeCompare(a.last) || a.e.id.localeCompare(b.e.id));
+  const ends: string[] = [];
+  return spans.map((x) => {
+    let lane = ends.findIndex((end) => end < x.first);
+    if (lane < 0) lane = ends.length;
+    ends[lane] = x.last;
+    return { ...x, lane };
+  });
+}
+
+const planFirst = (e: CalendarEvent) => (e.allDay ? (e.startDate ?? localDateOf(new Date(e.startsAt))) : localDateOf(new Date(e.startsAt)));
+const planLast = (e: CalendarEvent) =>
+  e.allDay ? (e.endDate ?? localDateOf(new Date(new Date(e.endsAt).getTime() - 1))) : localDateOf(new Date(new Date(e.endsAt).getTime() - 1));
+
 /**
- * The words after a long plan's name on the phone week: "since Wed, Dec 23" when it began before the week shows it,
- * "until Tue, Jan 5" when it runs past it, else its days ("Wed–Fri").
+ * The words after a long plan's name on the phone week, so they never name a day the week doesn't show: "Wed–Fri"
+ * inside the week, "until Fri" for one that began earlier, "Wed–Tue, Jan 5" for one that runs past it, and dates at
+ * both ends for one that covers the whole week.
  */
 function planSpan(first: string, last: string, shownFrom: string, shownTo: string) {
-  if (first < shownFrom) return `since ${fmtDate(first)}`;
-  if (last > shownTo) return `until ${fmtDate(last)}`;
-  return first === last ? fmtDate(first, { weekday: "short" }) : `${fmtDate(first, { weekday: "short" })}–${fmtDate(last, { weekday: "short" })}`;
+  const wd = (d: string) => fmtDate(d, { weekday: "short" });
+  if (first < shownFrom && last > shownTo) return `${fmtDate(first)} – ${fmtDate(last)}`;
+  if (first < shownFrom) return `until ${wd(last)}`;
+  if (last > shownTo) return `${wd(first)}–${fmtDate(last)}`;
+  return `${wd(first)}–${wd(last)}`;
 }

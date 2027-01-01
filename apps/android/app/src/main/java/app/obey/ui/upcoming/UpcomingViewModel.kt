@@ -35,6 +35,8 @@ data class CalendarData(
     val anchor: LocalDate,
     val days: List<Pair<LocalDate, List<Occurrence>>>,
     val events: List<CalendarEvent> = emptyList(),
+    /** Tasks that repeat every day: the week leaves them off a closed day and counts them instead. */
+    val dailySeries: Set<String> = emptySet(),
 ) {
     val from: LocalDate get() = days.first().first
     val to: LocalDate get() = days.last().first
@@ -132,6 +134,8 @@ class UpcomingViewModel @Inject constructor(
                 val rel = sessions.requireRelationshipId()
                 val events = runCatching { api.events(rel, from.toString(), to.toString()) }.getOrDefault(emptyList())
                 val byDay = occ.groupBy { parseInstant(it.dueAt).local().toLocalDate() }
+                val daily = runCatching { api.tasks(rel) }.getOrNull().orEmpty()
+                    .filter { it.schedule.rule?.freq == app.obey.api.Frequency.Daily }.map { it.id }.toSet()
                 CalendarData(
                     view,
                     anchor,
@@ -139,6 +143,7 @@ class UpcomingViewModel @Inject constructor(
                         .map { d -> d to byDay[d].orEmpty().sortedBy { parseInstant(it.dueAt) } }
                         .toList(),
                     events.sortedBy { parseInstant(it.startsAt) },
+                    daily,
                 )
             }
             // Ignore stale results if the user paged on.

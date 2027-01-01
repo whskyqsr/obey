@@ -1,10 +1,37 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { allFeatures } from "@obey/contracts";
 import type { Relationship } from "../api/types";
 import { ROLE_LABEL, pastDynamics, relTitle, useRel } from "../lib/relationship";
 import { ListRow, Panel, Rows } from "./kit";
 import { Avatar } from "./Avatar";
 import { Icon, cx } from "./ui";
+
+/** Sections that fill a tab-bar spot, and the switch each needs in the dynamic being switched to. */
+const TAB_FEATURE: Record<string, string | null> = {
+  "/calendar": null,
+  "/more": null,
+  "/notes": null,
+  "/rewards": "points",
+  "/rules": "rules",
+  "/protocols": "protocols",
+  "/journal": "journal",
+  "/limits": "limits",
+  "/agreement": "agreement",
+  "/scenes": "scenes",
+  "/location": "location",
+  "/chastity": "chastity",
+  "/stats": "stats",
+  "/review": "review",
+};
+
+/** Switching from a tab keeps you on it, unless the other dynamic has that section off: then Today. */
+export function landingAfterSwitch(pathname: string, r: Relationship): string {
+  if (!(pathname in TAB_FEATURE)) return "/";
+  const feature = TAB_FEATURE[pathname];
+  if (!feature) return pathname;
+  return (allFeatures(r.features) as unknown as Record<string, boolean>)[feature] ? pathname : "/";
+}
 
 /** A dynamic's mark: the partner's picture, or your own in a dynamic nobody has joined yet. */
 export function DynamicMark({ rel, size = 40 }: { rel: Relationship; size?: number }) {
@@ -36,6 +63,7 @@ function subtitle(rel: Relationship, myId: string) {
 /** Every live dynamic, the current one checked, and a way to join or start another. Ended ones are under Settings, Past dynamics. */
 function DynamicList({ onPick }: { onPick(): void }) {
   const { me, rel, select } = useRel();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   return (
     <ul className="flex flex-col gap-0.5">
@@ -50,7 +78,7 @@ function DynamicList({ onPick }: { onPick(): void }) {
                 onPick();
                 if (r.id !== rel.id) {
                   select(r.id);
-                  void navigate({ to: "/" });
+                  void navigate({ to: landingAfterSwitch(pathname, r) as "/" });
                 }
               }}
               className={cx("state-layer flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left", r.id === rel.id && "bg-surface-container")}
@@ -190,6 +218,7 @@ export function DynamicSwitcher({
 /** Round 3 (board 109): every live dynamic, the current one ticked (tap it for Your dynamic), then joining and past ones. */
 export function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
   const { me, rel, select } = useRel();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const past = pastDynamics(me);
   const go = (to: "/" | "/dynamic" | "/onboarding" | "/settings/past") => (onClose(), void navigate({ to: to as "/" }));
@@ -211,7 +240,8 @@ export function WarmDynamicsPanel({ onClose }: { onClose(): void }) {
                 onClick={() => {
                   if (r.id === rel.id) return go("/dynamic");
                   select(r.id);
-                  go("/");
+                  onClose();
+                  void navigate({ to: landingAfterSwitch(pathname, r) as "/" });
                 }}
               />
             );
