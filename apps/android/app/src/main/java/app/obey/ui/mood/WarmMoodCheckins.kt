@@ -271,7 +271,7 @@ private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, 
 private fun Badges(a: MoodCheckin, quiet: Boolean) {
     val c = MaterialTheme.colorScheme
     val tint = if (quiet) c.outline else c.primary
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.width(100.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOfNotNull(FACES[a.mood - 1] to MOODS[a.mood - 1], a.energy?.let { BATTERIES[it - 1] to ENERGIES[it - 1] }).forEach { (icon, word) ->
             Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
@@ -466,10 +466,11 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
         }
         if (task != null) {
             if (people.isNotEmpty()) RowDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Next task", style = KitType.rowSub, color = c.outline, modifier = Modifier.width(92.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Lined up with the mood row's words: the 100 dp badge column, then ListRow's 12 dp gap.
+                Text("Next task", style = KitType.rowSub, color = c.outline, modifier = Modifier.width(100.dp))
                 Text(task.title ?: "Nothing left today", style = KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(if (task.title == null) "All done" else task.at.orEmpty(), style = KitType.rowSub, color = c.outline, modifier = Modifier.padding(start = 12.dp))
+                Text(if (task.title == null) "All done" else task.at.orEmpty(), style = KitType.rowSub, color = c.outline)
             }
         }
     }

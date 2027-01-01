@@ -169,8 +169,8 @@ function MoodLine({
     </span>
   );
   return (
-    <button type="button" onClick={onClick} aria-label={`${who}: ${moodWords(answer.mood, answer.energy)}`} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left", divided && "border-t border-outline-variant")}>
-      <span className="flex shrink-0 items-center gap-1">
+    <button type="button" onClick={onClick} aria-label={`${who}: ${moodWords(answer.mood, answer.energy)}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", divided && "border-t border-outline-variant")}>
+      <span className="flex w-[100px] shrink-0 items-center gap-1">
         {badge(FACE[answer.mood - 1]!, MOODS[answer.mood - 1]!)}
         {answer.energy != null && badge(BATTERY[answer.energy - 1]!, ENERGIES[answer.energy - 1]!, true)}
       </span>
@@ -367,7 +367,7 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
         ? `Next check-in ${nextWhen(setting.nextAt)}`
         : "";
     return (
-      <button key={m.userId} type="button" onClick={open} aria-label={`${who}: ${title}`} className={cx("state-layer flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
+      <button key={m.userId} type="button" onClick={open} aria-label={`${who}: ${title}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
         <span className="flex w-[100px] shrink-0 justify-center">
           <Icon name="sentiment_neutral" size={28} className="text-outline" />
         </span>
@@ -381,11 +381,11 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
   });
   return (
     <div className="mx-4 mb-6 md:mx-6">
-      <Tile>
+      <Tile className="overflow-hidden">
         {moods}
         {task && (
           <div className={cx("flex items-center gap-3 px-4 py-3", moods.length > 0 && "border-t border-outline-variant")}>
-            <span className="w-[92px] shrink-0 text-row-sub text-outline">Next task</span>
+            <span className="w-[100px] shrink-0 text-row-sub text-outline">Next task</span>
             <span className="min-w-0 flex-1 truncate text-row text-on-surface">{task === "none" ? "Nothing left today" : task.title}</span>
             <span className="shrink-0 text-row-sub text-outline">{task === "none" ? "All done" : task.at}</span>
           </div>
