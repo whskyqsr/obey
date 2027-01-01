@@ -681,7 +681,8 @@ export function usePlanReschedule(rel: string) {
         method: "POST",
         body: input,
       }),
-    onSuccess: () => invalidate(),
+    // Refetch after a failure too: a save whose reply was lost has usually gone through, and the list should show that.
+    onSettled: () => invalidate(),
   });
 }
 

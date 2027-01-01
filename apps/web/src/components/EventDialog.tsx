@@ -470,7 +470,7 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   const asks = !isDom && changed.some((o) => choiceOf(o) === "cancel" || rel.reschedulePolicy !== "allowance");
 
   async function submit() {
-    if (!event) return;
+    if (!event || busy) return;
     try {
       if (kept.length) await dismiss.mutateAsync({ id: event.id, occurrenceIds: kept.map((o) => o.id) });
       if (!changed.length) {
@@ -483,7 +483,8 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
       });
       setChoices({});
       setReason("");
-      snack(r.applied ? "Done" : r.requests.some((x) => x.status === "applied") ? "Moved what you could; the rest is waiting for approval" : "Sent for approval");
+      const moved = changed.filter((o) => choiceOf(o) === "move").length;
+      snack(r.applied ? sortedOutLine(moved, changed.length - moved, kept.length) : r.requests.some((x) => x.status === "applied") ? "Moved what you could. The rest is waiting for approval." : "Sent for approval");
     } catch (e) {
       snack(errorMessage(e));
     }
@@ -524,3 +525,14 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   };
 }
 
+/** "Moved 1 task, skipped 2 and kept 2": what a Save just did. Android's sortedOutLine matches. */
+export function sortedOutLine(moved: number, skipped: number, kept: number): string {
+  const n = (k: number) => (k === 1 ? "1 task" : `${k} tasks`);
+  const parts: string[] = [];
+  if (moved) parts.push(`moved ${n(moved)}`);
+  if (skipped) parts.push(parts.length ? `skipped ${skipped}` : `skipped ${n(skipped)}`);
+  if (kept) parts.push(parts.length ? `kept ${kept}` : `kept ${n(kept)}`);
+  if (!parts.length) return "Saved";
+  const line = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}

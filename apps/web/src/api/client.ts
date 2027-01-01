@@ -79,7 +79,34 @@ export async function apiObjectUrl(path: string): Promise<string | null> {
 }
 
 export function errorMessage(e: unknown): string {
-  if (e instanceof ApiError) return e.status ? `${e.message}` : e.message;
-  if (e instanceof Error) return e.message;
-  return String(e);
+  if (e instanceof ApiError) return e.status ? plainError(e.message, e.status) : "Can't reach Fealty. Check your connection and try again.";
+  // Our own thrown messages are already sentences; anything else (a crash, a browser error) stays out of sight.
+  if (e instanceof Error && /^[A-Z].*[.!?]$/.test(e.message)) return e.message;
+  return "Something went wrong. Try again.";
+}
+
+const TASK_STATE: Record<string, string> = {
+  cancelled: "That task was already skipped.",
+  excused: "That task was already excused.",
+  completed: "That task is already done.",
+  submitted: "That task is already waiting for approval.",
+  missed: "That task was already missed.",
+};
+
+/**
+ * The server's refusals are short lowercase phrases ("pick a time in the future"); this turns them into a sentence,
+ * and swaps the few that only make sense to a developer for plain ones (Jake, Jan 1 2027). Android's userMessage
+ * does the same.
+ */
+export function plainError(text: string, status = 400): string {
+  const t = text.trim();
+  if (status >= 500 || !t) return "Something went wrong on our side. Try again.";
+  const state = /^(?:occurrence|task) is (\w+)$/.exec(t);
+  if (state) return TASK_STATE[state[1]!] ?? "That task has already changed. Refresh and try again.";
+  if (/^request is \w+$/.test(t)) return "That request was already answered.";
+  if (/^(not found|.* not found|some tasks were not found)$/i.test(t)) return "That's no longer there. Refresh and try again.";
+  if (/^invalid\b|^each task once$|must be unique$|^range must be/.test(t)) return "Something went wrong. Try again.";
+  const words = t.replace(/\brelationship\b/g, "dynamic").replace(/\boccurrences?\b/g, (w) => (w.endsWith("s") ? "tasks" : "task"));
+  const first = words.charAt(0).toUpperCase() + words.slice(1);
+  return /[.!?]$/.test(first) ? first : `${first}.`;
 }

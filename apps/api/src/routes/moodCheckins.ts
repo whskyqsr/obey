@@ -1,4 +1,4 @@
-import { MOOD_CHANGE_MINUTES, MOOD_EARLY_MINUTES, moodAlertsInput, moodWords, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, MOOD_EARLY_MINUTES, MOODS, ENERGIES, moodAlertsInput, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
@@ -343,8 +343,10 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       tag: `mood-${row.id}`,
       data: { type: low ? "mood_low" : "mood_answer", relationshipId, checkinId: row.id },
     };
-    const words = [moodWords(row.mood, row.energy), row.note && `“${row.note}”`].filter(Boolean).join(" · ");
-    await sendWithWords(db, notifier, to, push, { ...push, body: `${me.displayName}: ${words}` });
+    // With words on: who, then mood and energy by name (an Okay energy too), then the note (Jake, Jan 1 2027).
+    const answer = `Mood: ${MOODS[row.mood - 1]}` + (row.energy != null ? ` · Energy: ${ENERGIES[row.energy - 1]}` : "");
+    const words = [push.body, answer, row.note && `“${row.note}”`].filter(Boolean).join("\n");
+    await sendWithWords(db, notifier, to, push, { ...push, body: words });
   }
 
   app.patch<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId", async (req): Promise<MoodCheckin> => {

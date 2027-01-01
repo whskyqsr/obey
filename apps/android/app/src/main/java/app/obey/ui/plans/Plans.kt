@@ -142,7 +142,11 @@ class PlanViewModel @Inject constructor(
     private val _clashes = MutableStateFlow<List<Occurrence>>(emptyList())
     val clashes: StateFlow<List<Occurrence>> = _clashes.asStateFlow()
 
+    /** The plan the clash list is for, so a failed save can show what's left to sort out. */
+    private var clashEvent: CalendarEvent? = null
+
     fun loadClashes(e: CalendarEvent?) {
+        clashEvent = e
         if (e == null || e.conflictIds.isEmpty()) {
             _clashes.value = emptyList()
             return
@@ -218,24 +222,28 @@ class PlanViewModel @Inject constructor(
     }
 
     /** Each clashing task its own way: kept as it is (the clash is dismissed), moved or called off, in one go. */
-    fun sortOut(eventId: String, keep: List<String>, items: List<PlanRescheduleItem>, reason: String?, onDone: () -> Unit) = action {
-        if (keep.isNotEmpty()) api.dismissClashes(eventId, DismissClashesInput(keep))
-        if (items.isEmpty()) {
-            say(if (keep.size == 1) "Kept as it is" else "Kept ${keep.size} tasks as they are")
-        } else {
-            val r = api.reschedulePlan(sessions.requireRelationshipId(), PlanRescheduleInput(items, reason?.takeIf { it.isNotBlank() }))
-            say(
-                when {
-                    r.applied -> "Done"
-                    r.requests.any { it.status == RescheduleStatus.Applied } -> "Moved what you could; the rest is waiting for approval"
-                    else -> "Sent for approval"
-                },
-            )
+    fun sortOut(eventId: String, keep: List<String>, items: List<PlanRescheduleItem>, reason: String?, onDone: () -> Unit) {
+        // One Save at a time: a second tap while the first is on its way would send the same skips again (Jake, Jan 1 2027).
+        if (busy.value) return
+        action(onError = { loadClashes(clashEvent) }) {
+            if (keep.isNotEmpty()) api.dismissClashes(eventId, DismissClashesInput(keep))
+            if (items.isEmpty()) {
+                say(if (keep.size == 1) "Kept as it is" else "Kept ${keep.size} tasks as they are")
+            } else {
+                val r = api.reschedulePlan(sessions.requireRelationshipId(), PlanRescheduleInput(items, reason?.takeIf { it.isNotBlank() }))
+                say(
+                    when {
+                        r.applied -> sortedOutLine(items.count { it.action == "move" }, items.count { it.action == "cancel" }, keep.size)
+                        r.requests.any { it.status == RescheduleStatus.Applied } -> "Moved what you could. The rest is waiting for approval."
+                        else -> "Sent for approval"
+                    },
+                )
+            }
+            // Kept, moved, or asked about: either way it's dealt with here.
+            val sent = (items.map { it.occurrenceId } + keep).toSet()
+            _clashes.value = _clashes.value.filter { it.id !in sent }
+            onDone()
         }
-        // Kept, moved, or asked about: either way it's dealt with here.
-        val sent = (items.map { it.occurrenceId } + keep).toSet()
-        _clashes.value = _clashes.value.filter { it.id !in sent }
-        onDone()
     }
 }
 
@@ -732,6 +740,19 @@ private class ClashPlan(items: List<Occurrence>, session: Session, private val e
         val keep = picked.filter { choiceOf(it) == ClashChoice.Keep }.map { it.id }
         vm.sortOut(e.id, keep, sent, form.reason) { form.choices.clear(); form.reason = ""; onChanged() }
     }
+}
+
+/** "Moved 1 task, skipped 2 and kept 2": what a Save just did. */
+internal fun sortedOutLine(moved: Int, skipped: Int, kept: Int): String {
+    fun n(k: Int) = if (k == 1) "1 task" else "$k tasks"
+    val parts = buildList {
+        if (moved > 0) add("moved ${n(moved)}")
+        if (skipped > 0) add(if (isEmpty()) "skipped ${n(skipped)}" else "skipped $skipped")
+        if (kept > 0) add(if (isEmpty()) "kept ${n(kept)}" else "kept $kept")
+    }
+    if (parts.isEmpty()) return "Saved"
+    val line = if (parts.size == 1) parts[0] else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+    return line.replaceFirstChar { it.uppercaseChar() }
 }
 
 /** "11:00" from "11:00 PM": a time whose half of the day is already plain. */

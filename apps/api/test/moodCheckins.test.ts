@@ -169,8 +169,8 @@ describe("mood check-ins", () => {
     // With words on, the answer itself. A change replaces it under the same tag.
     await ctx.db.update(users).set({ notifyDetails: true }).where(eq(users.id, domId));
     before = ctx.notifier.sent.length;
-    await sub.patch(`/relationships/${relId}/mood-checkins/${good.id}`, { mood: 4, energy: 4, note: null });
-    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Good, with good energy", tag: `mood-${good.id}` })]);
+    await sub.patch(`/relationships/${relId}/mood-checkins/${good.id}`, { mood: 3, energy: 3, note: "Long day" });
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub checked in\nMood: Okay · Energy: Okay\n“Long day”", tag: `mood-${good.id}` })]);
 
     // Only when low: a fine answer says nothing; low energy does.
     expect((await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "low" })).body).toEqual({ alerts: "low" });
@@ -178,11 +178,11 @@ describe("mood check-ins", () => {
     await answer({ mood: 5, energy: 5 });
     expect(told(before)).toHaveLength(0);
     const tired = await answer({ mood: 3, energy: 1 });
-    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Okay, but drained", tag: `mood-${tired.id}` })]);
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub checked in\nMood: Okay · Energy: Drained", tag: `mood-${tired.id}` })]);
     // Changed to fine within the hour: the earlier push is still replaced, so it doesn't say drained any more.
     before = ctx.notifier.sent.length;
     await sub.patch(`/relationships/${relId}/mood-checkins/${tired.id}`, { mood: 4, energy: 4 });
-    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Good, with good energy", tag: `mood-${tired.id}` })]);
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub checked in\nMood: Good · Energy: Good", tag: `mood-${tired.id}` })]);
 
     // Off: nothing, except a low mood, which always comes through as one push.
     await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "off" });
@@ -190,7 +190,7 @@ describe("mood check-ins", () => {
     await answer({ mood: 3, energy: 1 });
     expect(told(before)).toHaveLength(0);
     const low = await answer({ mood: 1, energy: 1, note: "Rough day" });
-    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub: Low and drained · “Rough day”", data: expect.objectContaining({ type: "mood_low" }) })]);
+    expect(told(before)).toEqual([expect.objectContaining({ body: "Sub is feeling low\nMood: Low · Energy: Drained\n“Rough day”", data: expect.objectContaining({ type: "mood_low" }) })]);
     // It's each person's own setting.
     expect((await sub.get(`/relationships/${relId}/mood-checkins`)).body.alerts).toBe("all");
     expect((await dom.put(`/relationships/${relId}/mood-checkins/alerts`, { alerts: "sometimes" })).status).toBe(400);
