@@ -246,7 +246,8 @@ export function MoodHeaderButton() {
       title={label}
       className={cx("state-layer flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-outline-variant px-2.5", todays ? "text-primary" : "text-outline")}
     >
-      <Icon name={todays ? FACE[todays.mood - 1]! : "sentiment_neutral"} size={22} />
+      {/* Before today's first answer, a face with a plus: the plain neutral face is the "Okay" answer. */}
+      <Icon name={todays ? FACE[todays.mood - 1]! : "add_reaction"} size={22} />
       {todays?.energy != null && <Icon name={BATTERY[todays.energy - 1]!} size={22} filled />}
     </button>
   );
@@ -369,7 +370,8 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
     return (
       <button key={m.userId} type="button" onClick={open} aria-label={`${who}: ${title}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
         <span className="flex w-[100px] shrink-0 justify-center">
-          <Icon name="sentiment_neutral" size={28} className="text-outline" />
+          {/* Waiting, not a face: the neutral face is the "Okay" answer. */}
+          <Icon name="hourglass_empty" size={28} className="text-outline" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-row text-on-surface">{people.length > 1 ? `${who}: ${title.toLowerCase()}` : title}</span>
