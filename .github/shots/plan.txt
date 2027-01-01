@@ -1,0 +1,8 @@
+user sub
+tapl More
+tap Settings
+shot sub-settings
+tap Your limits
+shot sub-profile
+tap Add a note
+shot sub-profile-note
