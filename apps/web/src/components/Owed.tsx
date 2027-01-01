@@ -10,7 +10,6 @@ import { CompleteDialog, isOpen } from "./OccurrenceCard";
 import { useQuickComplete } from "./TaskRow";
 import { useAskWho } from "./CurfewStrip";
 import { Button, Diamond, useSnackbar } from "./ui";
-import { isWarm } from "../lib/design";
 import { warmRowButton } from "./WarmCard";
 
 const OWING = new Set(["pending", "missed", "submitted"]);
@@ -43,7 +42,7 @@ function when(o: Occurrence) {
  */
 export function OwedList({ owed, excused }: { owed: Occurrence[]; excused: Occurrence[] }) {
   return (
-    <div className={isWarm ? "contents" : "flex flex-col divide-y divide-outline-variant"}>
+    <div className={"contents"}>
       {owed.map((o) => (
         <OwedRow key={o.id} o={o} />
       ))}
@@ -67,7 +66,7 @@ function OwedRow({ o }: { o: Occurrence }) {
   const canDo = mine && o.status === "pending" && isOpen(o);
   const canExcuse = isDom && !mine && (o.status === "pending" || o.status === "missed");
   return (
-    <div className={isWarm ? "flex items-center gap-3 py-3" : "flex items-center gap-4 py-3"}>
+    <div className={"flex items-center gap-3 py-3"}>
       <Diamond state={excused ? "off" : o.status === "submitted" ? "waiting" : "owed"} size={16} className="mx-1" />
       <div className="min-w-0 flex-1">
         <div className={excused ? "text-body-large text-on-surface-variant" : "text-body-large text-on-surface"}>{o.title}</div>
@@ -75,8 +74,8 @@ function OwedRow({ o }: { o: Occurrence }) {
       </div>
       {canDo && (
         <Button
-          variant={isWarm ? "plain" : "outlined"}
-          className={isWarm ? `${warmRowButton} px-4! text-on-primary!` : undefined}
+          variant={"plain"}
+          className={`${warmRowButton} px-4! text-on-primary!`}
           onClick={() => (o.proofRequired || o.askMood || o.asksJournal ? setCompleting(true) : quickComplete(o))}
         >
           Done it
@@ -84,8 +83,8 @@ function OwedRow({ o }: { o: Occurrence }) {
       )}
       {canExcuse && (
         <Button
-          variant={isWarm ? "plain" : "outlined"}
-          className={isWarm ? `${warmRowButton} px-4! text-on-primary!` : undefined}
+          variant={"plain"}
+          className={`${warmRowButton} px-4! text-on-primary!`}
           disabled={edit.isPending}
           onClick={() =>
             edit.mutate(

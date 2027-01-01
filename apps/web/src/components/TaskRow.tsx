@@ -1,5 +1,4 @@
 import { MOOD_LABELS } from "./Mood";
-import { isWarm } from "../lib/design";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { Occurrence } from "../api/types";
@@ -9,7 +8,6 @@ import { fmtDate, fmtDateTime, fmtTime, isAllDayDue, localDateOf, today } from "
 import { useRel } from "../lib/relationship";
 import { CompleteDialog, isOpen, isOverdue, opensLabel } from "./OccurrenceCard";
 import { RitualDialog, isRitual, stepProgress } from "./Ritual";
-import { RescheduleSheet } from "./RescheduleSheet";
 import { useNoteAfter } from "./DecisionNote";
 import { skipLabel, useSkipOccurrence } from "./useSkipOccurrence";
 import { useSwipe, type SwipeAction } from "./useSwipe";
@@ -86,7 +84,7 @@ export function TaskRow({
   // Mounted from the first tap on, so the sheets it opens (Done with a photo, a ritual) outlive the panel itself.
   const [panelUsed, setPanelUsed] = useState(false);
   const wholeDay = useContext(WholeDayContext);
-  const desk = useContext(DeskRows) && isWarm && !compact;
+  const desk = useContext(DeskRows) && !compact;
   const mine = o.assigneeId === me.user.id;
   // Someone still staying at a place past the deadline got there in time.
   const overdue = isOverdue(o) && !o.arrivedAt;
@@ -117,9 +115,9 @@ export function TaskRow({
     placed ? placeLine(o, placeOf(o.placeId)) : null,
     o.status === "missed" && !counted && !o.leftAt ? "Missed" : overdue ? "Overdue" : null,
     // Today's time sits at the row's end, as in the mockups; other days keep the date here.
-    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : isWarm && !counted && !compact && !desk ? when : null,
+    o.arrivedAt && o.status === "pending" ? null : showDate || !isToday ? when : !counted && !compact && !desk ? when : null,
     // Board 012: "10:30 PM · 4 steps".
-    isWarm && !compact && !desk && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
+    !compact && !desk && o.status === "pending" && isRitual(o) && !o.stepsDone.length ? `${o.steps.length} steps` : null,
     o.status === "submitted" ? "waiting for approval" : null,
     o.status === "excused" ? "excused" : null,
     // Whose it is only needs saying when more than one other person has tasks.
@@ -158,7 +156,7 @@ export function TaskRow({
   const swipe = useSwipe(start, end);
 
   return (
-    <div className={cx("relative touch-pan-y overflow-hidden", isWarm && "-mx-3.5")} {...swipe.handlers}>
+    <div className={cx("relative touch-pan-y overflow-hidden", "-mx-3.5")} {...swipe.handlers}>
       {swipe.shown && (
         <div
           aria-hidden
@@ -166,15 +164,9 @@ export function TaskRow({
             "absolute inset-0 flex items-center px-6 text-label-large",
             swipe.dx > 0 ? "justify-start" : "justify-end",
             // Faint until letting go would act, then solid (ink for Done), so a short swipe looks as harmless as it is.
-            isWarm
-              ? swipe.dx > 0
+            swipe.dx > 0
                 ? cx("bg-primary text-on-primary", !swipe.armed && "opacity-60")
-                : cx("bg-[var(--md-warn)] text-on-primary", !swipe.armed && "opacity-60")
-              : swipe.shown.ink && swipe.armed
-              ? "bg-on-surface text-surface"
-              : swipe.armed
-                ? "bg-surface-container-high text-on-surface"
-                : "bg-surface-container-high text-on-surface-variant",
+                : cx("bg-[var(--md-warn)] text-on-primary", !swipe.armed && "opacity-60"),
           )}
         >
           {swipe.shown.label}
@@ -186,10 +178,10 @@ export function TaskRow({
         className={cx(
           "group/row state-layer state-row flex items-center gap-2 has-[a[data-card-link]:focus-visible]:outline-2 has-[a[data-card-link]:focus-visible]:-outline-offset-2 has-[a[data-card-link]:focus-visible]:outline-primary",
           // Round 3 rows are the kit's ListRow height (board 012): 56px, taller only for a second line.
-          isWarm ? (compact ? "min-h-10" : desk ? "min-h-12" : "min-h-14 py-1") : compact ? "min-h-11 py-1" : "min-h-16 py-1",
+          compact ? "min-h-10" : desk ? "min-h-12" : "min-h-14 py-1",
           !swipe.dx && "transition-transform",
           // In the calendar's open day the row sits on the day's own wash (board 056).
-          isWarm ? cx("px-1.5", compact && !swipe.dx ? "bg-transparent" : "bg-surface-container-lowest") : "bg-surface pr-1 pl-0",
+          cx("px-1.5", compact && !swipe.dx ? "bg-transparent" : "bg-surface-container-lowest"),
           current && "bg-surface-container-lowest",
         )}
       >
@@ -259,18 +251,16 @@ export function TaskRow({
         data-card-link
         data-task-row
         onClick={
-          isWarm
-            ? (e) => {
+          (e) => {
                 e.preventDefault();
                 setPanelUsed(true);
                 setPanel(true);
               }
-            : undefined
         }
         className="min-w-0 flex-1 py-1 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
       >
-        <div className={cx("truncate", isWarm ? "text-row" : "text-body-large", isWarm && done && !counted ? "text-outline" : done && !counted ? "text-on-surface-variant" : "text-on-surface")}>{o.title}</div>
-        <div className={cx("flex flex-wrap items-center gap-x-2 empty:hidden", isWarm ? "text-row-sub" : "text-body-medium", missed ? "text-error" : isWarm ? "text-outline" : "text-on-surface-variant")}>
+        <div className={cx("truncate", "text-row", done && !counted ? "text-outline" : done && !counted ? "text-on-surface-variant" : "text-on-surface")}>{o.title}</div>
+        <div className={cx("flex flex-wrap items-center gap-x-2 empty:hidden", "text-row-sub", missed ? "text-error" : "text-outline")}>
           {parts.length > 0 && <span className="truncate">{parts.join(" · ")}</span>}
           {o.mood && <span>Felt {MOOD_LABELS[o.mood - 1]!.toLowerCase()}</span>}
           {o.commentCount > 0 && (
@@ -305,7 +295,7 @@ export function TaskRow({
           />
         )}
         {/* Board 012: a counted task of your own adds one from its row. */}
-        {isWarm && counted && countable && mine && o.status === "pending" && (
+        {counted && countable && mine && o.status === "pending" && (
           <button
             type="button"
             aria-label={`Add one to “${o.title}”`}
@@ -315,9 +305,9 @@ export function TaskRow({
             +1
           </button>
         )}
-        {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(isWarm && counted) && (
-          <span className={cx("px-1 tabular-nums", isWarm ? cx("text-row-sub", !compact && !desk && "font-semibold") : "text-body-medium", missed ? "text-error" : isWarm && (compact || desk) ? "text-outline" : "text-on-surface-variant")}>
-            {isWarm && !compact && !desk && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
+        {isToday && !showDate && !(o.arrivedAt && o.status === "pending") && !(counted) && (
+          <span className={cx("px-1 tabular-nums", cx("text-row-sub", !compact && !desk && "font-semibold"), missed ? "text-error" : (compact || desk) ? "text-outline" : "text-on-surface-variant")}>
+            {!compact && !desk && !isAllDayDue(o.dueAt) ? shortTime(o.dueAt) : when}
           </span>
         )}
         {features.points && !compact && !desk && o.points !== 0 && (
@@ -327,11 +317,7 @@ export function TaskRow({
           </span>
         )}
       </div>
-      {isWarm ? (
-        <MoreTimePanel o={o} open={rescheduling} onClose={() => setRescheduling(false)} onWholeDay={mine && isToday ? (wholeDay ?? undefined) : undefined} />
-      ) : (
-        <RescheduleSheet occurrence={o} open={rescheduling} onClose={() => setRescheduling(false)} />
-      )}
+      <MoreTimePanel o={o} open={rescheduling} onClose={() => setRescheduling(false)} onWholeDay={mine && isToday ? (wholeDay ?? undefined) : undefined} />
       {panelUsed && <TaskPanel o={o} open={panel} onClose={() => setPanel(false)} />}
       {completing && <CompleteDialog o={o} open onClose={() => setCompleting(false)} />}
       {running && <RitualDialog o={o} open onClose={() => setRunning(false)} />}
@@ -345,9 +331,7 @@ export function TaskRow({
 /** Rows stacked as one list, divided by hairlines. */
 export function RowGroup({ children }: { children: ReactNode }) {
   // Round 3: rows sit in one card, hairlines between them.
-  if (isWarm)
-    return <div className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">{children}</div>;
-  return <div className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant">{children}</div>;
+  return <div className="flex flex-col divide-y divide-outline-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">{children}</div>;
 }
 
 /**
@@ -402,15 +386,6 @@ export function MissActions({ o }: { o: Occurrence }) {
   );
 }
 
-/** When a missed task was due, in words: "at 9:00 PM", "yesterday at 9:00 PM", or "Sat, Nov 21 at 9:00 PM". */
-function missedWhen(o: Occurrence) {
-  const d = localDateOf(new Date(o.dueAt));
-  const t = today();
-  const yesterday = localDateOf(new Date(new Date(`${t}T12:00:00`).getTime() - 86_400_000));
-  const day = d === t ? "" : d === yesterday ? "yesterday " : `${fmtDate(d)} `;
-  return isAllDayDue(o.dueAt) ? (d === t ? "today" : d === yesterday ? "yesterday" : fmtDate(d)) : `${day}at ${fmtTime(o.dueAt)}`;
-}
-
 /**
  * A Dominant's call on a miss, as a card in a sentence: "Kitten missed Hydration yesterday at 10 PM. That costs no phone
  * at dinner." Keep it missed (the consequence stands), excuse it (no penalty, streak intact), mark it done (it was, just
@@ -438,17 +413,11 @@ export function MissCard({ o }: { o: Occurrence }) {
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {isWarm ? "Missed" : `${who} missed`}{" "}
+        {"Missed"}{" "}
         <Link to="/tasks/$taskId" params={{ taskId: o.seriesId }} className="font-medium hover:underline">
           {o.title}
         </Link>
-        {isWarm ? "" : ` ${missedWhen(o)}`}.
-        {o.missConsequence && !isWarm && (
-          <>
-            {" "}
-            That costs <em>{o.missConsequence}</em>.
-          </>
-        )}
+        {""}.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -458,7 +427,7 @@ export function MissCard({ o }: { o: Occurrence }) {
             confirm.mutate(o.id, { onSuccess: () => noteAfter("Kept as missed", target("keeping as missed")), onError: (e) => snack(errorMessage(e)) })
           }
         >
-          {isWarm ? "Keep it" : "Keep as missed"}
+          {"Keep it"}
         </Button>
         <Button
           variant="outlined"
@@ -472,18 +441,11 @@ export function MissCard({ o }: { o: Occurrence }) {
         >
           Excuse
         </Button>
-        {isWarm && (
-          <Button variant="outlined" disabled={busy} onClick={markDone}>
+        {<Button variant="outlined" disabled={busy} onClick={markDone}>
             Mark done
-          </Button>
-        )}
+          </Button>}
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
-        {!isWarm && (
-          <button type="button" disabled={busy} className="text-label-large text-primary hover:underline disabled:opacity-50" onClick={markDone}>
-            Mark done
-          </button>
-        )}
         {o.missConsequence && (
           <button
             type="button"

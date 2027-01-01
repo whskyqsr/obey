@@ -1,11 +1,9 @@
-import { useState } from "react";
 import { useAcceptPause, useEndPause, useStartPause } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { DynamicPause, Relationship } from "../api/types";
 import { useReadOnly, useRel } from "../lib/relationship";
 import { Button, Dialog, Icon, useSnackbar } from "./ui";
 import { GhostButton, RowButton, useAsk } from "./kit";
-import { isWarm } from "../lib/design";
 
 /** "Mon, Nov 30" */
 export const fmtPauseStart = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -104,10 +102,9 @@ export function EndPauseDialog({ open, onClose, pause }: { open: boolean; onClos
   );
 }
 
-
 /** On Today: the dynamic is paused, with the way to resume; an ask to answer; or your ask, waiting. */
 export function PauseCard() {
-  return isWarm ? <WarmPauseCard /> : <LettersPauseCard />;
+  return <WarmPauseCard />;
 }
 
 /** "Dec 30" */
@@ -183,55 +180,3 @@ function WarmPauseCard() {
   );
 }
 
-function LettersPauseCard() {
-  const { rel, me, isDom, memberName } = useRel();
-  const readOnly = useReadOnly();
-  const accept = useAcceptPause(rel.id);
-  const decline = useEndPause(rel.id);
-  const snack = useSnackbar();
-  const [ending, setEnding] = useState(false);
-  const pause = rel.pause;
-  if (!pause || readOnly) return null;
-  const mine = pause.requestedBy === me.user.id;
-
-  if (pause.status === "asked" && !mine) {
-    if (!isDom) return null;
-    return (
-      <div className="px-4 pb-4 md:px-6">
-        <div className="flex flex-col gap-2 rounded-md border border-primary bg-surface-container-lowest px-5 py-4 text-on-surface">
-          <div className="text-title-medium">{memberName(pause.requestedBy)} asked to pause the dynamic</div>
-          <p className="text-body-medium">Tasks, rituals, check-ins and curfews stop until one of you resumes.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button busy={accept.isPending} onClick={() => accept.mutate(undefined, { onSuccess: () => snack("Paused"), onError: (e) => snack(errorMessage(e)) })}>
-              Pause
-            </Button>
-            <Button
-              variant="text"
-              className="text-on-surface-variant"
-              busy={decline.isPending}
-              onClick={() => decline.mutate(undefined, { onError: (e) => snack(errorMessage(e)) })}
-            >
-              Decline
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const active = pause.status === "active";
-  return (
-    <div className="px-4 pb-4 md:px-6">
-      <div className="flex items-center gap-3 border-l-2 border-primary py-1 pl-4 text-on-surface">
-        <Icon name="pause" className="shrink-0" />
-        <div className="min-w-0 flex-1 text-title-small">
-          {active ? `Paused since ${fmtPauseStart(pause.startedAt!)}` : `Waiting for ${answerer(rel, me.user.id, memberName)} to agree to a pause`}
-        </div>
-        <Button variant="text" className="shrink-0" onClick={() => setEnding(true)}>
-          {active ? "Resume" : "Take back"}
-        </Button>
-      </div>
-      <EndPauseDialog open={ending} onClose={() => setEnding(false)} pause={pause} />
-    </div>
-  );
-}

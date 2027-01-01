@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { isWarm } from "../lib/design";
 import { useNavigate } from "@tanstack/react-router";
 import { useAdminPhotoUrl, useAdminReports, useResolveReport } from "../api/hooks";
 import { errorMessage } from "../api/client";
@@ -81,7 +80,7 @@ export function AdminReportsPage() {
   const [all, setAll] = useState(false);
   const reports = useAdminReports(all);
   return (
-    <div className={cx("flex flex-col pb-10", !isWarm && "max-w-5xl")}>
+    <div className={cx("flex flex-col pb-10")}>
       <header className="px-4 pt-3 pb-4 md:px-6 md:pt-6">
         <div className="-mx-2 flex min-h-10 items-center px-2">
           <BackLink label="Settings" onClick={back} />

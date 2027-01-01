@@ -1,7 +1,6 @@
 import { ReviewCard } from "./ReviewCard";
 import { Avatar } from "./Avatar";
 import { NeedsCard, Tile } from "./kit";
-import { isWarm } from "../lib/design";
 import { planTone } from "../lib/planColors";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -15,7 +14,7 @@ import {
   usePendingReschedules,
   usePlanChanges,
   usePauseAsks,
-  useAnswerPause,
+  
   useReviewOccurrence,
   useSeenDelay,
   useSeenLibraryChanges,
@@ -458,8 +457,7 @@ export function TodayInbox() {
     });
   // Mockups 03 and 11: whatever waits on this person sits on Today as sentence cards, each with its own buttons. The greeting
   // already says how many, so there's no count or heading.
-  if (isWarm)
-    return (
+  return (
       <section aria-label={`${isDom ? "Needs you" : "For you"} · ${total}`} className={cx("flex flex-col gap-3 px-4 md:px-6", isDom ? "pb-6" : "pt-2 pb-2")}>
         {isDom && (
           <div className="-mb-1 flex items-baseline justify-between text-row-sub text-on-surface-variant">
@@ -488,31 +486,13 @@ export function TodayInbox() {
         )}
       </section>
     );
-  return (
-    <section aria-label={`${isDom ? "Needs you" : "For you"} · ${total}`} className={cx("flex flex-col gap-3 px-4 md:px-6", isDom ? "pb-6" : "pt-2 pb-2")}>
-      {groups.map((g) =>
-        g.cards ? (
-          <Fragment key={g.key}>
-            {g.cards.map((c, i) => (
-              <div key={i} className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4">
-                {c}
-              </div>
-            ))}
-            {g.action && <div className="-mt-1 flex justify-end">{g.action}</div>}
-          </Fragment>
-        ) : (
-          <GroupCard key={g.key} g={g} open={isOpen(g.key)} onToggle={() => toggle(g.key)} />
-        ),
-      )}
-    </section>
-  );
 }
 
 /** A kind of thing waiting, as one card: what it is, a line under it, and a quiet link to open it or show the items. */
 function GroupCard({ g, open, onToggle }: { g: Group; open: boolean; onToggle(): void }) {
   const link = "state-layer -mr-2 shrink-0 rounded-md px-2 py-1 text-body-medium text-primary";
   return (
-    <div className={cx("border border-outline-variant bg-surface-container-lowest p-4", isWarm ? "rounded-xl" : "rounded-lg")}>
+    <div className={cx("border border-outline-variant bg-surface-container-lowest p-4", "rounded-xl")}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="text-body-large text-on-surface">{g.title}</div>

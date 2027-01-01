@@ -13,7 +13,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { isWarm, warmLook } from "../lib/design";
+import { warmLook } from "../lib/design";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { useMenu } from "../lib/menu";
@@ -806,7 +806,7 @@ export function PageHeader({
 }) {
   const menu = useMenu();
   const navigate = useNavigate();
-  const hand = menu?.safeWord && isWarm ? (
+  const hand = menu?.safeWord ? (
     <button
       type="button"
       onClick={menu.safeWord}
@@ -835,11 +835,7 @@ export function PageHeader({
           <div className="min-w-0 flex-1 md:hidden">
             {menu?.lead === "switcher" && <DynamicSwitcher chip />}
             {menu?.lead === "back" &&
-              (isWarm ? (
-                <IconButton icon="arrow_back" label={`Back to ${menu.back?.label ?? "More"}`} onClick={menu.back?.go ?? (() => void navigate({ to: "/more" }))} />
-              ) : (
-                <BackLink label={menu.back?.label ?? "Us"} onClick={menu.back?.go ?? (() => void navigate({ to: "/us" }))} />
-              ))}
+              (<IconButton icon="arrow_back" label={`Back to ${menu.back?.label ?? "More"}`} onClick={menu.back?.go ?? (() => void navigate({ to: "/more" }))} />)}
           </div>
           <div className="hidden flex-1 md:block" />
           {tools}
@@ -852,11 +848,7 @@ export function PageHeader({
           <h1
             className={cx(
               "min-w-0 flex-1",
-              isWarm
-                ? "font-serif text-[32px] leading-[1.1] text-on-surface md:text-[34px]"
-                : hero
-                  ? "mt-4 font-serif text-[52px] leading-[1.05] tracking-[-0.01em] text-on-surface"
-                  : "text-display-small text-on-surface md:text-[52px] md:leading-[1.05]",
+              "font-serif text-[32px] leading-[1.1] text-on-surface md:text-[34px]",
             )}
           >
             {title}
@@ -874,10 +866,10 @@ export function PageHeader({
 /** A group on a page. A page with one group leaves out its title: the page heading already names it. */
 export function Section({ title, children, action }: { title?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className={isWarm ? "px-5 pb-5 md:px-6" : "px-4 pb-6 md:px-6"}>
+    <section className={"px-5 pb-5 md:px-6"}>
       {(title || action) && (
-        <div className={isWarm ? "mb-1.5 flex min-h-6 items-center gap-2" : "mb-2 flex items-center gap-2"}>
-          <h2 className={isWarm ? "flex-1 text-[13px] font-semibold text-outline" : "eyebrow flex-1"}>{title}</h2>
+        <div className={"mb-1.5 flex min-h-6 items-center gap-2"}>
+          <h2 className={"flex-1 text-[13px] font-semibold text-outline"}>{title}</h2>
           {action}
         </div>
       )}
@@ -888,7 +880,7 @@ export function Section({ title, children, action }: { title?: ReactNode; childr
 
 export function Empty({ icon, title, body, action }: { icon: string; title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className={cx("flex flex-col items-center gap-2 px-6 py-10 text-center", !isWarm && "border-y border-outline-variant")}>
+    <div className={cx("flex flex-col items-center gap-2 px-6 py-10 text-center")}>
       <Icon name={icon} size={32} className="text-outline" />
       <div className="text-title-large text-on-surface">{title}</div>
       {body && <div className="max-w-sm text-body-medium text-on-surface-variant">{body}</div>}

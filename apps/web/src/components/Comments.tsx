@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { isWarm } from "../lib/design";
 import { WarmSendBack } from "../screens/ActionPanels";
 import type { Note, Occurrence } from "../api/types";
-import { useAddComment, useAddNoteComment, useComments, useDeleteComment, useDeleteNoteComment, useNoteComments, useReviewOccurrence } from "../api/hooks";
+import { useAddComment, useAddNoteComment, useComments, useDeleteComment, useDeleteNoteComment, useNoteComments } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { fmtRelative } from "../lib/dates";
 import { useReadOnly, useRel } from "../lib/relationship";
@@ -154,50 +153,6 @@ export function NoteComments({ note }: { note: Note }) {
 
 /** Send a submitted task back, with an optional note on what to fix that lands in its comments. */
 export function SendBackDialog({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
-  if (isWarm) return <WarmSendBack o={o} open={open} onClose={onClose} />;
-  return <LettersSendBack o={o} open={open} onClose={onClose} />;
+  return <WarmSendBack o={o} open={open} onClose={onClose} />;
 }
 
-function LettersSendBack({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
-  const { rel } = useRel();
-  const snack = useSnackbar();
-  const review = useReviewOccurrence(rel.id);
-  const [comment, setComment] = useState("");
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Send it back?"
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            busy={review.isPending}
-            onClick={() =>
-              review.mutate(
-                { id: o.id, approve: false, comment },
-                {
-                  onSuccess: () => {
-                    onClose();
-                    setComment("");
-                    snack("Sent back");
-                  },
-                  onError: (e) => snack(errorMessage(e)),
-                },
-              )
-            }
-          >
-            Send back
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <p>“{o.title}” goes back to their list to do again.</p>
-        <TextArea label="What needs fixing? (optional)" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={2000} rows={3} />
-      </div>
-    </Dialog>
-  );
-}

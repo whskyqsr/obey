@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { FORM_PARAM, isWarm } from "./design";
+import { FORM_PARAM } from "./design";
 
 /**
  * Opens the task form: in round 3 a panel over the current page, at the right on desktop (board 123) and sliding up
@@ -13,14 +13,10 @@ export function useOpenTaskForm() {
   const router = useRouter();
   /** `fromNew`: opened from the + grid, so the panel offers "‹ New" to go back to it (board 046). */
   return (opts: { id?: string; start?: string; fromNew?: boolean } = {}) => {
-    if (isWarm) {
-      const loc = router.state.location;
-      const search = { ...(loc.search as Record<string, unknown>), [FORM_PARAM]: opts.id ? `task:${opts.id}` : "task", ...(opts.start ? { formStart: opts.start } : {}), ...(opts.fromNew ? { formNew: 1 } : {}) };
-      pushed = true;
-      return void navigate({ to: loc.pathname, search: search as never });
-    }
-    if (opts.id) return void navigate({ to: "/tasks/$taskId/edit", params: { taskId: opts.id } });
-    return void navigate({ to: "/tasks/$taskId", params: { taskId: "new" }, search: opts.start ? { start: opts.start } : {} });
+    const loc = router.state.location;
+    const search = { ...(loc.search as Record<string, unknown>), [FORM_PARAM]: opts.id ? `task:${opts.id}` : "task", ...(opts.start ? { formStart: opts.start } : {}), ...(opts.fromNew ? { formNew: 1 } : {}) };
+    pushed = true;
+    return void navigate({ to: loc.pathname, search: search as never });
   };
 }
 

@@ -6,11 +6,9 @@ import { addDays, fmtDate, fmtTime, fromLocalInput, localDateOf, toLocalInput, t
 import { useRel } from "../lib/relationship";
 import { afterEvent } from "./RescheduleSheet";
 import { useAskWho } from "./CurfewStrip";
-import { createPortal } from "react-dom";
-import { isWarm } from "../lib/design";
 import { WarmClashBody, WarmPlanEditor } from "../screens/PlanEditorScreen";
 import { GhostButton, Panel, TextAction } from "./kit";
-import { Button, Checkbox, Chip, Diamond, Dialog, Icon, SegmentedButtons, TextArea, TextField, cx, useSnackbar } from "./ui";
+import { Button, Checkbox, Icon, TextField, useSnackbar } from "./ui";
 
 /** "Sat, Oct 18, 7:00 – 11:00 PM", or the dates for an all-day plan (its end is the next midnight, so show the day before). */
 export function eventWhen(e: CalendarEvent) {
@@ -174,7 +172,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
 
   if (!editing && current) {
     // A plan that runs into tasks opens on them first (mockup 58).
-    if (clashes.body && isWarm)
+    if (clashes.body)
       return (
         <Panel open={open} onClose={onClose} title={clashes.title}>
           {clashes.body}
@@ -185,8 +183,7 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
           )}
         </Panel>
       );
-    if (isWarm)
-      return (
+    return (
         <Panel
           open={open}
           onClose={onClose}
@@ -224,71 +221,10 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
           {curfew.waiting}
         </Panel>
       );
-    if (clashes.body)
-      return (
-        <Dialog open={open} onClose={onClose} title={<span className="font-serif text-[32px] leading-tight">{clashes.title}</span>}>
-          {clashes.body}
-          {mine && (
-            <div className="flex justify-center pb-2">
-              <Button variant="plain" onClick={() => setEditing(true)}>
-                Change the plan
-              </Button>
-            </div>
-          )}
-        </Dialog>
-      );
-    return (
-      <Dialog
-        open={open}
-        onClose={onClose}
-        title={<span className="font-serif text-[32px] leading-tight">{current.title}</span>}
-        actions={
-          <>
-            {mine && removing && current.seriesId ? (
-              <>
-                <Button variant="outlined" busy={del.isPending} onClick={() => remove(false)}>
-                  This one
-                </Button>
-                <Button variant="outlined" busy={del.isPending} onClick={() => remove(true)}>
-                  This and later ones
-                </Button>
-                <Button variant="plain" onClick={() => setRemoving(false)}>
-                  Back
-                </Button>
-              </>
-            ) : (
-              mine && (
-                <Button variant="text" className="mr-auto text-error" busy={del.isPending} onClick={() => (current.seriesId ? setRemoving(true) : remove(false))}>
-                  Remove
-                </Button>
-              )
-            )}
-            {mine && !removing && (
-              <Button variant="outlined" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-            )}
-            {!removing && <Button onClick={onClose}>Done</Button>}
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <div className="-mt-2 text-body-large text-on-surface-variant">
-            {eventWhen(current)}
-            {current.withPartner ? " · both of you" : ""}
-          </div>
-          {current.repeat && <div className="-mt-3 text-body-medium text-on-surface-variant">{repeatLine(current.repeat)}</div>}
-          {current.noteMd && <p className="border-l-2 border-outline-variant pl-3 whitespace-pre-wrap text-on-surface">{current.noteMd}</p>}
-          {current.pauseTasks && <PauseLine e={current} mine={mine} who={who} author={memberName(current.authorId)} />}
-          {isDom && ((!mine && current.pauseStatus === "asked") || current.pauseStatus === "approved") && <PauseAnswer e={current} onDone={setSaved} />}
-          {curfew.waiting}
-        </div>
-      </Dialog>
-    );
   }
 
   if (!open) return null;
-  const Editor = isWarm ? WarmPlanEditor : PlanEditor;
+  const Editor = WarmPlanEditor;
   return (
     <Editor
       draft={draft}
@@ -306,8 +242,6 @@ export function EventDialog({ event, day, open, onClose }: { event: CalendarEven
     />
   );
 }
-
-type Slot = "day" | "start" | "end" | "from" | "until" | "repeat";
 
 /** "7:00" before "11:30 PM", "11 AM" before "1:00 PM": the first time drops its AM/PM when the second has the same. */
 export function timePair(startIso: string, endIso: string) {
@@ -427,272 +361,6 @@ function PauseLine({ e, mine, who, author }: { e: CalendarEvent; mine: boolean; 
 }
 
 /**
- * The plan editor (mockup 14): full screen, the plan as one sentence with tappable parts ("I'll be at ___ on ___ from ___
- * to ___."), a curfew notice when it runs late, what else it is, and the buttons at the bottom.
- */
-function PlanEditor({
-  draft,
-  set,
-  title,
-  partner,
-  curfew,
-  isNew,
-  repeating,
-  ask,
-  busy,
-  valid,
-  onCancel,
-  onSave,
-}: {
-  draft: Draft;
-  set(p: Partial<Draft>): void;
-  title: string;
-  partner: string | null;
-  curfew: ReturnType<typeof useCurfewWarning>;
-  isNew: boolean;
-  repeating: boolean;
-  /** Who saving asks, about curfew or paused tasks. */
-  ask: string | null;
-  busy: boolean;
-  valid: boolean;
-  onCancel(): void;
-  onSave(): void;
-}) {
-  const [panel, setPanel] = useState<Slot | null>(null);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onCancel]);
-  const toggle = (p: Slot) => setPanel((o) => (o === p ? null : p));
-  const slot = (p: Slot, text: ReactNode, label: string) => (
-    <button
-      type="button"
-      aria-label={label}
-      aria-expanded={panel === p}
-      onClick={() => toggle(p)}
-      className={cx("border-b-[1.5px] border-primary text-left transition-colors", panel === p ? "bg-primary-container/60" : "hover:bg-primary-container/30")}
-    >
-      {text}
-    </button>
-  );
-  const day = draft.start.slice(0, 10);
-  const startTime = draft.start.slice(11, 16);
-  const endTime = draft.end.slice(11, 16);
-  // The end is always the first time after the start: 1:00 AM after 7:00 PM is the next day.
-  const setTimes = (start: string, end: string, d = day) => set({ start: `${d}T${start}`, end: `${end > start ? d : addDays(d, 1)}T${end}` });
-  const [a, b] = timePair(fromLocalInput(draft.start), fromLocalInput(draft.end));
-  const nextDay = draft.end.slice(0, 10) > day;
-
-  const done = (
-    <div className="flex justify-end pt-2">
-      <Button variant="text" onClick={() => setPanel(null)}>
-        Done
-      </Button>
-    </div>
-  );
-  const dayPanel = (value: string, pick: (d: string) => void) => (
-    <div className="flex flex-col gap-4 py-3">
-      <div className="flex flex-wrap gap-2">
-        {[today(), addDays(today(), 1)].map((d) => (
-          <Chip key={d} plain selected={value === d} onClick={() => (pick(d), setPanel(null))}>
-            {d === today() ? "Today" : "Tomorrow"}
-          </Chip>
-        ))}
-      </div>
-      <TextField label="Date" type="date" value={value} onChange={(e) => e.target.value && pick(e.target.value)} className="w-48" />
-      {done}
-    </div>
-  );
-  const timePanel = (label: string, value: string, pick: (t: string) => void) => (
-    <div className="flex flex-col gap-4 py-3">
-      <TextField label={label} type="time" value={value} onChange={(e) => e.target.value && pick(e.target.value)} className="w-40" />
-      {done}
-    </div>
-  );
-  const panels: Record<Slot, () => ReactNode> = {
-    day: () => dayPanel(day, (d) => setTimes(startTime, endTime, d)),
-    start: () =>
-      timePanel("Starts", startTime, (t) => {
-        // Keep the length when the start moves, like any calendar.
-        const length = new Date(draft.end).getTime() - new Date(draft.start).getTime();
-        const end = toLocalInput(new Date(new Date(`${day}T${t}`).getTime() + Math.max(length, 3_600_000)).toISOString());
-        set({ start: `${day}T${t}`, end });
-      }),
-    end: () => timePanel("Ends", endTime, (t) => setTimes(startTime, t)),
-    from: () => (
-      <div className="flex flex-col gap-4 py-3">
-        <div className="grid max-w-md grid-cols-2 gap-4">
-          <TextField
-            label="From"
-            type="date"
-            value={draft.startDay}
-            onChange={(e) => e.target.value && set({ startDay: e.target.value, endDay: e.target.value > draft.endDay ? e.target.value : draft.endDay })}
-          />
-          <TextField label="Until" type="date" value={draft.endDay} min={draft.startDay} onChange={(e) => e.target.value && set({ endDay: e.target.value })} />
-        </div>
-        {done}
-      </div>
-    ),
-    until: () => dayPanel(draft.endDay, (d) => d >= draft.startDay && set({ endDay: d })),
-    repeat: () => {
-      const first = draft.allDay ? draft.startDay : day;
-      const pick = (every: Every) => set({ repeat: { every, until: draft.repeat && draft.repeat.until >= first ? draft.repeat.until : addDays(first, DEFAULT_RUN[every]) } });
-      return (
-        <div className="flex flex-col gap-4 py-3">
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(EVERY) as Every[]).map((k) => (
-              <Chip key={k} plain selected={draft.repeat?.every === k} onClick={() => pick(k)}>
-                {EVERY[k]}
-              </Chip>
-            ))}
-          </div>
-          {draft.repeat && (
-            <TextField
-              label="Until"
-              type="date"
-              value={draft.repeat.until}
-              min={first}
-              onChange={(e) => e.target.value && set({ repeat: { ...draft.repeat!, until: e.target.value } })}
-              className="w-48"
-            />
-          )}
-          <div className="flex justify-between pt-2">
-            <Button variant="plain" onClick={() => (set({ repeat: null }), setPanel(null))}>
-              Doesn't repeat
-            </Button>
-            <Button variant="text" onClick={() => setPanel(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
-      );
-    },
-  };
-
-  const what = (
-    <span className="inline-grid max-w-full align-baseline">
-      <span aria-hidden className="invisible col-start-1 row-start-1 overflow-hidden pr-1 whitespace-pre">
-        {draft.title || "what"}
-      </span>
-      <input
-        aria-label="What's the plan?"
-        data-field
-        size={1}
-        value={draft.title}
-        onChange={(e) => set({ title: e.target.value })}
-        placeholder="what"
-        maxLength={80}
-        autoFocus={!draft.title}
-        className="col-start-1 row-start-1 w-full min-w-[4ch] border-b-[1.5px] border-primary bg-transparent p-0 text-inherit outline-none placeholder:text-on-surface-variant/50"
-      />
-    </span>
-  );
-
-  const sentence = (
-    <p className="font-serif text-[34px] leading-[1.3] tracking-[-0.01em] text-on-surface md:text-[44px]">
-      {/* "Me: Dinner, Tue from 7 to 9 PM", the task editor's shape, so any plan name reads right ("I'll be at Work trip" didn't). */}
-      {draft.withPartner ? "Us" : "Me"}: {what}
-      <span className="-ml-1">,</span>{" "}
-      {draft.allDay ? (
-        draft.startDay === draft.endDay ? (
-          <>
-            {draft.startDay === today() || draft.startDay === addDays(today(), 1) ? "" : "on "}
-            {slot("from", dayWord(draft.startDay), "Days")}, all day.
-          </>
-        ) : (
-          <>
-            from {slot("from", dayWord(draft.startDay), "Days")} to {slot("until", dayWord(draft.endDay), "Last day")}.
-          </>
-        )
-      ) : (
-        <>
-          {day === today() || day === addDays(today(), 1) ? "" : "on "}
-          {slot("day", dayWord(day), "Day")} from {slot("start", a, "Starts")} to {slot("end", b, "Ends")}
-          {nextDay ? " the next day" : ""}.
-        </>
-      )}
-    </p>
-  );
-
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex flex-col bg-surface text-on-surface">
-      <div className="relative flex h-14 shrink-0 items-center justify-center px-4 md:px-8">
-        <button type="button" onClick={onCancel} className="state-layer absolute left-2 rounded-sm px-3 py-2 text-body-large text-on-surface-variant md:left-6">
-          Cancel
-        </button>
-        <h2 className="text-title-medium">{title}</h2>
-      </div>
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-[720px] flex-col gap-6 px-6 pt-6 pb-10 md:pt-12">
-          {sentence}
-          {panel && <div className="rounded-md border border-outline-variant bg-surface-container-lowest px-4">{panels[panel]()}</div>}
-          {curfew.notice}
-          <section>
-            <h3 className="eyebrow mb-3">Also</h3>
-            <div className="flex flex-wrap gap-2">
-              {partner && (
-                <Chip selected={draft.withPartner} onClick={() => set({ withPartner: !draft.withPartner })}>
-                  With {partner}
-                </Chip>
-              )}
-              <Chip
-                selected={draft.allDay}
-                onClick={() => (setPanel(null), set(draft.allDay ? { allDay: false } : { allDay: true, startDay: day, endDay: draft.endDay < day ? day : draft.endDay }))}
-              >
-                All day
-              </Chip>
-              {isNew && (
-                <Chip selected={!!draft.repeat} onClick={() => (draft.repeat ? toggle("repeat") : (set({ repeat: { every: "week", until: addDays(draft.allDay ? draft.startDay : day, DEFAULT_RUN.week) } }), setPanel("repeat")))}>
-                  {draft.repeat ? repeatLine(draft.repeat) : "Repeats"}
-                </Chip>
-              )}
-              {/* Plans no longer skip everything at once (Jake, 2026-12-21: each task is kept, moved or skipped from the
-                  plan's list); one made that way can still be switched off. */}
-              {draft.pause && (
-                <Chip selected={draft.pause} onClick={() => set({ pause: !draft.pause })}>
-                  Skip tasks during it
-                </Chip>
-              )}
-            </div>
-          </section>
-          {repeating && (
-            <section>
-              <h3 className="eyebrow mb-3">Change</h3>
-              <div className="flex flex-wrap gap-2">
-                <Chip plain selected={draft.applyTo === "one"} onClick={() => set({ applyTo: "one" })}>
-                  This one
-                </Chip>
-                <Chip plain selected={draft.applyTo === "following"} onClick={() => set({ applyTo: "following" })}>
-                  This and later ones
-                </Chip>
-              </div>
-            </section>
-          )}
-          <TextArea label="Note (optional)" value={draft.note} onChange={(e) => set({ note: e.target.value })} maxLength={2000} rows={2} />
-        </div>
-      </div>
-      <div className="mx-auto flex w-full max-w-[720px] shrink-0 gap-3 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {curfew.endAt && (
-          <Button variant="outlined" className="h-12 flex-1" onClick={() => curfew.endAt!(set)}>
-            End at {curfew.endLabel}
-          </Button>
-        )}
-        <Button className="h-12 flex-[1.3]" onClick={onSave} busy={busy} disabled={!valid}>
-          {ask ? `Save and ask ${ask}` : "Save"}
-        </Button>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-/**
  * A plan of mine that runs past one of my curfew nights: end it at curfew, or ask for that night's curfew to move to the
  * plan's end (sent once the plan is saved). Once a night is asked about, the plan shows it's waiting.
  */
@@ -779,7 +447,6 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   const [choices, setChoices] = useState<Record<string, ClashChoice>>({});
   const [times, setTimes] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
-  const [picking, setPicking] = useState(false);
   const none = { title: "", body: null, apply: null };
   if (!event?.conflictIds.length) return none;
   const items = (occ.data ?? []).filter((o) => event.conflictIds.includes(o.id) && o.status === "pending");
@@ -796,10 +463,6 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   const kept = picked.filter((o) => choiceOf(o) === "keep");
   const changed = picked.filter((o) => choiceOf(o) !== "keep");
   const asks = !isDom && changed.some((o) => choiceOf(o) === "cancel" || rel.reschedulePolicy !== "allowance");
-  // One tap for the lot: a long plan can run into dozens of tasks.
-  const actionable = items.filter(canAct);
-  const allMovable = actionable.every(canMove);
-  const allSkippable = actionable.every(canSkip);
 
   async function submit() {
     if (!event) return;
@@ -815,7 +478,6 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
       });
       setChoices({});
       setReason("");
-      setPicking(false);
       snack(r.applied ? "Done" : r.requests.some((x) => x.status === "applied") ? "Moved what you could; the rest is waiting for approval" : "Sent for approval");
     } catch (e) {
       snack(errorMessage(e));
@@ -823,149 +485,37 @@ function useClashes(event: CalendarEvent | null): { title: string; body: ReactNo
   }
 
   const n = items.length;
-  const title = n === 1 ? "A task falls during this plan" : `${NUMBER_WORDS[n] ?? n} tasks fall during this plan`;
-  const after = fmtTime(event.endsAt);
   const dom = rel.members.find((m) => m.role === "dominant" && m.userId !== me.user.id);
   const asksAboutMoves = !isDom && rel.reschedulePolicy !== "allowance" && !subBlocked;
 
-  async function all(c: "keep" | "move" | "cancel") {
-    if (!event) return;
-    try {
-      if (c === "keep") {
-        await dismiss.mutateAsync({ id: event.id, occurrenceIds: actionable.map((o) => o.id) });
-        return snack(actionable.length === 1 ? "Kept as it is" : "Kept as they are");
-      }
-      if (c === "cancel") {
-        const r = await plan.mutateAsync({ items: actionable.map((o) => ({ occurrenceId: o.id, action: "cancel" as const })) });
-        return snack(r.applied ? "Skipped" : "Sent for approval");
-      }
-      const r = await plan.mutateAsync({ items: actionable.map((o) => ({ occurrenceId: o.id, action: "move", dueAt: afterEvent(o.dueAt, event) })) });
-      snack(r.applied ? "Moved" : r.requests.some((x) => x.status === "applied") ? "Moved what you could; the rest is waiting for approval" : "Sent for approval");
-    } catch (e) {
-      snack(errorMessage(e));
-    }
-  }
-
-  const rows = items.map((o) => {
-    const mine = o.assigneeId === me.user.id;
-    const choice = choiceOf(o);
-    return (
-      <div key={o.id} className="flex flex-col gap-3 border-b border-outline-variant py-3">
-        <div className="flex items-center gap-4">
-          <Diamond size={16} className="shrink-0" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-body-large text-on-surface">{o.title}</div>
-            <div className="text-body-medium text-on-surface-variant">
-              {fmtTime(o.dueAt)}
-              {!mine && ` · ${memberName(o.assigneeId)}`}
-            </div>
-          </div>
-        </div>
-        {picking && canAct(o) && (
-          <div className="flex flex-wrap gap-2 pl-8">
-            <Chip plain selected={choice === "keep"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "keep" }))}>
-              Keep
-            </Chip>
-            {canMove(o) && (
-              <Chip plain selected={choice === "move"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "move" }))}>
-                Move
-              </Chip>
-            )}
-            {canSkip(o) && (
-              <Chip plain selected={choice === "cancel"} onClick={() => setChoices((c) => ({ ...c, [o.id]: "cancel" }))}>
-                {isDom ? "Skip" : "Ask to skip"}
-              </Chip>
-            )}
-          </div>
-        )}
-        {picking && choice === "move" && (
-          <div className="pl-8">
-            <TextField type="datetime-local" label="New time" value={timeOf(o)} onChange={(e) => setTimes((t) => ({ ...t, [o.id]: e.target.value }))} />
-          </div>
-        )}
-      </div>
-    );
-  });
-
   const busy = plan.isPending || dismiss.isPending;
-  if (isWarm) {
-    const footnote =
-      (asksAboutMoves && dom && <p className="text-meta text-outline">{dom.displayName} is asked about any move, unless your dynamic lets you.</p>) ||
-      (subBlocked && <p className="text-meta text-outline">Only {dom?.displayName ?? "your Dominant"} can move tasks in this dynamic.</p>);
-    return {
-      title: `${event.title} runs into ${n === 1 ? "a task" : `${n} tasks`}`,
-      body: (
-        <WarmClashBody
-          items={items}
-          isDom={isDom}
-          canAct={canAct}
-          canMove={canMove}
-          canSkip={canSkip}
-          choices={choices}
-          setChoices={setChoices}
-          timeOf={timeOf}
-          setTime={(o, t) => setTimes((x) => ({ ...x, [o.id]: t }))}
-          whoOf={(o) => (o.assigneeId === me.user.id ? null : memberName(o.assigneeId))}
-          after={event.allDay ? "Moved tasks go to the day after the plan, same time." : `Moved tasks go to half an hour after it ends, ${fmtTime(new Date(new Date(event.endsAt).getTime() + 30 * 60_000).toISOString())}.`}
-          asks={asks}
-          reason={reason}
-          setReason={setReason}
-          busy={busy}
-          onSave={() => void submit()}
-          footnote={footnote || undefined}
-        />
-      ),
-      apply: null,
-    };
-  }
-  const body = (
-    <div className="flex flex-col">
-      <p className="-mt-2 mb-2 text-body-large text-on-surface-variant">
-        {event.title} · {eventWhen(event)}
-      </p>
-      {rows}
-      <div className="mt-5 flex flex-col gap-3">
-        {!picking ? (
-          <>
-            {allMovable && actionable.length > 0 && (
-              <Button className="h-12 w-full" busy={busy} onClick={() => void all("move")}>
-                Move {n === 1 ? "it" : "them"} to after {after}
-              </Button>
-            )}
-            {allSkippable && actionable.length > 0 && (
-              <Button variant="outlined" className="h-12 w-full" busy={busy && !allMovable} onClick={() => void all("cancel")}>
-                {isDom ? "Skip" : "Ask to skip"} {n === 1 ? "it" : "them"}
-              </Button>
-            )}
-            {actionable.length > 0 && (
-              <Button variant="outlined" className="h-12 w-full" onClick={() => setPicking(true)}>
-                {n === 1 ? "Choose for it" : "Choose for each"}
-              </Button>
-            )}
-            {actionable.length > 0 && (
-              <Button variant="plain" className="h-12 w-full" onClick={() => void all("keep")}>
-                Keep {n === 1 ? "it as it is" : "them as they are"}
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            {picked.length > 0 && asks && <TextField label="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />}
-            <Button className="h-12 w-full" disabled={!picked.length} busy={busy} onClick={() => void submit()}>
-              {asks ? "Ask" : "Save"}
-              {picked.length ? ` (${picked.length})` : ""}
-            </Button>
-            <Button variant="plain" className="h-12 w-full" onClick={() => (setPicking(false), setChoices({}))}>
-              Back
-            </Button>
-          </>
-        )}
-      </div>
-      {asksAboutMoves && dom && <p className="mt-3 text-center text-body-small text-on-surface-variant">{dom.displayName} is asked about any move, unless your dynamic lets you.</p>}
-      {subBlocked && <p className="mt-3 text-center text-body-small text-on-surface-variant">Only {dom?.displayName ?? "your Dominant"} can move tasks in this dynamic.</p>}
-    </div>
-  );
-  return { title, body, apply: null };
+  const footnote =
+    (asksAboutMoves && dom && <p className="text-meta text-outline">{dom.displayName} is asked about any move, unless your dynamic lets you.</p>) ||
+    (subBlocked && <p className="text-meta text-outline">Only {dom?.displayName ?? "your Dominant"} can move tasks in this dynamic.</p>);
+  return {
+    title: `${event.title} runs into ${n === 1 ? "a task" : `${n} tasks`}`,
+    body: (
+      <WarmClashBody
+        items={items}
+        isDom={isDom}
+        canAct={canAct}
+        canMove={canMove}
+        canSkip={canSkip}
+        choices={choices}
+        setChoices={setChoices}
+        timeOf={timeOf}
+        setTime={(o, t) => setTimes((x) => ({ ...x, [o.id]: t }))}
+        whoOf={(o) => (o.assigneeId === me.user.id ? null : memberName(o.assigneeId))}
+        after={event.allDay ? "Moved tasks go to the day after the plan, same time." : `Moved tasks go to half an hour after it ends, ${fmtTime(new Date(new Date(event.endsAt).getTime() + 30 * 60_000).toISOString())}.`}
+        asks={asks}
+        reason={reason}
+        setReason={setReason}
+        busy={busy}
+        onSave={() => void submit()}
+        footnote={footnote || undefined}
+      />
+    ),
+    apply: null,
+  };
 }
 
-const NUMBER_WORDS: Record<number, string> = { 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six", 7: "Seven", 8: "Eight", 9: "Nine", 10: "Ten" };

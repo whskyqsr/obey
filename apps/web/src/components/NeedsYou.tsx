@@ -1,6 +1,5 @@
-import { isWarm } from "../lib/design";
 import { useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useDecideSuggestion, useMarkRedeemed, useMoodSeen, useSceneCheckSeen } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import type { LedgerEntry, Occurrence, Task } from "../api/types";
@@ -11,7 +10,7 @@ import type { SceneCheckFor } from "../lib/today";
 import { SceneComments } from "../pages/Scenes";
 import { ReplyDialog } from "./Comments";
 import { MOOD_LABELS } from "./Mood";
-import { Button, Diamond, Dialog, Icon, IconButton, TextField, useSnackbar } from "./ui";
+import { Button, Diamond, Dialog, IconButton, TextField, useSnackbar } from "./ui";
 
 /** A low check-in in a Dominant's Needs you: what they said, a reply in its comments, or just "seen". */
 export function MoodRow({ o }: { o: Occurrence }) {
@@ -117,14 +116,12 @@ export function SceneCheckRow({ x: { scene, check } }: { x: SceneCheckFor }) {
 /** A reward the sub spent points on, waiting for a Dominant to give it and mark it redeemed. */
 /** A reward someone spent points on, as a sentence card (mockup 03): who, what, and one button to say it's been given. */
 export function RedemptionCard({ e }: { e: LedgerEntry }) {
-  const { memberName } = useRel();
   const [marking, setMarking] = useState(false);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {isWarm ? "Spent" : `${memberName(e.userId)} spent`} {-e.delta} {isWarm ? "points" : "pts"} on <span className="font-medium">{e.note}</span>
+        {"Spent"} {-e.delta} {"points"} on <span className="font-medium">{e.note}</span>
         {e.consequenceTitle ? ` to get out of ${e.consequenceTitle}` : ""}.
-        {!isWarm && <span className="text-on-surface-variant"> {ago(e.createdAt)}</span>}
       </p>
       <div>
         <Button onClick={() => setMarking(true)}>Give it</Button>
@@ -189,7 +186,6 @@ export function RedeemedDialog({ e, onClose }: { e: LedgerEntry; onClose(): void
 export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolean }) {
   const { rel, memberName } = useRel();
   const snack = useSnackbar();
-  const navigate = useNavigate();
   const openTaskForm = useOpenTaskForm();
   const decide = useDecideSuggestion(rel.id);
   const [declining, setDeclining] = useState(false);
@@ -213,11 +209,11 @@ export function SuggestionCard({ t, onPage = false }: { t: Task; onPage?: boolea
         </p>
       ) : (
         <p className="text-body-large text-on-surface">
-          {isWarm ? "Suggested" : `${who} suggested`}{" "}
+          {"Suggested"}{" "}
           <Link to="/tasks/$taskId" params={{ taskId: t.id }} className="font-medium hover:underline">
             {t.title}
           </Link>
-          , {when}.{!isWarm && <span className="text-body-medium text-on-surface-variant"> {ago(t.createdAt)}</span>}
+          , {when}.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">

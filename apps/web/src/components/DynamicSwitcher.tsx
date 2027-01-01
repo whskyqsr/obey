@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { Relationship } from "../api/types";
 import { ROLE_LABEL, pastDynamics, relTitle, useRel } from "../lib/relationship";
-import { isWarm } from "../lib/design";
 import { ListRow, Panel, Rows } from "./kit";
 import { Avatar } from "./Avatar";
 import { Icon, cx } from "./ui";
@@ -123,7 +122,7 @@ export function DynamicSwitcher({
   const name = label(rel, me.user.id);
   const toggle = () => {
     // Round 3's phone header always opens the list (board 109): it also holds Join or start another and Past dynamics.
-    if (isWarm && chip) return setOpen(true);
+    if (chip) return setOpen(true);
     if (!many) return void navigate({ to: "/dynamic" });
     const r = ref.current?.getBoundingClientRect();
     if (r) setAt({ top: r.top, left: r.right + 8 });
@@ -148,7 +147,7 @@ export function DynamicSwitcher({
         <button type="button" onClick={toggle} aria-expanded={many ? open : undefined} className="state-layer flex max-w-full items-center gap-2 rounded-full py-1 pr-3 pl-1 text-left">
           <DynamicMark rel={rel} size={36} />
           <span className="truncate text-body-large text-on-surface-variant">{chipLabel(rel, me.user.id)}</span>
-          {(many || isWarm) && <Icon name="expand_more" size={18} className="text-on-surface-variant" />}
+          {<Icon name="expand_more" size={18} className="text-on-surface-variant" />}
         </button>
       ) : compact ? (
         <button type="button" onClick={toggle} title={name} aria-expanded={many ? open : undefined} className="state-layer relative rounded-2xl p-1">
@@ -169,7 +168,7 @@ export function DynamicSwitcher({
           {many && <Icon name={inline && open ? "expand_less" : "unfold_more"} className="text-on-surface-variant" />}
         </button>
       )}
-      {open && isWarm && chip ? (
+      {open && chip ? (
         <WarmDynamicsPanel onClose={() => setOpen(false)} />
       ) : open &&
         (inline ? (

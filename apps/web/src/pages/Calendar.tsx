@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEvents, useOccurrences, useTasks } from "../api/hooks";
-import { isWarm } from "../lib/design";
 import { TaskRow } from "../components/TaskRow";
 import { Icon } from "../components/ui";
 import type { CalendarEvent, Occurrence } from "../api/types";
 import { EventDialog, eventOn, eventWhen } from "../components/EventDialog";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { OccurrenceCard, isOverdue } from "../components/OccurrenceCard";
-import { Button, Diamond, Dialog, type DiamondState, ErrorBox, Fab, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
+import { Button, Diamond, Dialog, type DiamondState, ErrorBox, IconButton, Loading, PageHeader, SegmentedButtons, cx } from "../components/ui";
 import { useOpenOnNew } from "../lib/newParam";
 import { PlanKey, WeekColumns } from "../components/WeekColumns";
 import { WarmWeekDesk } from "../screens/WarmWeekDesk";
@@ -16,7 +15,6 @@ import { ViewToggle } from "../components/kit";
 import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, fmtTime, localDateOf, monthGrid, startOfWeek, today } from "../lib/dates";
 import { storage } from "../lib/storage";
 import { useRel } from "../lib/relationship";
-import { useOpenTaskForm } from "../lib/taskForm";
 import { planLegend, planTone } from "../lib/planColors";
 import type { WeekStart } from "../api/types";
 
@@ -27,10 +25,9 @@ const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const weekdayLabels = (ws: WeekStart) => (ws === "mon" ? WEEKDAY_LABELS : ["Sun", ...WEEKDAY_LABELS.slice(0, 6)]);
 
 export function CalendarPage() {
-  const { rel, isDom, me, addsTasks } = useRel();
+  const { rel, me } = useRel();
   const weekStart = me.user.weekStart ?? "sun";
   const navigate = useNavigate();
-  const openTaskForm = useOpenTaskForm();
   const [view, setViewState] = useState<View>(() => (storage.get("obey.calendar.view") === "month" ? "month" : "week"));
   const setView = (v: View) => {
     storage.set("obey.calendar.view", v);
@@ -115,7 +112,7 @@ export function CalendarPage() {
   const heading = view === "month" ? (anchor.slice(0, 4) === t.slice(0, 4) ? fmtDate(anchor, { month: "long" }) : fmtMonth(anchor)) : weekName;
   const away = view === "month" ? anchor.slice(0, 7) !== t.slice(0, 7) : shownWeek !== thisWeek;
   // Phone week rows start closed; tap a day to open it.
-  const [openDay, setOpenDay] = useState(isWarm ? today() : "");
+  const [openDay, setOpenDay] = useState(today());
   const tasks = useTasks(rel.id);
   const daily = useMemo(() => new Set((tasks.data ?? []).filter((x) => x.schedule.rule?.freq === "daily").map((x) => x.id)), [tasks.data]);
   const month = anchor.slice(0, 7);
@@ -144,8 +141,8 @@ export function CalendarPage() {
     <>
       <PageHeader
         hero
-        title={isWarm ? "Calendar" : heading}
-        subtitle={isWarm && !desk ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
+        title={"Calendar"}
+        subtitle={!desk ? (view === "month" ? fmtMonth(anchor) : range) : undefined}
         // Phones keep the icons in the header row; desktop puts All tasks with the rest so it doesn't sit on a row of its own.
         tools={
           desk ? undefined : (
@@ -161,7 +158,7 @@ export function CalendarPage() {
           )
         }
         actions={
-          isWarm && desk ? (
+          desk ? (
             // Round 3 desktop (board 122): "Current", then the range between the arrows, then All tasks and the
             // week/month toggle. "Current" sits left of the arrows and the range has a fixed width, so the arrows never
             // move under the cursor while you click through months or weeks.
@@ -186,7 +183,7 @@ export function CalendarPage() {
           <>
             {desk && <IconButton icon="checklist" label="All tasks" onClick={() => void navigate({ to: "/tasks" })} className="mr-1" />}
             {desk && back}
-            {view === "week" && heading !== range && !(isWarm && !desk) && <span className="mr-1 text-body-large text-on-surface-variant">{range}</span>}
+            {view === "week" && heading !== range && !(!desk) && <span className="mr-1 text-body-large text-on-surface-variant">{range}</span>}
             <IconButton icon="chevron_left" label={view === "month" ? "Previous month" : "Previous week"} onClick={() => step(-1)} />
             <IconButton icon="chevron_right" label={view === "month" ? "Next month" : "Next week"} onClick={() => step(1)} />
             {desk && (
@@ -222,7 +219,6 @@ export function CalendarPage() {
               {days.map((d) => {
                 if (!d.startsWith(month)) return <span key={d} aria-hidden />;
                 const items = byDay.get(d) ?? [];
-                const plans = eventsOn(d).length > 0;
                 const on = selected === d;
                 const state = monthState(items);
                 return (
@@ -234,59 +230,51 @@ export function CalendarPage() {
                     aria-label={fmtDate(d, { weekday: "long", month: "long", day: "numeric" })}
                     className={cx(
                       "state-layer mx-auto flex h-[52px] w-full max-w-[52px] flex-col items-center justify-start rounded-md pt-1 lg:h-[72px] lg:max-w-[72px] lg:pt-2",
-                      on && (isWarm ? "bg-primary" : "bg-on-surface"),
-                      isWarm && "max-w-none rounded-none lg:max-w-none",
+                      on && ("bg-primary"),
+                      "max-w-none rounded-none lg:max-w-none",
                     )}
                   >
                     <span
                       className={cx(
-                        isWarm ? "font-serif text-row leading-7 font-medium lg:text-panel-title" : "font-serif text-[22px] leading-7 lg:text-[30px] lg:leading-9",
-                        on ? (isWarm ? "text-on-primary" : "text-surface") : d === t ? "text-primary" : "text-on-surface",
+                        "font-serif text-row leading-7 font-medium lg:text-panel-title",
+                        on ? ("text-on-primary") : d === t ? "text-primary" : "text-on-surface",
                       )}
                     >
                       {Number(d.slice(8))}
                     </span>
-                    {isWarm ? (
-                      // Round 3 month: only missed days get a mark (a red dot). Each plan of a day or more is one line
-                      // in its person's colour, in its own lane, running unbroken from its first day to its last.
-                      <span className="relative flex w-full flex-col items-center gap-0.5 pt-0.5">
-                        <span className="flex h-[5px] items-center">{state === "owed" && !on && <span className="size-[5px] rounded-full bg-error" />}</span>
-                        {monthLanes.rows.map((lane, i) => {
-                          const e = lane.find((x) => eventOn(x, d));
-                          // A short plan takes the first lane the long ones leave free, so its week keeps its height.
-                          const free = monthLanes.rows.findIndex((r) => !r.some((x) => eventOn(x, d)));
-                          const short = monthLanes.short(d);
-                          if (!e && short && i === free) return <span key={i} className={cx("h-[3px] w-4 rounded-full", planTone(short, rel).dot)} />;
-                          if (!e) return <span key={i} className="h-[3px]" />;
-                          const first = localDateOf(new Date(e.startsAt)) >= d;
-                          const last = localDateOf(new Date(new Date(e.endsAt).getTime() - 1)) <= d;
-                          return (
-                            <span
-                              key={i}
-                              title={e.title}
-                              className={cx("h-[3px] self-stretch", planTone(e, rel).dot, first && "ml-1.5 rounded-l-full", last && "mr-1.5 rounded-r-full")}
-                            />
-                          );
-                        })}
-                        {monthLanes.short(d) && monthLanes.rows.every((r) => r.some((x) => eventOn(x, d))) && (
-                          <span className={cx("h-[3px] w-4 rounded-full", planTone(monthLanes.short(d)!, rel).dot)} />
-                        )}
-                      </span>
-                    ) : (
-                      <span className="flex h-2 items-center gap-1.5">
-                        {state && !on && <Diamond state={state} size={6} />}
-                        {state && on && <span className="size-[6px] rotate-45 bg-surface" />}
-                        {plans && <span className={cx("h-[3px] w-3 rounded-full", on ? "bg-surface" : "bg-primary")} />}
-                      </span>
-                    )}
+                    {/* Round 3 month: only missed days get a mark (a red dot). Each plan of a day or more is one line */}
+                    {/* in its person's colour, in its own lane, running unbroken from its first day to its last. */}
+                    <span className="relative flex w-full flex-col items-center gap-0.5 pt-0.5">
+                      <span className="flex h-[5px] items-center">{state === "owed" && !on && <span className="size-[5px] rounded-full bg-error" />}</span>
+                      {monthLanes.rows.map((lane, i) => {
+                        const e = lane.find((x) => eventOn(x, d));
+                        // A short plan takes the first lane the long ones leave free, so its week keeps its height.
+                        const free = monthLanes.rows.findIndex((r) => !r.some((x) => eventOn(x, d)));
+                        const short = monthLanes.short(d);
+                        if (!e && short && i === free) return <span key={i} className={cx("h-[3px] w-4 rounded-full", planTone(short, rel).dot)} />;
+                        if (!e) return <span key={i} className="h-[3px]" />;
+                        const first = localDateOf(new Date(e.startsAt)) >= d;
+                        const last = localDateOf(new Date(new Date(e.endsAt).getTime() - 1)) <= d;
+                        return (
+                          <span
+                            key={i}
+                            title={e.title}
+                            className={cx("h-[3px] self-stretch", planTone(e, rel).dot, first && "ml-1.5 rounded-l-full", last && "mr-1.5 rounded-r-full")}
+                          />
+                        );
+                      })}
+                      {monthLanes.short(d) && monthLanes.rows.every((r) => r.some((x) => eventOn(x, d))) && (
+                        <span className={cx("h-[3px] w-4 rounded-full", planTone(monthLanes.short(d)!, rel).dot)} />
+                      )}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
-          <section className={cx("mt-6 lg:mt-0 lg:border-t-0 lg:pt-2", !isWarm && "border-t border-outline-variant pt-5")}>
+          <section className={cx("mt-6 lg:mt-0 lg:border-t-0 lg:pt-2")}>
             <div className="mb-2 flex min-h-8 items-center justify-between gap-4">
-              <h2 className={isWarm ? "px-1 text-group text-outline" : "eyebrow"}>
+              <h2 className={"px-1 text-group text-outline"}>
                 {selected ? fmtDate(selected, { weekday: "long", month: "short", day: "numeric" }) : "All month"}
               </h2>
               {selected && (
@@ -299,7 +287,7 @@ export function CalendarPage() {
               <Loading />
             ) : !selected ? (
               <MonthOverview
-                warm={isWarm}
+                warm
                 month={month}
                 occurrences={(occ.data ?? []).filter((o) => o.status !== "cancelled")}
                 events={events.data ?? []}
@@ -311,22 +299,20 @@ export function CalendarPage() {
                 {eventsOn(selected).map((e) => (
                   <EventItem key={e.id} e={e} onOpen={() => setPlan(e)} large />
                 ))}
-                {isWarm
-                  ? selectedItems.length > 0 && (
+                {selectedItems.length > 0 && (
                       <div className="mt-2 divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5">
                         {selectedItems.map((o) => (
                           <TaskRow key={o.id} o={o} compact />
                         ))}
                       </div>
-                    )
-                  : selectedItems.map((o) => <DayRow key={o.id} o={o} clash={clashing.has(o.id)} onOpen={() => setDetailId(o.id)} />)}
+                    )}
               </div>
             ) : (
               <p className="py-3 text-body-medium text-on-surface-variant">Nothing that day.</p>
             )}
           </section>
         </div>
-      ) : desk && isWarm ? (
+      ) : desk ? (
         <WarmWeekDesk
           days={days}
           byDay={byDay}
@@ -345,8 +331,7 @@ export function CalendarPage() {
           onOpenTask={(o) => setDetailId(o.id)}
           onOpenEvent={setPlan}
         />
-      ) : isWarm ? (
-        <WarmWeek
+      ) : <WarmWeek
           days={days}
           byDay={byDay}
           eventsOn={eventsOn}
@@ -355,57 +340,7 @@ export function CalendarPage() {
           setOpenDay={setOpenDay}
           loading={occ.isLoading}
           onOpenPlan={setPlan}
-        />
-      ) : (
-        // Letters: one hairline row per day, a diamond for each task, and a word on how it went. Tap a day to open it.
-        <div className="mx-4 border-t border-outline-variant md:mx-6">
-          {days.map((d) => {
-            const items = byDay.get(d) ?? [];
-            // Like any calendar: all-day and multi-day plans head the day.
-            const dayEvents = eventsOn(d).sort((a, b) => Number(inTopStrip(b)) - Number(inTopStrip(a)) || a.startsAt.localeCompare(b.startsAt));
-            const open = d === openDay;
-            return (
-              <div
-                key={d}
-                className={cx(
-                  "border-b border-outline-variant",
-                  d === t && "-mx-4 border-l-2 border-l-primary bg-surface-container-lowest px-[14px] md:-mx-6 md:px-[22px]",
-                )}
-              >
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  onClick={() => setOpenDay(open ? "" : d)}
-                  className="state-layer state-row flex min-h-[68px] w-full items-center gap-4 py-2 text-left"
-                >
-                  <span className="flex w-10 shrink-0 flex-col">
-                    <span className="text-label-medium text-on-surface-variant">{fmtDate(d, { weekday: "short" })}</span>
-                    <span className={cx("font-serif text-[28px] leading-7", d === t ? "text-primary" : "text-on-surface")}>{Number(d.slice(8))}</span>
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-3" aria-hidden>
-                    {items.map((o) => (
-                      <Diamond key={o.id} state={dayState(o)} size={12} />
-                    ))}
-                  </span>
-                  <span className={cx("shrink-0 text-body-medium", items.some((o) => dayState(o) === "owed") ? "text-error" : "text-on-surface-variant")}>
-                    {daySummary(items, dayEvents, d, t, occ.isLoading)}
-                  </span>
-                </button>
-                {open && (items.length > 0 || dayEvents.length > 0) && (
-                  <div className="flex flex-col gap-1 pb-3 pl-14">
-                    {dayEvents.map((e) => (
-                      <EventItem key={e.id} e={e} onOpen={() => setPlan(e)} />
-                    ))}
-                    {items.map((o) => (
-                      <WeekItem key={o.id} o={o} clash={clashing.has(o.id)} onOpen={() => setDetailId(o.id)} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+        />}
       {!(desk && view === "week") && (events.data?.length ?? 0) > 0 && <PlanKey items={planLegend(rel, me.user.id)} className="mx-4 mt-4 md:mx-6" />}
       <Dialog
         open={!!detail}
@@ -421,26 +356,6 @@ export function CalendarPage() {
       <EventDialog event={plan ?? null} day={newTaskDay} open={plan !== undefined} onClose={() => setPlan(undefined)} />
       {/* One + New, as on every page: whoever can add tasks picks a task or a plan; anyone else starts a plan. On phones the + in the tab bar does this. */}
       {/* Round 3 has its + in the tab bar and the sidebar. */}
-      {!isWarm && (
-      <Fab
-        icon="add"
-        label={addsTasks ? "New task or plan" : "New plan"}
-        className="max-md:hidden"
-        onClick={addsTasks ? undefined : () => setPlan(null)}
-        items={
-          addsTasks
-            ? [
-                {
-                  label: isDom || rel.subTasks === "on" ? "Task" : "Suggest a task",
-                  icon: "check_box",
-                  onClick: () => openTaskForm({ start: newTaskDay }),
-                },
-                { label: "Plan", icon: "event", onClick: () => setPlan(null) },
-              ]
-            : undefined
-        }
-      />
-      )}
     </>
   );
 }
@@ -541,21 +456,6 @@ function monthState(items: Occurrence[]): DiamondState | null {
   return "open";
 }
 
-/** A task in the chosen day's list: diamond, name, time. */
-function DayRow({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOpen(): void }) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="state-layer state-row flex w-full items-center gap-4 border-b border-outline-variant py-3.5 text-left last:border-b-0"
-    >
-      <Diamond state={dayState(o)} size={16} />
-      <span className="min-w-0 flex-1 text-body-large break-words text-on-surface">{o.title}</span>
-      <span className={cx("shrink-0 text-body-medium", clash ? "text-error" : "text-on-surface-variant")}>{fmtTime(o.dueAt)}</span>
-    </button>
-  );
-}
-
 /** A task's diamond in the week: filled when done, oxblood when missed, a hollow one while it's still to do. */
 function dayState(o: Occurrence): DiamondState {
   if (o.status === "completed") return "done";
@@ -576,38 +476,6 @@ function daySummary(items: Occurrence[], events: CalendarEvent[], d: string, t: 
   if (done === items.length) return "all done";
   if (d === t) return `${done} of ${items.length}`;
   return plan ?? (d < t ? `${done} of ${items.length}` : "");
-}
-
-/** A task in a desktop day column, as in the mockup: its diamond and name, quieter once it's settled. */
-function ColumnItem({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOpen(): void }) {
-  const state = dayState(o);
-  const settled = state === "done" || state === "off";
-  return (
-    <button type="button" onClick={onOpen} title={fmtTime(o.dueAt)} className="state-layer -mx-1 flex items-start gap-2 rounded-sm px-1 py-1 text-left">
-      <Diamond state={state} size={10} className="mt-1 shrink-0" />
-      <span
-        className={cx(
-          "line-clamp-2 min-w-0 flex-1 text-body-small break-words",
-          clash ? "text-error" : settled ? "text-on-surface-variant" : "text-on-surface",
-        )}
-      >
-        {o.title}
-      </span>
-    </button>
-  );
-}
-
-function WeekItem({ o, clash, onOpen }: { o: Occurrence; clash?: boolean; onOpen(): void }) {
-  const state = dayState(o);
-  return (
-    <button type="button" onClick={onOpen} className="state-layer state-row flex w-full items-center gap-3 py-1.5 text-left">
-      <Diamond state={state} size={11} className="shrink-0" />
-      <span className={cx("min-w-0 flex-1 text-body-medium break-words", state === "done" || state === "off" ? "text-on-surface-variant" : "text-on-surface")}>
-        {o.title}
-      </span>
-      <span className={cx("shrink-0 text-label-medium", clash ? "text-error" : "text-on-surface-variant")}>{fmtTime(o.dueAt)}</span>
-    </button>
-  );
 }
 
 /**

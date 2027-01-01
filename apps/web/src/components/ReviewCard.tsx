@@ -3,13 +3,11 @@ import { Link } from "@tanstack/react-router";
 import type { Occurrence } from "../api/types";
 import { useReviewOccurrence } from "../api/hooks";
 import { errorMessage } from "../api/client";
-import { fmtDateTime, localDateOf, today } from "../lib/dates";
 import { useRel } from "../lib/relationship";
 import { MOOD_LABELS } from "./Mood";
 import { ProofPhotos } from "./Proof";
 import { ReplyDialog, SendBackDialog } from "./Comments";
 import { Button, useSnackbar } from "./ui";
-import { isWarm } from "../lib/design";
 
 /**
  * A finished task waiting on the Dominant, written as a sentence from the partner: what they finished and what
@@ -24,17 +22,15 @@ export function ReviewCard({ o }: { o: Occurrence }) {
   const who = memberName(o.assigneeId);
   const sent = [o.photoCount > 0 ? (o.photoCount === 1 ? "a photo" : `${o.photoCount} photos`) : null, o.noteMd ? "a note" : null].filter(Boolean);
   // Only worth saying when it wasn't today; the mockup's card is just the sentence.
-  const when = o.completedAt && localDateOf(new Date(o.completedAt)) !== today() ? fmtDateTime(o.completedAt) : null;
 
   return (
     <article className="flex flex-col gap-3">
       <p className="text-body-large text-on-surface">
-        {isWarm ? "Finished" : `${who} finished`}{" "}
+        {"Finished"}{" "}
         <Link to="/tasks/$taskId" params={{ taskId: o.seriesId }} className="font-medium hover:underline">
           {o.title}
         </Link>
         {sent.length ? ` and sent ${sent.join(" and ")}` : ""}.
-        {when && !isWarm && <span className="text-body-medium whitespace-nowrap text-on-surface-variant"> {when}</span>}
       </p>
       <ProofPhotos o={o} />
       {o.noteMd && <blockquote className="font-serif text-[22px] leading-7 text-on-surface-variant italic">“{o.noteMd.trim()}”</blockquote>}

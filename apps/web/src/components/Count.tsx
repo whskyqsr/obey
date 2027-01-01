@@ -1,12 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { Occurrence } from "../api/types";
 import { useCountOccurrence } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { useRel } from "../lib/relationship";
-import { fmtTime } from "../lib/dates";
 import { isOpen } from "./OccurrenceCard";
-import { Button, Dialog, Icon, cx, useSnackbar } from "./ui";
-import { isWarm } from "../lib/design";
+import { Icon, cx, useSnackbar } from "./ui";
 import { WarmCount } from "../screens/ActionPanels";
 
 type Counted = Pick<Occurrence, "countMin" | "countMax">;
@@ -37,7 +35,7 @@ export const readyToSend = (o: Occurrence) => sentWhenMet(o) && o.countMin != nu
 export function countLine(o: Occurrence) {
   const n = o.count;
   // Round 3 reads "5 of 8" (board 012).
-  const base = `${n} of ${countBounds(o)}`.replace(isWarm ? " of exactly " : "\u0000", " of ");
+  const base = `${n} of ${countBounds(o)}`.replace(" of exactly ", " of ");
   const state = countState(o, n);
   if (state === "over") return `${base} · over by ${n - o.countMax!}`;
   if (readyToSend(o)) return `${base} · ready to send`;
@@ -64,8 +62,6 @@ export function CountRing({ o, onTap, onHold, disabled }: { o: Occurrence; onTap
   const target = o.countMin ?? o.countMax!;
   const state = countState(o, n);
   const done = o.status === "completed" && state === "ok";
-  const r = 17;
-  const c = 2 * Math.PI * r;
   const label = `${o.title}: ${countLine(o)}`;
   const start = () => {
     held.current = false;
@@ -96,43 +92,15 @@ export function CountRing({ o, onTap, onHold, disabled }: { o: Occurrence; onTap
       }}
       className="state-layer relative flex size-10 shrink-0 items-center justify-center rounded-full disabled:opacity-60"
     >
-      {isWarm ? (
-        // Round 3 (board 012): a "5/8" box in the tick box's place.
-        <span
-          className={cx(
-            "grid h-[22px] min-w-[26px] place-items-center rounded-[6px] border-[1.5px] px-0.5 text-meta font-semibold tabular-nums",
-            done ? "border-primary text-primary" : state === "over" ? "border-error text-error" : "border-outline-strong text-on-surface-variant",
-          )}
-        >
-          {`${n}/${target}`}
-        </span>
-      ) : (
-      <>
-      <svg viewBox="0 0 40 40" className="absolute inset-0" aria-hidden>
-        {done ? (
-          <circle cx="20" cy="20" r="14" className="fill-primary" />
-        ) : (
-          <>
-            <circle cx="20" cy="20" r={r} fill="none" strokeWidth="3" className="stroke-surface-container-highest" />
-            <circle
-              cx="20"
-              cy="20"
-              r={r}
-              fill="none"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={`${c * Math.min(1, n / target)} ${c}`}
-              transform="rotate(-90 20 20)"
-              className={state === "over" ? "stroke-error" : "stroke-primary"}
-            />
-          </>
+      {/* Round 3 (board 012): a "5/8" box in the tick box's place. */}
+      <span
+        className={cx(
+          "grid h-[22px] min-w-[26px] place-items-center rounded-[6px] border-[1.5px] px-0.5 text-meta font-semibold tabular-nums",
+          done ? "border-primary text-primary" : state === "over" ? "border-error text-error" : "border-outline-strong text-on-surface-variant",
         )}
-      </svg>
-      <span className={cx("relative text-[11px] font-semibold tabular-nums", done ? "text-on-primary" : state === "over" ? "text-error" : "text-on-surface")}>
-        {done ? n : `${n}/${target}`}
+      >
+        {`${n}/${target}`}
       </span>
-      </>
-      )}
     </button>
   );
 }
@@ -161,54 +129,7 @@ export function useCountTap() {
 
 /** Sets the count outright, for a mis-tap or one marked late. */
 export function CountSheet({ o, open, onClose, onSend }: { o: Occurrence; open: boolean; onClose(): void; onSend?(): void }) {
-  if (isWarm) return <WarmCount o={o} open={open} onClose={onClose} onSend={onSend} />;
-  return <LettersCount o={o} open={open} onClose={onClose} />;
-}
-
-function LettersCount({ o, open, onClose }: { o: Occurrence; open: boolean; onClose(): void }) {
-  const { rel } = useRel();
-  const count = useCountOccurrence(rel.id);
-  const snack = useSnackbar();
-  const [n, setN] = useState(o.count);
-  const state = countState(o, n);
-  const left = o.countMin != null ? o.countMin - n : 0;
-  const hint =
-    state === "over"
-      ? `Over by ${n - o.countMax!}; it counts as failed`
-      : left > 0
-        ? `${left} more to go`
-        : o.countMin == null
-          ? "Done at the deadline if it stays here"
-          : "Done";
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={o.title}
-      actions={
-        <>
-          <Button variant="text" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            busy={count.isPending}
-            disabled={n === o.count}
-            onClick={() => count.mutate({ id: o.id, to: n }, { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) })}
-          >
-            Save
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <p className="text-body-medium text-on-surface-variant">
-          {countBounds(o).replace(/^./, (c) => c.toUpperCase())}, by {fmtTime(o.dueAt)}. Logged {o.count} so far.
-        </p>
-        <CountStepper n={n} onChange={setN} over={state === "over"} />
-        <p className={cx("text-center text-body-medium", state === "over" ? "text-error" : "text-on-surface-variant")}>{hint}</p>
-      </div>
-    </Dialog>
-  );
+  return <WarmCount o={o} open={open} onClose={onClose} onSend={onSend} />;
 }
 
 /** Minus, the count, plus: fixing a count by hand. */
