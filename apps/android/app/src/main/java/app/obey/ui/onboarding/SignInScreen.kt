@@ -224,15 +224,3 @@ private fun signingSha1(context: Context): String = runCatching {
     }.ifEmpty { "unknown" }
 }.getOrElse { "unknown" }
 
-/** The password field for the warm sign-in until the kit's TextInput can hide what's typed. */
-@Composable
-internal fun PasswordField(value: String, onChange: (String) -> Unit) {
-    LettersField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}

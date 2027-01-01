@@ -1,0 +1,516 @@
+package app.obey.ui.mood
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Battery0Bar
+import androidx.compose.material.icons.filled.Battery2Bar
+import androidx.compose.material.icons.filled.Battery4Bar
+import androidx.compose.material.icons.filled.Battery5Bar
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.SentimentDissatisfied
+import androidx.compose.material.icons.outlined.SentimentNeutral
+import androidx.compose.material.icons.outlined.SentimentSatisfied
+import androidx.compose.material.icons.outlined.SentimentVeryDissatisfied
+import androidx.compose.material.icons.outlined.SentimentVerySatisfied
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.obey.api.MoodCheckin
+import app.obey.api.MoodCheckinInput
+import app.obey.api.MoodCheckinSetting
+import app.obey.api.MoodCheckinSettingInput
+import app.obey.api.MoodCheckins
+import app.obey.api.MoodReplyInput
+import app.obey.api.ObeyApi
+import app.obey.api.Role as MemberRole
+import app.obey.data.Session
+import app.obey.data.SessionRepository
+import app.obey.ui.common.BaseViewModel
+import app.obey.ui.kit.Chips
+import app.obey.ui.kit.Field
+import app.obey.ui.kit.GhostButton
+import app.obey.ui.kit.Group
+import app.obey.ui.kit.GroupTitle
+import app.obey.ui.kit.KitType
+import app.obey.ui.kit.ListRow
+import app.obey.ui.kit.PageGutter
+import app.obey.ui.kit.Panel
+import app.obey.ui.kit.PrimaryButton
+import app.obey.ui.kit.RowDivider
+import app.obey.ui.kit.RowValue
+import app.obey.ui.kit.Rows
+import app.obey.ui.kit.Status
+import app.obey.ui.kit.SwitchRow
+import app.obey.ui.kit.TextAction
+import app.obey.ui.kit.TextInput
+import app.obey.ui.kit.ToggleChip
+import app.obey.ui.kit.Tone
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/*
+ * Mood and energy check-ins, round 3 (mockups redesign-2026-12c/mood-energy, approved as drawn): the setting (a
+ * Dominant can turn it on for their submissive), the card on Today until it's answered, the partner's answer, a low
+ * mood in Needs you (low energy alone isn't), and the "Mood and energy" chart. Not a task: nothing is missed or counted.
+ */
+
+val MOODS = listOf("Low", "Meh", "Okay", "Good", "Great")
+val ENERGIES = listOf("Drained", "Tired", "Okay", "Good", "Energized")
+private val FACES = listOf(
+    Icons.Outlined.SentimentVeryDissatisfied,
+    Icons.Outlined.SentimentDissatisfied,
+    Icons.Outlined.SentimentNeutral,
+    Icons.Outlined.SentimentSatisfied,
+    Icons.Outlined.SentimentVerySatisfied,
+)
+private val BATTERIES = listOf(Icons.Filled.Battery0Bar, Icons.Filled.Battery2Bar, Icons.Filled.Battery4Bar, Icons.Filled.Battery5Bar, Icons.Filled.BatteryFull)
+private val DAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private val clock = DateTimeFormatter.ofPattern("h:mm a")
+private fun fmt(t: String) = runCatching { LocalTime.parse(t).format(clock) }.getOrDefault(t)
+
+/** "Good, but tired", "Low and drained", or just the mood. */
+fun moodWords(mood: Int, energy: Int?): String {
+    val m = MOODS[mood - 1]
+    if (energy == null || energy == 3) return m
+    val e = ENERGIES[energy - 1].lowercase()
+    return if ((mood >= 3) == (energy >= 3)) "$m and $e" else "$m, but $e"
+}
+
+private fun partOfDay(slot: String?) = when {
+    slot == null -> null
+    slot < "12:00" -> "morning"
+    slot < "17:00" -> "afternoon"
+    else -> "evening"
+}
+
+fun checkinName(slot: String?) = partOfDay(slot)?.let { "${it.replaceFirstChar(Char::uppercase)} check-in" } ?: "Check-in"
+
+/** "Today, 9:02 AM" / "Yesterday, 9:14 PM" / "Mon, 9:14 PM". */
+private fun whenText(iso: String): String {
+    val at = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()) }.getOrNull() ?: return ""
+    val t = at.toLocalTime().format(clock)
+    val d = at.toLocalDate()
+    val today = LocalDate.now()
+    return when (d) {
+        today -> "Today, $t"
+        today.minusDays(1) -> "Yesterday, $t"
+        else -> "${d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())}, $t"
+    }
+}
+
+@HiltViewModel
+class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private val sessions: SessionRepository) : BaseViewModel() {
+    val session: Session? get() = sessions.session
+    private val _data = MutableStateFlow<MoodCheckins?>(null)
+    val data: StateFlow<MoodCheckins?> = _data.asStateFlow()
+    private var days = 7
+
+    fun load(days: Int = this.days) {
+        this.days = days
+        viewModelScope.launch {
+            runCatching { api.moodCheckins(sessions.requireRelationshipId(), days) }.onSuccess { if (days == this@MoodCheckinViewModel.days) _data.value = it }
+        }
+    }
+
+    private val zone get() = ZoneId.systemDefault().id
+
+    fun set(userId: String, on: Boolean, times: List<String>, days: List<Int>?, energy: Boolean) = action {
+        api.setMoodCheckin(sessions.requireRelationshipId(), userId, MoodCheckinSettingInput(on, times.sorted(), days, energy, zone))
+        load()
+    }
+
+    fun answer(mood: Int, energy: Int?, note: String?, slot: String?, onDone: () -> Unit) = action {
+        api.answerMood(sessions.requireRelationshipId(), MoodCheckinInput(mood, energy, note?.trim()?.ifEmpty { null }, slot, zone))
+        onDone()
+        load()
+    }
+
+    fun seen(id: String) = action {
+        api.moodSeen(sessions.requireRelationshipId(), id)
+        load()
+    }
+
+    fun reply(id: String, text: String, onDone: () -> Unit) = action {
+        api.moodReply(sessions.requireRelationshipId(), id, MoodReplyInput(text.trim()))
+        onDone()
+        load()
+    }
+}
+
+// ---------- The five faces and batteries
+
+@Composable
+private fun Scale(energy: Boolean, value: Int?, onPick: (Int) -> Unit, size: Dp = 48.dp) {
+    val c = MaterialTheme.colorScheme
+    val labels = if (energy) ENERGIES else MOODS
+    val icons: List<ImageVector> = if (energy) BATTERIES else FACES
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+        labels.forEachIndexed { i, l ->
+            val on = value == i + 1
+            Column(
+                Modifier.weight(1f).selectable(selected = on, role = Role.RadioButton, onClick = { onPick(i + 1) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier.size(size).clip(CircleShape)
+                        .then(if (on) Modifier.background(c.primary) else Modifier.background(c.surfaceContainerLowest).border(1.dp, c.outlineVariant, CircleShape)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icons[i], null, tint = if (on) c.onPrimary else c.primary, modifier = Modifier.size(size * 0.56f)) }
+                Text(l, style = KitType.rowSub, color = if (on) c.onSurface else c.outline, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Board D: the faces, the batteries if asked, a word for the partner, Send. */
+@Composable
+private fun AnswerPanel(vm: MoodCheckinViewModel, slot: String?, askEnergy: Boolean, startMood: Int?, startEnergy: Int?, partner: String?, onDismiss: () -> Unit) {
+    var mood by remember { mutableStateOf(startMood) }
+    var energy by remember { mutableStateOf(startEnergy) }
+    var note by remember { mutableStateOf("") }
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    Panel("How are you feeling?", onDismiss = onDismiss, footer = {
+        PrimaryButton(
+            "Send",
+            enabled = mood != null && (!askEnergy || energy != null),
+            busy = busy,
+            onClick = { vm.answer(mood!!, if (askEnergy) energy else null, note, slot, onDismiss) },
+        )
+    }) {
+        Field("Mood") { Scale(false, mood, { mood = it }) }
+        if (askEnergy) Field("Energy") { Scale(true, energy, { energy = it }) }
+        TextInput(note, { if (it.length <= 300) note = it }, "A word", placeholder = partner?.let { "A word for $it (optional)" } ?: "A word (optional)")
+    }
+}
+
+/** Board C: my check-in on Today until it's answered. Draws nothing when none is due. */
+@Composable
+fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-ask")) {
+    LaunchedEffect(Unit) { vm.load(2) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val s = vm.session ?: return
+    val due = data?.due ?: return
+    val mine = data?.settings?.firstOrNull { it.userId == s.userId } ?: return
+    if (s.readOnly) return
+    var open by remember { mutableStateOf<Pair<Int?, Int?>?>(null) }
+    val c = MaterialTheme.colorScheme
+    val partner = s.partners.firstOrNull()?.displayName
+    Rows(Modifier.padding(bottom = 24.dp)) {
+        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column {
+                Text(checkinName(due).uppercase(), style = KitType.group, color = c.primary)
+                Text("How are you feeling?", style = KitType.panelTitle, color = c.onSurface, modifier = Modifier.padding(top = 4.dp))
+            }
+            Field("Mood") { Scale(false, null, { open = it to null }, size = 44.dp) }
+            if (mine.energy) Field("Energy") { Scale(true, null, { open = null to it }, size = 44.dp) }
+            if (partner != null) Text("$partner sees your answers.", style = KitType.rowSub, color = c.outline)
+        }
+    }
+    open?.let { (m, e) -> AnswerPanel(vm, due, mine.energy, m, e, partner, onDismiss = { open = null }) }
+}
+
+/** Board E: the partner's latest answer from today, under "Kitten's mood". Draws nothing without one. */
+@Composable
+fun WarmPartnerMood(onOpen: () -> Unit, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-partner")) {
+    LaunchedEffect(Unit) { vm.load(2) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val s = vm.session ?: return
+    val today = LocalDate.now()
+    val latest = data?.recent?.firstOrNull { a ->
+        a.userId != s.userId && runCatching { Instant.parse(a.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() == today }.getOrDefault(false)
+    } ?: return
+    val name = s.relationship?.members?.firstOrNull { it.userId == latest.userId }?.displayName ?: return
+    Group("$name's mood") {
+        ListRow(
+            moodWords(latest.mood, latest.energy),
+            listOfNotNull(whenText(latest.createdAt), latest.note?.let { "“$it”" }).joinToString(" · "),
+            lead = { Icon(FACES[latest.mood - 1], null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp)) },
+            trailing = { Status(if (latest.slot != null) "Check-in" else "Shared", Tone.Accent) },
+            onClick = onOpen,
+        )
+    }
+}
+
+/** Board E, Needs you: a partner's low mood (1 or 2) until it's replied to or marked seen. Low energy alone isn't here. */
+@Composable
+fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs")) {
+    LaunchedEffect(Unit) { vm.load(7) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val s = vm.session ?: return
+    val low = data?.recent.orEmpty().filter { it.userId != s.userId && it.mood <= 2 && !it.seen }
+    if (low.isEmpty()) return
+    var replying by remember { mutableStateOf<MoodCheckin?>(null) }
+    val c = MaterialTheme.colorScheme
+    low.forEach { a ->
+        Rows(Modifier.padding(bottom = 12.dp)) {
+            Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column {
+                    Text("Felt ${moodWords(a.mood, a.energy).lowercase()}.", style = KitType.row, color = c.onSurface)
+                    Text(listOfNotNull(checkinName(a.slot), whenText(a.createdAt), a.note?.let { "“$it”" }).joinToString(" · "), style = KitType.rowSub, color = c.outline)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton("Reply", onClick = { replying = a })
+                    GhostButton("Seen", onClick = { vm.seen(a.id) })
+                }
+            }
+        }
+    }
+    replying?.let { a ->
+        var text by remember { mutableStateOf("") }
+        val name = s.relationship?.members?.firstOrNull { it.userId == a.userId }?.displayName ?: ""
+        Panel("Reply to $name", onDismiss = { replying = null }, footer = {
+            PrimaryButton("Send", enabled = text.isNotBlank(), onClick = { vm.reply(a.id, text) { replying = null } })
+        }) { TextInput(text, { if (it.length <= 300) text = it }, "Reply", lines = 3) }
+    }
+}
+
+// ---------- Setting (board A)
+
+/** Mood check-ins: for each person, on or off, times, days and energy. A Dominant sets their submissive's. */
+@Composable
+fun WarmMoodSettings(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-settings")) {
+    LaunchedEffect(Unit) { vm.load(1) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val s = vm.session ?: return
+    val rel = s.relationship ?: return
+    val c = MaterialTheme.colorScheme
+    val subs = rel.members.filter { it.userId != s.userId && it.role == MemberRole.Submissive }
+    val me = rel.members.filter { it.userId == s.userId }
+    val others = rel.members.filter { it.userId != s.userId && it.role != MemberRole.Submissive }
+    val isDom = s.canManage
+    (subs + me).forEach { m ->
+        val mine = m.userId == s.userId
+        val setting = data?.settings?.firstOrNull { it.userId == m.userId }
+        val locked = if (mine) setting?.setBy?.takeIf { it != s.userId } else if (!isDom) "" else null
+        val lockText = locked?.let { by ->
+            rel.members.firstOrNull { it.userId == by }?.displayName?.let { "Only $it can change it" } ?: "Only a Dominant can change it"
+        }
+        PersonSetting(
+            vm,
+            m.userId,
+            title = if (mine) "You" else m.displayName,
+            label = if (mine) (if (subs.isNotEmpty()) "Ask me too" else "Ask me") else "Ask ${m.displayName} how they're feeling",
+            setting = setting,
+            lock = lockText,
+        )
+    }
+    others.forEach { m ->
+        val setting = data?.settings?.firstOrNull { it.userId == m.userId }
+        Group(m.displayName) { ListRow(setting?.let { "Asked at ${it.times.joinToString(", ") { t -> fmt(t) }}" } ?: "Not asked") }
+    }
+    Row(Modifier.padding(horizontal = PageGutter + 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.Visibility, null, tint = c.outline, modifier = Modifier.size(16.dp))
+        Text("Answers always show for both of you.", style = KitType.rowSub, color = c.outline)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun PersonSetting(vm: MoodCheckinViewModel, userId: String, title: String, label: String, setting: MoodCheckinSetting?, lock: String?) {
+    val c = MaterialTheme.colorScheme
+    val on = setting?.on == true
+    val times = setting?.times ?: listOf("09:00", "21:00")
+    val days = setting?.days
+    val energy = setting?.energy ?: true
+    var picking by remember { mutableStateOf<String?>(null) } // "" = a new time
+    var choosingDays by remember { mutableStateOf(false) }
+    fun save(on: Boolean = setting?.on == true, times: List<String> = setting?.times ?: listOf("09:00", "21:00"), days: List<Int>? = setting?.days, energy: Boolean = setting?.energy ?: true) =
+        vm.set(userId, on, times, days, energy)
+    val dayText = when {
+        days == null || days.size == 7 -> "Every day"
+        days.size == 5 && (1..5).all { it in days } -> "Weekdays"
+        else -> days.sorted().joinToString(", ") { DAYS[it] }
+    }
+    GroupTitle(title)
+    Rows(Modifier.padding(bottom = 24.dp)) {
+        SwitchRow(label, checked = on, onChange = { save(on = it) }, sub = lock, enabled = lock == null)
+        if (on) {
+            RowDivider()
+            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Times", style = KitType.rowSub, color = c.outline)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    times.forEach { t -> ToggleChip(fmt(t), on = false, onClick = { if (lock == null) picking = t }) }
+                    if (lock == null && times.size < 6) ToggleChip("Add", on = false, onClick = { picking = "" }, icon = Icons.Outlined.Add)
+                }
+            }
+            RowDivider()
+            ListRow("Days", dayText, onClick = if (lock == null) ({ choosingDays = true }) else null, chevron = lock == null)
+            RowDivider()
+            SwitchRow("Ask about energy too", checked = energy, onChange = { save(energy = it) }, enabled = lock == null)
+        }
+    }
+    picking?.let { editing ->
+        val at = runCatching { LocalTime.parse(editing.ifEmpty { "13:00" }) }.getOrDefault(LocalTime.NOON)
+        val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute)
+        Panel(if (editing.isEmpty()) "Add a time" else "Change the time", onDismiss = { picking = null }, footer = {
+            PrimaryButton(if (editing.isEmpty()) "Add" else "Save", onClick = {
+                val t = LocalTime.of(state.hour, state.minute).format(DateTimeFormatter.ofPattern("HH:mm"))
+                save(times = (if (editing.isEmpty()) times + t else times.map { if (it == editing) t else it }).distinct())
+                picking = null
+            })
+            if (editing.isNotEmpty() && times.size > 1) TextAction("Remove this time", onClick = { save(times = times - editing); picking = null }, danger = true)
+        }) { TimePicker(state = state) }
+    }
+    if (choosingDays) {
+        var picked by remember { mutableStateOf(days ?: (0..6).toList()) }
+        Panel("Days", onDismiss = { choosingDays = false }, footer = {
+            PrimaryButton("Done", enabled = picked.isNotEmpty(), onClick = {
+                save(days = if (picked.size == 7) null else picked.sorted())
+                choosingDays = false
+            })
+        }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DAYS.forEachIndexed { i, d -> ToggleChip(d, on = i in picked, onClick = { picked = if (i in picked) picked - i else picked + i }) }
+            }
+        }
+    }
+}
+
+// ---------- Chart (board F)
+
+/** Mood (solid) and energy (dashed) for one person, then their check-ins. */
+@Composable
+fun WarmMoodChart(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-chart")) {
+    val s = vm.session ?: return
+    val rel = s.relationship ?: return
+    val partner = s.partners.firstOrNull()
+    var who by remember { mutableStateOf(partner?.userId ?: s.userId) }
+    var days by remember { mutableStateOf(7) }
+    LaunchedEffect(days) { vm.load(days) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val c = MaterialTheme.colorScheme
+    val list = data?.recent.orEmpty().filter { it.userId == who }
+    val name = if (who == s.userId) "You" else rel.members.firstOrNull { it.userId == who }?.displayName.orEmpty()
+    Text(
+        "$name · last ${if (days == 90) "3 months" else "$days days"}",
+        style = KitType.rowSub,
+        color = c.outline,
+        modifier = Modifier.padding(horizontal = PageGutter, vertical = 4.dp),
+    )
+    Column(Modifier.padding(horizontal = PageGutter, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (partner != null) Chips(who, listOf(partner.userId to partner.displayName, s.userId to "You")) { who = it }
+        Chips(days, listOf(7 to "7 days", 30 to "30 days", 90 to "3 months")) { days = it }
+    }
+    Rows(Modifier.padding(bottom = 24.dp)) {
+        if (list.isEmpty()) {
+            Text("No check-ins yet.", style = KitType.rowSub, color = c.outline, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        } else {
+            val end = System.currentTimeMillis()
+            val start = end - days * 86_400_000L
+            val sorted = list.sortedBy { it.createdAt }
+            val grid = c.outlineVariant
+            val moodColor = c.primary
+            val energyColor = c.tertiary
+            Canvas(Modifier.padding(top = 16.dp).fillMaxWidth().height(140.dp)) {
+                val y = { v: Int -> 8.dp.toPx() + ((5 - v) / 4f) * (size.height - 16.dp.toPx()) }
+                val x = { iso: String -> ((runCatching { Instant.parse(iso).toEpochMilli() }.getOrDefault(end) - start).toFloat() / (end - start)) * size.width }
+                (1..5).forEach { v -> drawLine(grid, Offset(0f, y(v)), Offset(size.width, y(v)), strokeWidth = 1f) }
+                fun line(points: List<Offset>, color: androidx.compose.ui.graphics.Color, dashed: Boolean) {
+                    if (points.size == 1) return drawCircle(color, 3.dp.toPx(), points[0])
+                    val path = Path()
+                    points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+                    drawPath(path, color, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(8f, 8f)) else null))
+                }
+                line(sorted.filter { it.energy != null }.map { Offset(x(it.createdAt), y(it.energy!!)) }, energyColor, true)
+                line(sorted.map { Offset(x(it.createdAt), y(it.mood)) }, moodColor, false)
+            }
+            if (days == 7) Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                (6 downTo 0).forEach { back ->
+                    Text(
+                        LocalDate.now().minusDays(back.toLong()).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        style = KitType.rowSub, color = c.outline, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Key("Mood", moodColor, false)
+                if (list.any { it.energy != null }) Key("Energy", energyColor, true)
+            }
+        }
+    }
+    if (list.isNotEmpty()) Group("Check-ins") {
+        list.forEachIndexed { i, a ->
+            if (i > 0) RowDivider()
+            val day = runCatching { LocalDate.parse(a.date).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }.getOrDefault(a.date)
+            ListRow(
+                listOfNotNull(day, partOfDay(a.slot)).joinToString(" "),
+                listOfNotNull("Mood ${MOODS[a.mood - 1].lowercase()}", a.energy?.let { "energy ${ENERGIES[it - 1].lowercase()}" }, a.note?.let { "“$it”" }).joinToString(" · "),
+                trailing = if (a.reply != null) ({ RowValue("Replied") }) else null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Key(text: String, color: androidx.compose.ui.graphics.Color, dashed: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.width(16.dp).height(2.dp)) {
+            drawLine(color, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), strokeWidth = size.height, pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4f, 3f)) else null)
+        }
+        Text(text, style = KitType.rowSub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The row in Your dynamic > Together: whether it's on, and my times. */
+@Composable
+fun WarmMoodCheckinsRow(onClick: () -> Unit, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-row")) {
+    LaunchedEffect(Unit) { vm.load(1) }
+    val data by vm.data.collectAsStateWithLifecycle()
+    val mine = data?.settings?.firstOrNull { it.userId == vm.session?.userId }
+    val anyOn = data?.settings.orEmpty().any { it.on }
+    ListRow("Mood check-ins", if (mine?.on == true) mine.times.joinToString(", ") { fmt(it) } else if (anyOn) "On" else "Off", onClick = onClick)
+}

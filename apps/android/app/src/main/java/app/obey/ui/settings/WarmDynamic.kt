@@ -149,6 +149,8 @@ fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: B
                 rel == null || s == null -> PageHeader("Your dynamic", navigation = back)
                 page == "how" -> PageHeader("How it works", navigation = back)
                 page == "ai" -> PageHeader("AI access", navigation = back)
+                page == "checkins" -> PageHeader("Mood check-ins", navigation = back)
+                page == "mood" -> PageHeader("Mood and energy", navigation = back)
                 rel.ended -> PageHeader(dynamicTitle(rel, s.userId), sub = "This dynamic has ended.", navigation = back, eyebrow = endedOn(rel))
                 else -> PageHeader(dynamicTitle(rel, s.userId), navigation = back, eyebrow = "Your dynamic")
             }
@@ -160,9 +162,11 @@ fun WarmDynamicScreen(onBack: () -> Unit, startInvite: Boolean, startFeatures: B
             when (page) {
                 "how" -> WarmHowItWorks(s, rel, vm)
                 "ai" -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) { WarmAiAccess(s, rel) }
+                "checkins" -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) { app.obey.ui.mood.WarmMoodSettings() }
+                "mood" -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) { app.obey.ui.mood.WarmMoodChart() }
                 else -> Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
                     if (rel.ended) EndedBody(s, rel, onAi = { page = "ai" }, onPanel = { panel = it })
-                    else LiveBody(s, rel, onHow = { page = "how" }, onAi = { page = "ai" }, onDate = { editingDate = it }, onPanel = { panel = it }, vm = vm)
+                    else LiveBody(s, rel, onHow = { page = "how" }, onAi = { page = "ai" }, onPage = { page = it }, onDate = { editingDate = it }, onPanel = { panel = it }, vm = vm)
                 }
             }
         }
@@ -230,7 +234,7 @@ internal fun endedOn(rel: Relationship): String =
     rel.endedAt?.let { runCatching { "Ended " + OffsetDateTime.parse(it).atZoneSameInstant(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d")) }.getOrNull() } ?: "Ended"
 
 @Composable
-private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () -> Unit, onDate: (DynamicDate) -> Unit, onPanel: (String) -> Unit, vm: SettingsViewModel) {
+private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () -> Unit, onPage: (String) -> Unit, onDate: (DynamicDate) -> Unit, onPanel: (String) -> Unit, vm: SettingsViewModel) {
     val c = MaterialTheme.colorScheme
     val people = planPeople(rel)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -254,7 +258,7 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
             }
         }
     }
-    WarmBothMoods(rel, s.userId)
+    WarmBothMoods(rel, s.userId, onSeeAll = { onPage("mood") })
     val swapWith = swapPartner(s)
     val swap = rel.roleSwap
     val inSwap = swap != null && (swap.requestedBy == s.userId || swap.partnerId == s.userId)
@@ -262,6 +266,7 @@ private fun LiveBody(s: Session, rel: Relationship, onHow: () -> Unit, onAi: () 
     Group("Together") {
         Rows {
             ListRow("How it works", onClick = onHow)
+            app.obey.ui.mood.WarmMoodCheckinsRow(onClick = { onPage("checkins") })
             if (swapWith != null || inSwap) {
                 ListRow(
                     when {
@@ -333,7 +338,7 @@ private fun EndedBody(s: Session, rel: Relationship, onAi: () -> Unit, onPanel: 
 
 /** Everyone's mood over the last month, one line each in their calendar colour, with a key. */
 @Composable
-private fun WarmBothMoods(rel: Relationship, myId: String) {
+private fun WarmBothMoods(rel: Relationship, myId: String, onSeeAll: () -> Unit) {
     val vm: app.obey.ui.common.MoodViewModel = hiltViewModel(key = "moods-both")
     LaunchedEffect(Unit) { vm.load(30) }
     val all by vm.entries.collectAsStateWithLifecycle()
@@ -342,7 +347,7 @@ private fun WarmBothMoods(rel: Relationship, myId: String) {
     val people = planPeople(rel).mapIndexed { i, m -> m to i }.filter { (m, _) -> list.any { it.userId == m.userId } }
     val colors = people.map { (_, i) -> personDot(i) }
     val c = MaterialTheme.colorScheme
-    Group(if (people.size > 1) "Mood, both of you" else "Mood") {
+    Group(if (people.size > 1) "Mood, both of you" else "Mood", action = { TextAction("See all", onClick = onSeeAll) }) {
         val end = System.currentTimeMillis()
         val start = end - 30L * 86_400_000L
         Canvas(Modifier.padding(horizontal = PageGutter).fillMaxWidth().height(90.dp)) {

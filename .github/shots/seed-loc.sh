@@ -7,3 +7,7 @@ c $DOM Sam -X POST $A/relationships/$REL/places -d '{"name":"Gym","address":"152
 c $DOM Sam -X POST $A/relationships/$REL/places -d '{"name":"Work","address":null,"lat":42.325,"lng":-83.06,"radiusM":200}' >/dev/null
 SUBID=$(c $SUB Kitten $A/me | python3 -c 'import sys,json;print(json.load(sys.stdin)["user"]["id"])')
 c $DOM Sam -X PUT $A/relationships/$REL/curfew -d "{\"enabled\":true,\"assigneeId\":\"$SUBID\",\"placeId\":\"$H\",\"time\":\"23:00\",\"weekendTime\":\"00:00\",\"until\":\"06:00\",\"points\":5,\"timezone\":\"UTC\"}" | head -c 300; echo
+# Mood check-ins: Sam turns them on for Kitten, who answers twice (one low).
+c $DOM Sam -X PUT $A/relationships/$REL/mood-checkins/settings/$SUBID -d '{"on":true,"times":["00:00","21:00"],"energy":true,"timezone":"UTC"}' >/dev/null
+c $SUB Kitten -X POST $A/relationships/$REL/mood-checkins -d '{"mood":4,"energy":2,"note":"Slept well for once.","slot":"00:00","timezone":"UTC"}' >/dev/null
+c $SUB Kitten -X POST $A/relationships/$REL/mood-checkins -d '{"mood":2,"energy":1,"note":"Long day at work.","timezone":"UTC"}' | head -c 200; echo

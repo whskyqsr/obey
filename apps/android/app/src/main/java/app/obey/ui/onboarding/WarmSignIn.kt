@@ -77,8 +77,8 @@ fun WarmSignInScreen(vm: SettingsViewModel) {
                 }
                 if (vm.firebaseAvailable) {
                     PrimaryButton("Continue with Google", { scope.launch { googleSignIn(context, vm) } }, enabled = !busy)
-                    Field("Email") { TextInput(email, { email = it }, "Email") }
-                    Field("Password") { PasswordField(password) { password = it } }
+                    Field("Email") { TextInput(email, { email = it }, "Email", email = true) }
+                    Field("Password") { TextInput(password, { password = it }, "Password", password = true) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         GhostButton("Sign in", { vm.signInEmail(email, password, create = false) }, enabled = !busy && email.isNotBlank() && password.length >= 6)
                         TextAction("Create account", { if (email.isNotBlank() && password.length >= 6) vm.signInEmail(email, password, create = true) else vm.reportError("Enter an email and a password of 6 or more characters") })

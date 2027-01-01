@@ -757,12 +757,71 @@ data class MoodEntry(
     val at: String,
     val userId: String,
     val mood: Int,
+    /** From a mood check-in that also asked about energy: 1 (drained) to 5 (energized). */
+    val energy: Int? = null,
     /** "checkin" or "journal". */
     val source: String,
     val title: String = "",
     val note: String? = null,
     val occurrenceId: String? = null,
     val noteId: String? = null,
+)
+
+/** One person's mood check-in setting. A Dominant who turned it on for them (setBy) is the only one who can change it. */
+@Serializable
+data class MoodCheckinSetting(
+    val userId: String,
+    val on: Boolean,
+    val times: List<String> = emptyList(),
+    /** 0 (Sunday) to 6; null for every day. */
+    val days: List<Int>? = null,
+    val energy: Boolean = true,
+    val setBy: String? = null,
+)
+
+@Serializable
+data class MoodCheckinSettingInput(
+    val on: Boolean,
+    val times: List<String>,
+    val days: List<Int>? = null,
+    val energy: Boolean,
+    val timezone: String,
+)
+
+/** A check-in answer: mood 1 (low) to 5 (great), energy 1 (drained) to 5 (energized). */
+@Serializable
+data class MoodCheckin(
+    val id: String,
+    val userId: String,
+    val slot: String? = null,
+    val date: String,
+    val mood: Int,
+    val energy: Int? = null,
+    val note: String? = null,
+    val createdAt: String,
+    val seen: Boolean = false,
+    val reply: String? = null,
+    val replyBy: String? = null,
+)
+
+@Serializable
+data class MoodCheckinInput(
+    val mood: Int,
+    val energy: Int? = null,
+    val note: String? = null,
+    val slot: String? = null,
+    val timezone: String,
+)
+
+@Serializable
+data class MoodReplyInput(val text: String)
+
+/** Everyone's settings, my check-in that's due ("09:00") and recent answers. */
+@Serializable
+data class MoodCheckins(
+    val settings: List<MoodCheckinSetting> = emptyList(),
+    val due: String? = null,
+    val recent: List<MoodCheckin> = emptyList(),
 )
 
 @Serializable

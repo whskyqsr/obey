@@ -77,3 +77,9 @@ shot dom-how
 back
 tapc Pause
 shot dom-pause
+back
+tap Mood check-ins
+shot dom-mood-settings
+back
+tapc See all
+shot dom-mood-chart
