@@ -11,3 +11,8 @@ user dom
 tap with Kitten
 wait 1
 shot switcher-dom
+tap Join or start another
+wait 1
+shot switcher-add
+user sub
+shot sub-today-rows
