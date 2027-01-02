@@ -6,7 +6,7 @@ import { claimReminders, markMissed, materializeAll } from "./services/schedulin
 import { endSwap, expiredSwaps } from "./services/roleSwaps.js";
 import { chastityEvents, chastityLocks, roleSwaps, users } from "./db/schema.js";
 import { eq } from "drizzle-orm";
-import { type Notifier, wantsDetails } from "./notify.js";
+import { doneWords, type Notifier, sendWithWords, wantsDetails } from "./notify.js";
 import { promptMonthReviews } from "./routes/months.js";
 import { sceneCheckIns } from "./routes/scenes.js";
 import { sendMoodCheckins } from "./routes/moodCheckins.js";
@@ -46,16 +46,17 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
     if (series.curfewUntil) continue;
     const submitted = occ.status === "submitted";
     const name = await nameOf(db, series.assigneeId);
-    await notifier.send(await managers(db, series.relationshipId, series.assigneeId), {
+    const push = {
       title: "Fealty",
       body: submitted ? `${name} submitted a task for review` : `${name} completed a task`,
       data: { type: submitted ? "occurrence_submitted" : "occurrence_completed", occurrenceId: occ.id },
-    });
+    };
+    await sendWithWords(db, notifier, await managers(db, series.relationshipId, series.assigneeId), push, doneWords(push, name, series, submitted));
   }
 
   const missed = await db.transaction((tx) => markMissed(tx, now));
   // One push per person for everything that slipped in this pass, so a day of untimed tasks doesn't arrive as a burst.
-  const groups = new Map<string, { relationshipId: string; assigneeId: string; occIds: string[]; consequences: number; lockMinutes: number; lockHidden: boolean }>();
+  const groups = new Map<string, { relationshipId: string; assigneeId: string; occIds: string[]; titles: string[]; consequences: number; lockMinutes: number; lockHidden: boolean }>();
   for (const { occ, series, consequence } of missed) {
     // A consequence that adds lock time never becomes a task, so the push says what it did instead.
     const [lockTime] = await db
@@ -78,8 +79,9 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
       continue;
     }
     const key = `${series.relationshipId}:${series.assigneeId}`;
-    const g = groups.get(key) ?? { relationshipId: series.relationshipId, assigneeId: series.assigneeId, occIds: [], consequences: 0, lockMinutes: 0, lockHidden: false };
+    const g = groups.get(key) ?? { relationshipId: series.relationshipId, assigneeId: series.assigneeId, occIds: [], titles: [], consequences: 0, lockMinutes: 0, lockHidden: false };
     g.occIds.push(occ.id);
+    g.titles.push(series.title);
     if (lockTime?.minutes) {
       g.lockMinutes += lockTime.minutes;
       g.lockHidden ||= lockTime.hidden;
@@ -94,12 +96,13 @@ export async function runJobs(db: Db, notifier: Notifier, now: Date, opts: { mat
       g.lockMinutes ? lockAdded(g.lockMinutes, g.lockHidden).slice(", and ".length) : "",
     ].filter(Boolean);
     const tail = added.length ? `, and ${added.join(", and ")}` : "";
-    await notifier.send([g.assigneeId], { title: "Fealty", body: `You missed ${n === 1 ? "a task" : `${n} tasks`}${tail}`, data });
-    await notifier.send(await managers(db, g.relationshipId, g.assigneeId), {
-      title: "Fealty",
-      body: `${await nameOf(db, g.assigneeId)} missed ${n === 1 ? "a task" : `${n} tasks`}`,
-      data,
-    });
+    // One task is named for people who show their partner's words; a batch stays a count.
+    const one = n === 1 ? `“${g.titles[0]}”` : null;
+    const mine = { title: "Fealty", body: `You missed ${n === 1 ? "a task" : `${n} tasks`}${tail}`, data };
+    await sendWithWords(db, notifier, [g.assigneeId], mine, one ? { ...mine, body: `You missed ${one}${tail}` } : null);
+    const name = await nameOf(db, g.assigneeId);
+    const theirs = { title: "Fealty", body: `${name} missed ${n === 1 ? "a task" : `${n} tasks`}`, data };
+    await sendWithWords(db, notifier, await managers(db, g.relationshipId, g.assigneeId), theirs, one ? { ...theirs, body: `${name} missed ${one}` } : null);
   }
 
   const reminders = await claimReminders(db, now, opts.reminderLeadMinutes);
