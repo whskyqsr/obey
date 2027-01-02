@@ -420,7 +420,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       .select()
       .from(moodCheckinSettings)
       .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, req.user.id)));
-    const words = uniqueWords(input.words);
+    const words = input.words ? uniqueWords(input.words) : a.words;
     // Newly waiting in someone's Needs you (low now, or a new alert word): it asks them again, even if seen before.
     const watchers = await db
       .select({ userId: memberships.userId, alertWords: memberships.moodAlertWords })

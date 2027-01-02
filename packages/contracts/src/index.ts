@@ -764,7 +764,8 @@ export type MoodCheckinInput = z.input<typeof moodCheckinInput>;
 export const moodCheckinChange = z.object({
   mood,
   energy: mood.nullable().default(null),
-  words: answerWords,
+  /** Left out by older apps: the words stay as they were. */
+  words: z.array(moodWord).max(12).optional(),
   note: z.string().trim().max(300).nullable().default(null),
 });
 export type MoodCheckinChange = z.input<typeof moodCheckinChange>;

@@ -805,9 +805,13 @@ data class MoodCheckin(
     val date: String,
     val mood: Int,
     val energy: Int? = null,
+    /** Feeling words picked with it, in order. */
+    val words: List<String> = emptyList(),
     val note: String? = null,
     val createdAt: String,
     val seen: Boolean = false,
+    /** Waits in my Needs you: a partner's low mood, or one with a word I chose to be told about. */
+    val flagged: Boolean = false,
     val reply: String? = null,
     val replyBy: String? = null,
 )
@@ -817,6 +821,7 @@ data class MoodCheckinInput(
     val mood: Int,
     val energy: Int? = null,
     val note: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val words: List<String> = emptyList(),
     val slot: String? = null,
     val timezone: String,
 )
@@ -827,9 +832,25 @@ data class MoodCheckinChange(
     val mood: Int,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) val energy: Int? = null,
     @EncodeDefault(EncodeDefault.Mode.ALWAYS) val note: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS) val words: List<String> = emptyList(),
 )
 
 const val MOOD_CHANGE_MINUTES = 60L
+
+/** Feeling words everyone starts with (Jake, Jan 2 2027); each person can hide some or add their own. */
+val MOOD_WORDS = listOf("Overwhelmed", "Anxious", "Insecure", "Irritable", "Calm", "Excited", "Energetic", "Restless", "Content", "Worried", "Affectionate", "Silly")
+
+/** "Anxious, affectionate": the first word as given, the rest lower case. */
+fun feelingLine(words: List<String>) = words.mapIndexed { i, w -> if (i == 0) w else w.lowercase() }.joinToString(", ")
+
+/** Case-insensitive, first spelling kept, blanks dropped. */
+fun uniqueWords(words: List<String>): List<String> {
+    val seen = mutableSetOf<String>()
+    return words.map { it.trim() }.filter { it.isNotEmpty() && seen.add(it.lowercase()) }
+}
+
+@Serializable
+data class MoodWordsInput(val words: List<String>)
 
 @Serializable
 data class MoodReplyInput(val text: String)
@@ -845,6 +866,10 @@ data class MoodCheckins(
     val alerts: String = "all",
     val due: String? = null,
     val recent: List<MoodCheckin> = emptyList(),
+    /** Each member's words to pick from, by user id. */
+    val words: Map<String, List<String>> = emptyMap(),
+    /** My partner's words that always tell me and wait in my Needs you. */
+    val alertWords: List<String> = emptyList(),
 )
 
 @Serializable
