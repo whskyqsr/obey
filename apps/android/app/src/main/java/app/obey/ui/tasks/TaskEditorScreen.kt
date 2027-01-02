@@ -884,6 +884,8 @@ private fun WarmEditorFrame(
     content: @Composable () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    // The panel is a navigation dialog: cover the whole screen so the footer clears the gesture bar (it was pushed past it).
+    app.obey.ui.common.FullScreenWindow()
     val view = androidx.compose.ui.platform.LocalView.current
     LaunchedEffect(view) { (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0.32f) }
     val density = androidx.compose.ui.platform.LocalDensity.current
