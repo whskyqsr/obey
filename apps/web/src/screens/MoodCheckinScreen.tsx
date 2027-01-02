@@ -184,12 +184,13 @@ function Badges({ mood, energy, quiet }: { mood: number; energy: number | null; 
 const BADGE_W = "w-[120px]";
 
 /**
- * One answer as a single line: face and battery, "Good, but tired", who and when, and the note. My own (for an hour
+ * One answer as a single line: face and battery, "Good, but tired", who (only among several partners) and when, and the note. My own (for an hour
  * after I send it) and the partner's latest on Today look the same; an answer from before today is quieter.
  */
 function MoodLine({
   answer,
   who,
+  showName = true,
   quiet,
   hideNote,
   divided,
@@ -198,6 +199,7 @@ function MoodLine({
 }: {
   answer: MoodCheckin;
   who: string;
+  showName?: boolean;
   quiet?: boolean;
   hideNote?: boolean;
   divided?: boolean;
@@ -205,13 +207,23 @@ function MoodLine({
   trailing?: ReactNode;
 }) {
   // Icons with their words under them (Jake, Jan 1 2027): a glance, and the word settles one-bar battery differences.
+  // The name leads only when it tells people apart (Jake, Jan 2 2027): with one partner, the next line moves up.
+  const lines = [
+    showName ? who : null,
+    answer.words.length > 0 ? feelingLine(answer.words) : null,
+    [when(answer.createdAt), !hideNote && answer.note && `“${answer.note}”`].filter(Boolean).join(" · "),
+  ].filter((l): l is string => !!l);
   return (
     <button type="button" onClick={onClick} aria-label={`${who}: ${moodWords(answer.mood, answer.energy)}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", divided && "border-t border-outline-variant")}>
       <Badges mood={answer.mood} energy={answer.energy} quiet={quiet} />
       <span className="min-w-0 flex-1">
-        <span className={cx("block truncate text-row", quiet ? "text-on-surface-variant" : "text-on-surface")}>{who}</span>
-        {answer.words.length > 0 && <span className={cx("block text-row-sub", quiet ? "text-outline" : "text-on-surface-variant")}>{feelingLine(answer.words)}</span>}
-        <span className="block text-row-sub text-outline">{[when(answer.createdAt), !hideNote && answer.note && `“${answer.note}”`].filter(Boolean).join(" · ")}</span>
+        {lines.map((text, i) =>
+          i === 0 ? (
+            <span key={i} className={cx("block truncate text-row", quiet ? "text-on-surface-variant" : "text-on-surface")}>{text}</span>
+          ) : (
+            <span key={i} className={cx("block text-row-sub", i === lines.length - 1 || quiet ? "text-outline" : "text-on-surface-variant")}>{text}</span>
+          ),
+        )}
       </span>
       {trailing ?? <Icon name="chevron_right" size={20} className="shrink-0 text-outline" />}
     </button>
@@ -396,6 +408,7 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
           divided={i > 0}
           answer={latest}
           who={who}
+          showName={people.length > 1}
           quiet={!answeredToday}
           hideNote={latest.flagged && !latest.seen}
           onClick={open}
