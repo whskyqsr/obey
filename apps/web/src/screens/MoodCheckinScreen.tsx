@@ -270,7 +270,9 @@ function useMyMood() {
 export function MoodHeaderButton() {
   const { mine, due, todays, changeable, ended } = useMyMood();
   const open = useOpen();
-  if (ended || (!mine && !todays) || open) return null;
+  // Hidden only while the card below is open. A change left open when its hour ran out draws no card, so the icon
+  // comes back (it used to vanish until the app restarted).
+  if (ended || (!mine && !todays) || open === "new" || (open === "change" && changeable)) return null;
   const words = todays ? moodWords(todays.mood, todays.energy) : null;
   const label = due ? `${checkinName(due)} is due` : changeable ? `Your mood: ${words}. Change it` : words ? `Your mood: ${words}. Update it` : "How are you feeling?";
   return (
@@ -299,6 +301,10 @@ export function MoodAskCard() {
   const change = useChangeMood(rel.id);
   const snack = useSnackbar();
   const open = useOpen();
+  // The hour to change my answer ran out with the card open: forget it, so a later answer doesn't pop it open.
+  useEffect(() => {
+    if (open === "change" && !changeable) setOpen(null);
+  }, [open, changeable]);
   if (ended) return null;
   const close = () => setOpen(null);
   const askEnergy = mine?.energy ?? changeable?.energy != null;
