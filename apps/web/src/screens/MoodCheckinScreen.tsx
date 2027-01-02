@@ -742,20 +742,36 @@ export function MoodChartScreen() {
           )}
         </Tile>
       </div>
-      {list.length > 0 && (
-        <Group title="Check-ins">
-          <Rows>
-            {list.map((a) => (
-              <ListRow
-                key={a.id}
-                title={`${fmtDate(a.date, { weekday: "short" })} ${a.slot ? (a.slot < "12:00" ? "morning" : a.slot < "17:00" ? "afternoon" : "evening") : ""}`.trim()}
-                sub={[`Mood ${MOODS[a.mood - 1]!.toLowerCase()}`, a.energy != null && `energy ${ENERGIES[a.energy - 1]!.toLowerCase()}`, wordsOf(a.id).length > 0 && wordLine(wordsOf(a.id)).toLowerCase(), a.note && `“${a.note}”`].filter(Boolean).join(" · ")}
-                trailing={a.reply ? <RowValue>Replied</RowValue> : undefined}
-              />
-            ))}
-          </Rows>
+      {/* MOCKUP: history led by mood and energy (Jake, Jan 2 2027), grouped by day. */}
+      {[...new Set(list.map((a) => localDateOf(new Date(a.createdAt))))].map((d) => (
+        <Group key={d} title={d === today() ? "Today" : when(`${d}T12:00:00`).split(",")[0] === "Yesterday" ? "Yesterday" : fmtDate(d, { weekday: "short" })}>
+          <Tile className="overflow-hidden">
+            {list.filter((a) => localDateOf(new Date(a.createdAt)) === d).map((a, i) => {
+              const t = fmtClock(new Date(a.createdAt).toTimeString().slice(0, 5));
+              const w = wordsOf(a.id);
+              const badge = (icon: string, label: string, filled?: boolean) => (
+                <span className="flex w-[60px] flex-col items-center gap-0.5">
+                  <Icon name={icon} size={28} filled={filled} className="text-primary" />
+                  <span className="text-row-sub text-outline">{label}</span>
+                </span>
+              );
+              return (
+                <div key={a.id} className={cx("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-outline-variant")}>
+                  <span className="flex w-[120px] shrink-0 items-center gap-0">
+                    {badge(FACE[a.mood - 1]!, MOODS[a.mood - 1]!)}
+                    {a.energy != null && badge(BATTERY[a.energy - 1]!, ENERGIES[a.energy - 1]!, true)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {w.length > 0 && <span className="block text-row text-on-surface">{wordLine(w)}</span>}
+                    <span className={cx("block", w.length ? "text-row-sub text-outline" : "text-row text-on-surface-variant")}>{[t, a.note && `“${a.note}”`].filter(Boolean).join(" · ")}</span>
+                    {a.reply && <span className="block text-row-sub text-outline">Replied</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </Tile>
         </Group>
-      )}
+      ))}
     </div>
   );
 }
