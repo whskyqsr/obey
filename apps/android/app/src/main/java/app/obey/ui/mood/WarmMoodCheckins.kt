@@ -375,13 +375,16 @@ fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TOD
     val data by vm.data.collectAsStateWithLifecycle()
     val open by moodOpen.collectAsStateWithLifecycle()
     val s = vm.session ?: return
-    if (s.readOnly || open != null) return
+    if (s.readOnly) return
     val mine = data?.settings?.firstOrNull { it.userId == s.userId }
     val last = data?.recent?.firstOrNull { it.userId == s.userId }
     val todays = last?.takeIf { isToday(it.createdAt) }
-    if (mine == null && todays == null) return
     val until = last?.let { runCatching { Instant.parse(it.createdAt).toEpochMilli() + MOOD_CHANGE_MINUTES * 60_000 }.getOrNull() }
     val changeable = until != null && until > rememberNow(until)
+    // Hidden only while the card below is open. A change left open when its hour ran out draws no card, so the icon
+    // comes back (it used to vanish until the app was closed).
+    if (open == MoodOpen.New || (open == MoodOpen.Change && changeable)) return
+    if (mine == null && todays == null) return
     val due = data?.due
     val c = MaterialTheme.colorScheme
     val words = todays?.let { moodWords(it.mood, it.energy) }
@@ -430,6 +433,8 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) 
     val until = last?.let { runCatching { Instant.parse(it.createdAt).toEpochMilli() + MOOD_CHANGE_MINUTES * 60_000 }.getOrNull() }
     val now = rememberNow(until)
     val recent = last?.takeIf { until != null && until > now }
+    // The hour to change my answer ran out with the card open: forget it, so a later answer doesn't pop it open.
+    LaunchedEffect(open, recent) { if (open == MoodOpen.Change && recent == null) moodOpen.value = null }
     val c = MaterialTheme.colorScheme
     val partner = s.partners.firstOrNull()?.displayName
     val myWords = data?.words?.get(s.userId) ?: MOOD_WORDS
