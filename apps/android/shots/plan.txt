@@ -40,7 +40,3 @@ scroll
 tap Mood check-ins
 scroll
 shot dom-mood-alerts
-
-# Temporary (branch only): the mood card in Classic
-user dom classic
-shot dom-today-mood-classic
