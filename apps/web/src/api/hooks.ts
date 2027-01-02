@@ -167,15 +167,21 @@ export const useSetMoodCheckin = (rel: string) =>
     api<MoodCheckinSetting>(`/relationships/${rel}/mood-checkins/settings/${userId}`, { method: "PUT", body }),
   );
 export const useAnswerMood = (rel: string) =>
-  useMoodMutation(rel, (body: { mood: number; energy: number | null; note: string | null; slot?: string | null }) =>
+  useMoodMutation(rel, (body: { mood: number; energy: number | null; words: string[]; note: string | null; slot?: string | null }) =>
     api<MoodCheckin>(`/relationships/${rel}/mood-checkins`, { method: "POST", body: { ...body, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } }),
   );
 export const useChangeMood = (rel: string) =>
-  useMoodMutation(rel, ({ id, ...body }: { id: string; mood: number; energy: number | null; note: string | null }) =>
+  useMoodMutation(rel, ({ id, ...body }: { id: string; mood: number; energy: number | null; words: string[]; note: string | null }) =>
     api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}`, { method: "PATCH", body }),
   );
 export const useMoodAlerts = (rel: string) =>
   useMoodMutation(rel, (alerts: MoodAlerts) => api<{ alerts: MoodAlerts }>(`/relationships/${rel}/mood-checkins/alerts`, { method: "PUT", body: { alerts } }));
+/** My own feeling words to pick from. */
+export const useMoodWords = (rel: string) =>
+  useMoodMutation(rel, (words: string[]) => api<{ words: string[] }>(`/relationships/${rel}/mood-checkins/words`, { method: "PUT", body: { words } }));
+/** A Dominant's alert words: the partner's words that always tell them and wait in Needs you. */
+export const useMoodAlertWords = (rel: string) =>
+  useMoodMutation(rel, (words: string[]) => api<{ words: string[] }>(`/relationships/${rel}/mood-checkins/alert-words`, { method: "PUT", body: { words } }));
 export const useMoodCheckinSeen = (rel: string) => useMoodMutation(rel, (id: string) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/seen`, { method: "POST" }));
 export const useMoodReply = (rel: string) =>
   useMoodMutation(rel, ({ id, text }: { id: string; text: string }) => api<MoodCheckin>(`/relationships/${rel}/mood-checkins/${id}/reply`, { method: "POST", body: { text } }));

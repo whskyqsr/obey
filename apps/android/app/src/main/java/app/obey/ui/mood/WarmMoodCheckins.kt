@@ -75,6 +75,10 @@ import app.obey.api.MoodCheckinSetting
 import app.obey.api.MoodCheckinSettingInput
 import app.obey.api.MoodCheckins
 import app.obey.api.MoodReplyInput
+import app.obey.api.MoodWordsInput
+import app.obey.api.MOOD_WORDS
+import app.obey.api.feelingLine
+import app.obey.api.uniqueWords
 import app.obey.api.ObeyApi
 import app.obey.api.Role as MemberRole
 import app.obey.data.Session
@@ -187,14 +191,14 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
         load()
     }
 
-    fun answer(mood: Int, energy: Int?, note: String?, slot: String?, onDone: () -> Unit) = action {
-        api.answerMood(sessions.requireRelationshipId(), MoodCheckinInput(mood, energy, note?.trim()?.ifEmpty { null }, slot, zone))
+    fun answer(mood: Int, energy: Int?, words: List<String>, note: String?, slot: String?, onDone: () -> Unit) = action {
+        api.answerMood(sessions.requireRelationshipId(), MoodCheckinInput(mood, energy, note?.trim()?.ifEmpty { null }, words = words, slot = slot, timezone = zone))
         onDone()
         load()
     }
 
-    fun change(id: String, mood: Int, energy: Int?, note: String?, onDone: () -> Unit) = action {
-        api.changeMood(sessions.requireRelationshipId(), id, MoodCheckinChange(mood, energy, note?.trim()?.ifEmpty { null }))
+    fun change(id: String, mood: Int, energy: Int?, words: List<String>, note: String?, onDone: () -> Unit) = action {
+        api.changeMood(sessions.requireRelationshipId(), id, MoodCheckinChange(mood, energy, note?.trim()?.ifEmpty { null }, words))
         onDone()
         load()
     }
@@ -202,6 +206,20 @@ class MoodCheckinViewModel @Inject constructor(private val api: ObeyApi, private
     fun setAlerts(alerts: String) = action {
         _data.value = _data.value?.copy(alerts = alerts)
         api.setMoodAlerts(sessions.requireRelationshipId(), MoodAlertsInput(alerts))
+        load()
+    }
+
+    /** My own feeling words to pick from. */
+    fun setWords(words: List<String>, onDone: () -> Unit) = action {
+        api.setMoodWords(sessions.requireRelationshipId(), MoodWordsInput(words))
+        onDone()
+        load()
+    }
+
+    /** A Dominant's alert words: the partner's words that always tell them and wait in Needs you. */
+    fun setAlertWords(words: List<String>) = action {
+        _data.value = _data.value?.copy(alertWords = words)
+        api.setMoodAlertWords(sessions.requireRelationshipId(), MoodWordsInput(words))
         load()
     }
 
@@ -248,17 +266,21 @@ internal fun Scale(energy: Boolean, value: Int?, onPick: (Int) -> Unit, size: Dp
  * Jan 1 2027: the panel over the card was jarring). [start] fills it in to change an answer.
  */
 @Composable
-private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, busy: Boolean, partner: String?, onSend: (Int, Int?, String?) -> Unit, onCancel: (() -> Unit)? = null) {
+private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, busy: Boolean, partner: String?, myWords: List<String>, onSend: (Int, Int?, List<String>, String?) -> Unit, onCancel: (() -> Unit)? = null) {
     var mood by remember { mutableStateOf(start?.mood) }
     var energy by remember { mutableStateOf(start?.energy) }
     var note by remember { mutableStateOf(start?.note ?: "") }
+    var words by remember { mutableStateOf(start?.words ?: emptyList()) }
     val c = MaterialTheme.colorScheme
     Field("Mood") { Scale(false, mood, { mood = it }, size = 44.dp) }
     if (askEnergy) Field("Energy") { Scale(true, energy, { energy = it }, size = 44.dp) }
     if (mood != null || energy != null) {
+        // Feeling words (Jake, Jan 2 2027): optional, any number, all of them whatever the face.
+        val offered = uniqueWords(myWords + words)
+        if (offered.isNotEmpty()) WordChips("Feeling", offered, words) { w -> words = if (words.any { it.equals(w, true) }) words.filterNot { it.equals(w, true) } else words + w }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextInput(note, { if (it.length <= 300) note = it }, "A word", placeholder = partner?.let { "A word for $it (optional)" } ?: "A word (optional)")
-            PrimaryButton(action, enabled = mood != null && (!askEnergy || energy != null), busy = busy, onClick = { onSend(mood!!, if (askEnergy) energy else null, note) })
+            TextInput(note, { if (it.length <= 300) note = it }, "A note", placeholder = partner?.let { "A note for $it (optional)" } ?: "A note (optional)")
+            PrimaryButton(action, enabled = mood != null && (!askEnergy || energy != null), busy = busy, onClick = { onSend(mood!!, if (askEnergy) energy else null, words, note) })
             if (onCancel != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction("Cancel", onCancel) }
         }
     } else if (partner != null || onCancel != null) {
@@ -269,14 +291,29 @@ private fun AnswerForm(askEnergy: Boolean, start: MoodCheckin?, action: String, 
     }
 }
 
+/** Words to toggle, as chips that wrap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WordChips(label: String, words: List<String>, on: List<String>, onFlip: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = KitType.fieldLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words.forEach { w -> ToggleChip(w, on = on.any { it.equals(w, true) }, onClick = { onFlip(w) }) }
+        }
+    }
+}
+
+/** The badges' column, which the rows under them line up with: wide enough for "Energized". */
+private val BADGE_W = 120.dp
+
 /** An answer's face and battery, each with its word under it (Jake picked "Icons with labels", Jan 1 2027). */
 @Composable
 private fun Badges(a: MoodCheckin, quiet: Boolean) {
     val c = MaterialTheme.colorScheme
     val tint = if (quiet) c.outline else c.primary
-    Row(Modifier.width(100.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.width(BADGE_W)) {
         listOfNotNull(FACES[a.mood - 1] to MOODS[a.mood - 1], a.energy?.let { BATTERIES[it - 1] to ENERGIES[it - 1] }).forEach { (icon, word) ->
-            Column(Modifier.width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
                 Text(word, style = KitType.rowSub, color = c.outline, maxLines = 1)
             }
@@ -290,7 +327,10 @@ private fun MoodLine(a: MoodCheckin, who: String, quiet: Boolean = false, hideNo
     val c = MaterialTheme.colorScheme
     ListRow(
         who,
-        listOfNotNull(whenText(a.createdAt), a.note?.takeIf { !hideNote }?.let { "“$it”" }).joinToString(" · "),
+        listOfNotNull(
+            a.words.takeIf { it.isNotEmpty() }?.let(::feelingLine),
+            listOfNotNull(whenText(a.createdAt), a.note?.takeIf { !hideNote }?.let { "“$it”" }).joinToString(" · "),
+        ).joinToString("\n"),
         lead = { Badges(a, quiet) },
         trailing = trailing,
         chevron = trailing == null,
@@ -392,6 +432,7 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) 
     val recent = last?.takeIf { until != null && until > now }
     val c = MaterialTheme.colorScheme
     val partner = s.partners.firstOrNull()?.displayName
+    val myWords = data?.words?.get(s.userId) ?: MOOD_WORDS
     val close = { moodOpen.value = null }
     @Composable
     fun AskCard(eyebrow: String, body: @Composable () -> Unit) = Rows(Modifier.padding(bottom = 24.dp)) {
@@ -405,13 +446,13 @@ fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) 
     }
     when {
         recent != null && open == MoodOpen.Change -> AskCard("Your answer") {
-            AnswerForm(mine?.energy ?: (recent.energy != null), recent, "Save", busy, partner, onSend = { m, e, n -> vm.change(recent.id, m, e, n) { close() } }, onCancel = close)
+            AnswerForm(mine?.energy ?: (recent.energy != null), recent, "Save", busy, partner, myWords, onSend = { m, e, w, n -> vm.change(recent.id, m, e, w, n) { close() } }, onCancel = close)
         }
         due != null && mine != null -> AskCard(checkinName(due)) {
-            androidx.compose.runtime.key(due) { AnswerForm(mine.energy, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, due) { close() } }) }
+            androidx.compose.runtime.key(due) { AnswerForm(mine.energy, null, "Send", busy, partner, myWords, onSend = { m, e, w, n -> vm.answer(m, e, w, n, due) { close() } }) }
         }
         open == MoodOpen.New -> AskCard("Your mood") {
-            AnswerForm(mine?.energy ?: true, null, "Send", busy, partner, onSend = { m, e, n -> vm.answer(m, e, n, null) { close() } }, onCancel = close)
+            AnswerForm(mine?.energy ?: true, null, "Send", busy, partner, myWords, onSend = { m, e, w, n -> vm.answer(m, e, w, n, null) { close() } }, onCancel = close)
         }
     }
 }
@@ -460,7 +501,7 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
             val setting = d.settings.firstOrNull { it.userId == m.userId }
             val day = latest?.let { runCatching { Instant.parse(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
             if (latest != null && (day == today || setting == null)) {
-                MoodLine(latest, m.displayName, quiet = day != today, hideNote = isDom && latest.mood <= 2 && !latest.seen, onClick = onOpen)
+                MoodLine(latest, m.displayName, quiet = day != today, hideNote = latest.flagged && !latest.seen, onClick = onOpen)
             } else {
                 val waiting = setting?.open != null && !setting.openAnswered
                 val title = if (waiting) "No answer yet" else "Not checked in yet"
@@ -470,7 +511,7 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
                     if (people.size > 1) "${m.displayName}: ${title.lowercase()}" else title,
                     sub,
                     lead = {
-                        Box(Modifier.width(100.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(BADGE_W), contentAlignment = Alignment.Center) {
                             // Waiting, not a face: the neutral face is the "Okay" answer.
                             Icon(Icons.Outlined.HourglassEmpty, null, tint = c.outline, modifier = Modifier.size(28.dp))
                         }
@@ -484,8 +525,8 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
         if (task != null) {
             if (people.isNotEmpty()) RowDivider()
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Lined up with the mood row's words: the 100 dp badge column, then ListRow's 12 dp gap.
-                Text("Next task", style = KitType.rowSub, color = c.outline, modifier = Modifier.width(100.dp))
+                // Lined up with the mood row's words: the badge column, then ListRow's 12 dp gap.
+                Text("Next task", style = KitType.rowSub, color = c.outline, modifier = Modifier.width(BADGE_W))
                 Text(task.title ?: "Nothing left today", style = KitType.row, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(if (task.title == null) "All done" else task.at.orEmpty(), style = KitType.rowSub, color = c.outline)
             }
@@ -493,7 +534,10 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
     }
 }
 
-/** Board E, Needs you: a partner's low mood (1 or 2) until it's replied to or marked seen. Low energy alone isn't here. */
+/**
+ * Board E, Needs you: a partner's low mood (1 or 2), or one with a word I chose to be told about (Jake, Jan 2 2027),
+ * until it's replied to or marked seen. Low energy alone isn't here.
+ */
 @Composable
 fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs")) {
     // Again whenever the app comes back (say, from a check-in's notification): a check-in that opened meanwhile shows.
@@ -503,7 +547,7 @@ fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs"
     }
     val data by vm.data.collectAsStateWithLifecycle()
     val s = vm.session ?: return
-    val low = data?.recent.orEmpty().filter { it.userId != s.userId && it.mood <= 2 && !it.seen }
+    val low = data?.recent.orEmpty().filter { it.userId != s.userId && it.flagged && !it.seen }
     if (low.isEmpty()) return
     var replying by remember { mutableStateOf<MoodCheckin?>(null) }
     val c = MaterialTheme.colorScheme
@@ -512,6 +556,7 @@ fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs"
             Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column {
                     Text("Felt ${moodWords(a.mood, a.energy).lowercase()}.", style = KitType.row, color = c.onSurface)
+                    if (a.words.isNotEmpty()) Text(feelingLine(a.words), style = KitType.rowSub, color = c.onSurfaceVariant)
                     Text(listOfNotNull(checkinName(a.slot), whenText(a.createdAt), a.note?.let { "“$it”" }).joinToString(" · "), style = KitType.rowSub, color = c.outline)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -565,20 +610,68 @@ fun WarmMoodSettings(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-settin
         val setting = data?.settings?.firstOrNull { it.userId == m.userId }
         Group(m.displayName) { ListRow(setting?.let { "Asked at ${it.times.joinToString(", ") { t -> fmt(t) }}" } ?: "Not asked") }
     }
+    // My own feeling words (Jake, Jan 2 2027): hide any of the standard ones, add my own.
+    data?.let { d ->
+        val myWords = d.words[s.userId] ?: MOOD_WORDS
+        var editing by remember { mutableStateOf(false) }
+        Rows(Modifier.padding(bottom = 24.dp)) {
+            ListRow("Your feeling words", trailing = { RowValue(if (myWords.isEmpty()) "None" else "${myWords.size}") }, chevron = true, onClick = { editing = true })
+        }
+        if (editing) WordsPanel(vm, myWords) { editing = false }
+    }
     // My own setting: when I'm told a partner answered (Jake, Jan 1 2027). A low mood always tells me.
     val partners = rel.members.filter { it.userId != s.userId }
     if (partners.isNotEmpty() && data != null) {
+        val d = data!!
         Column(Modifier.padding(bottom = 24.dp)) {
             GroupTitle("When ${partners.joinToString(" or ") { it.displayName }} checks in")
             Column(Modifier.padding(horizontal = PageGutter), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chips(data!!.alerts, listOf("all" to "Every check-in", "low" to "Only when low", "off" to "Off")) { vm.setAlerts(it) }
+                Chips(d.alerts, listOf("all" to "Every check-in", "low" to "Only when low", "off" to "Off")) { vm.setAlerts(it) }
                 Text("A low mood always notifies you.", style = KitType.rowSub, color = c.outline)
+                // Only a Dominant picks words that always tell them (Jake, Jan 2 2027), from the partners' own lists.
+                if (isDom) {
+                    val offered = uniqueWords(partners.flatMap { d.words[it.userId] ?: MOOD_WORDS } + d.alertWords)
+                    if (offered.isNotEmpty()) Box(Modifier.padding(top = 8.dp)) {
+                        WordChips("Always notify me for", offered, d.alertWords) { w ->
+                            vm.setAlertWords(if (d.alertWords.any { it.equals(w, true) }) d.alertWords.filterNot { it.equals(w, true) } else d.alertWords + w)
+                        }
+                    }
+                }
             }
         }
     }
     Row(Modifier.padding(horizontal = PageGutter + 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Outlined.Visibility, null, tint = c.outline, modifier = Modifier.size(16.dp))
         Text("Answers always show for both of you.", style = KitType.rowSub, color = c.outline)
+    }
+}
+
+@Composable
+private fun WordsPanel(vm: MoodCheckinViewModel, words: List<String>, onClose: () -> Unit) {
+    var on by remember { mutableStateOf(words) }
+    var extra by remember { mutableStateOf(emptyList<String>()) }
+    var add by remember { mutableStateOf("") }
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val dirty = app.obey.ui.kit.rememberDirty(on)
+    // The standard words, then my own, so a hidden one can come back.
+    val all = uniqueWords(MOOD_WORDS + words + extra)
+    fun addWord() {
+        val w = add.trim().replaceFirstChar(Char::uppercase)
+        if (w.isEmpty()) return
+        extra = extra + w
+        on = uniqueWords(on + w)
+        add = ""
+    }
+    Panel("Feeling words", onDismiss = onClose, dirty = dirty, footer = {
+        PrimaryButton("Save", busy = busy, onClick = { vm.setWords(all.filter { w -> on.any { it.equals(w, true) } }, onClose) })
+    }) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            WordChips("Offer these", all, on) { w -> on = if (on.any { it.equals(w, true) }) on.filterNot { it.equals(w, true) } else on + w }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { TextInput(add, { if (it.length <= 24) add = it }, "Add a word", placeholder = "Add a word") }
+                GhostButton("Add", onClick = ::addWord, enabled = add.isNotBlank())
+            }
+        }
     }
 }
 
@@ -714,15 +807,31 @@ fun WarmMoodChart(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-chart")) 
             }
         }
     }
-    if (list.isNotEmpty()) Group("Check-ins") {
-        list.forEachIndexed { i, a ->
-            if (i > 0) RowDivider()
-            val day = runCatching { LocalDate.parse(a.date).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }.getOrDefault(a.date)
-            ListRow(
-                listOfNotNull(day, partOfDay(a.slot)).joinToString(" "),
-                listOfNotNull("Mood ${MOODS[a.mood - 1].lowercase()}", a.energy?.let { "energy ${ENERGIES[it - 1].lowercase()}" }, a.note?.let { "“$it”" }).joinToString(" · "),
-                trailing = if (a.reply != null) ({ RowValue("Replied") }) else null,
-            )
+    // Mood and energy first, by day (Jake, Jan 2 2027: "the mood and energy are more important to me than the check-ins").
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now()
+    list.groupBy { runCatching { Instant.parse(it.createdAt).atZone(zone).toLocalDate() }.getOrDefault(today) }.forEach { (day, answers) ->
+        val title = when (day) {
+            today -> "Today"
+            today.minusDays(1) -> "Yesterday"
+            else -> day.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+        }
+        Group(title) {
+            answers.forEachIndexed { i, a ->
+                if (i > 0) RowDivider()
+                val t = runCatching { Instant.parse(a.createdAt).atZone(zone).toLocalTime().format(clock) }.getOrDefault("")
+                val line = listOfNotNull(t, a.note?.let { "“$it”" }).joinToString(" · ")
+                Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Badges(a, quiet = false)
+                    Column(Modifier.weight(1f)) {
+                        if (a.words.isNotEmpty()) {
+                            Text(feelingLine(a.words), style = KitType.row, color = c.onSurface)
+                            Text(line, style = KitType.rowSub, color = c.outline)
+                        } else Text(line, style = KitType.row, color = c.onSurfaceVariant)
+                        if (a.reply != null) Text("Replied", style = KitType.rowSub, color = c.outline)
+                    }
+                }
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-import { MOOD_CHANGE_MINUTES, MOOD_EARLY_MINUTES, MOODS, ENERGIES, moodAlertsInput, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, MOOD_EARLY_MINUTES, MOOD_WORDS, MOODS, ENERGIES, feelingLine, moodAlertWordsInput, moodAlertsInput, moodWordsInput, uniqueWords, moodCheckinChange, moodReplyInput, moodCheckinInput, moodCheckinSettingInput, type MoodCheckin, type MoodCheckins, type MoodCheckinSetting } from "@obey/contracts";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { DateTime } from "luxon";
 import type { FastifyInstance } from "fastify";
@@ -130,16 +130,27 @@ const settingDto = (r: Row): MoodCheckinSetting => ({
 /** A valid IANA zone, or null. */
 const validZone = (zone: unknown) => (typeof zone === "string" && zone && safeZone(zone) === zone ? zone : null);
 
-const answerDto = (a: Answer): MoodCheckin => ({
+/** A partner's answer that waits in my Needs you: a low mood, or a word I asked to be told about (Jake, Jan 2 2027). */
+export const flaggedFor = (a: Pick<Answer, "userId" | "mood" | "words">, viewer: { userId: string; alertWords: string[] } | null) =>
+  !!viewer &&
+  a.userId !== viewer.userId &&
+  (a.mood <= 2 || a.words.some((w) => viewer.alertWords.some((x) => x.toLowerCase() === w.toLowerCase())));
+
+/** The words that made it flagged for me, for the push ("feeling overwhelmed"). */
+const alertHits = (a: Pick<Answer, "words">, alertWords: string[]) => a.words.filter((w) => alertWords.some((x) => x.toLowerCase() === w.toLowerCase()));
+
+const answerDto = (a: Answer, viewer: { userId: string; alertWords: string[] } | null = null): MoodCheckin => ({
   id: a.id,
   userId: a.userId,
   slot: a.slot,
   date: a.date,
   mood: a.mood,
   energy: a.energy,
+  words: a.words,
   note: a.note,
   createdAt: a.createdAt.toISOString(),
   seen: !!a.seenAt,
+  flagged: flaggedFor(a, viewer),
   reply: a.reply,
   replyBy: a.replyBy,
 });
@@ -189,10 +200,12 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const mine = settings.find((s) => s.userId === req.user.id);
     const slot = mine ? dueSlot(mine, deps.now()) : null;
     const answered = slot && recent.some((a) => a.userId === req.user.id && a.date === slot.date && a.slot === slot.slot);
-    const [me] = await db
-      .select({ alerts: memberships.moodAlerts })
+    const members = await db
+      .select({ userId: memberships.userId, alerts: memberships.moodAlerts, words: memberships.moodWords, alertWords: memberships.moodAlertWords })
       .from(memberships)
-      .where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
+      .where(eq(memberships.relationshipId, relationshipId));
+    const me = members.find((m) => m.userId === req.user.id);
+    const viewer = { userId: req.user.id, alertWords: me?.alertWords ?? [] };
     const now = deps.now();
     const withAsks = settings.map((s): MoodCheckinSetting => {
       const open = dueSlot(s, now);
@@ -204,7 +217,14 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
         nextAt: next?.toISOString() ?? null,
       };
     });
-    return { settings: withAsks, alerts: me?.alerts ?? "all", due: slot && !answered ? slot.slot : null, recent: recent.map(answerDto) };
+    return {
+      settings: withAsks,
+      alerts: me?.alerts ?? "all",
+      due: slot && !answered ? slot.slot : null,
+      recent: recent.map((a) => answerDto(a, viewer)),
+      words: Object.fromEntries(members.map((m) => [m.userId, m.words ?? [...MOOD_WORDS]])),
+      alertWords: viewer.alertWords,
+    };
   });
 
   /** Turning it on or off for someone: themselves, or a Dominant for their submissive. */
@@ -297,7 +317,7 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     const date = filed?.date ?? localParts(deps.now(), zone).date;
     const [row] = await db
       .insert(moodCheckins)
-      .values({ relationshipId, userId: req.user.id, createdAt: deps.now(), slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, note: input.note || null })
+      .values({ relationshipId, userId: req.user.id, createdAt: deps.now(), slot, date, mood: input.mood, energy: setting?.energy === false ? null : input.energy, words: uniqueWords(input.words), note: input.note || null })
       .returning();
     await tellPartners(relationshipId, req.user, row!, null);
     reply.status(201);
@@ -317,6 +337,28 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     return { alerts };
   });
 
+  /** My own feeling words to pick from (Jake, Jan 2 2027: each person hides or adds their own). */
+  app.put<{ Params: { id: string } }>("/relationships/:id/mood-checkins/words", async (req) => {
+    const { id: relationshipId } = req.params;
+    await requireMember(db, relationshipId, req.user.id);
+    const words = uniqueWords(moodWordsInput.parse(req.body).words);
+    await db.update(memberships).set({ moodWords: words }).where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
+    return { words };
+  });
+
+  /**
+   * The partner's words that always tell me and wait in my Needs you, like a low mood. The Dominant's choice (Jake,
+   * Jan 2 2027: "This is for the Dom to decide, not the sub"); the submissive isn't told which.
+   */
+  app.put<{ Params: { id: string } }>("/relationships/:id/mood-checkins/alert-words", async (req) => {
+    const { id: relationshipId } = req.params;
+    const me = await requireMember(db, relationshipId, req.user.id);
+    if (!canManage(me.role)) throw forbidden("only a Dominant chooses these");
+    const words = uniqueWords(moodAlertWordsInput.parse(req.body).words);
+    await db.update(memberships).set({ moodAlertWords: words }).where(and(eq(memberships.relationshipId, relationshipId), eq(memberships.userId, req.user.id)));
+    return { words };
+  });
+
   /**
    * Tells the partners about an answer, each by their own setting (Jake, Jan 1 2027). A low mood always does, as one
    * push. A changed answer ([before]) replaces the earlier push through the shared tag, and also goes to anyone who got
@@ -329,24 +371,38 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
     row: typeof moodCheckins.$inferSelect,
     before: typeof moodCheckins.$inferSelect | null,
   ) {
-    const others = (await db.select({ userId: memberships.userId, alerts: memberships.moodAlerts }).from(memberships).where(eq(memberships.relationshipId, relationshipId))).filter(
-      (m) => m.userId !== me.id,
-    );
-    const told = (a: { mood: number; energy: number | null }, alerts: string) =>
-      a.mood <= 2 || alerts === "all" || (alerts === "low" && a.energy != null && a.energy <= 2);
-    const to = others.filter((m) => told(row, m.alerts) || (before != null && told(before, m.alerts))).map((m) => m.userId);
+    const others = (
+      await db
+        .select({ userId: memberships.userId, alerts: memberships.moodAlerts, alertWords: memberships.moodAlertWords })
+        .from(memberships)
+        .where(eq(memberships.relationshipId, relationshipId))
+    ).filter((m) => m.userId !== me.id);
+    // A low mood, or one of their alert words, always tells them (Jake, Jan 2 2027).
+    const told = (a: Answer, m: (typeof others)[number]) =>
+      flaggedFor(a, m) || m.alerts === "all" || (m.alerts === "low" && a.energy != null && a.energy <= 2);
+    const to = others.filter((m) => told(row, m) || (before != null && told(before, m)));
     if (!to.length) return;
     const low = row.mood <= 2;
-    const push = {
-      title: "Fealty",
-      body: low ? `${me.displayName} is feeling low` : `${me.displayName} checked in`,
-      tag: `mood-${row.id}`,
-      data: { type: low ? "mood_low" : "mood_answer", relationshipId, checkinId: row.id },
-    };
-    // With words on: who, then mood and energy by name (an Okay energy too), then the note (Jake, Jan 1 2027).
+    // With words on: who, then mood and energy by name (an Okay energy too), the feeling words, then the note.
     const answer = `Mood: ${MOODS[row.mood - 1]}` + (row.energy != null ? ` · Energy: ${ENERGIES[row.energy - 1]}` : "");
-    const words = [push.body, answer, row.note && `“${row.note}”`].filter(Boolean).join("\n");
-    await sendWithWords(db, notifier, to, push, { ...push, body: words });
+    // Grouped by what the lock screen says, so an alert word can lead for the one who chose it.
+    const groups = new Map<string, string[]>();
+    for (const m of to) {
+      const hits = low ? [] : alertHits(row, m.alertWords);
+      const lead = low ? `${me.displayName} is feeling low` : hits.length ? `${me.displayName} is feeling ${feelingLine(hits).toLowerCase()}` : `${me.displayName} checked in`;
+      groups.set(lead, [...(groups.get(lead) ?? []), m.userId]);
+    }
+    for (const [lead, ids] of groups) {
+      const push = {
+        title: "Fealty",
+        // The words themselves stay off the lock screen unless "Show your partner's words" is on.
+        body: low ? lead : `${me.displayName} checked in`,
+        tag: `mood-${row.id}`,
+        data: { type: low ? "mood_low" : "mood_answer", relationshipId, checkinId: row.id },
+      };
+      const words = [lead, answer, row.words.length > 0 && feelingLine(row.words), row.note && `“${row.note}”`].filter(Boolean).join("\n");
+      await sendWithWords(db, notifier, ids, push, { ...push, body: words });
+    }
   }
 
   app.patch<{ Params: { id: string; checkinId: string } }>("/relationships/:id/mood-checkins/:checkinId", async (req): Promise<MoodCheckin> => {
@@ -364,12 +420,19 @@ export const moodCheckinRoutes = (deps: Deps) => async (app: FastifyInstance) =>
       .select()
       .from(moodCheckinSettings)
       .where(and(eq(moodCheckinSettings.relationshipId, relationshipId), eq(moodCheckinSettings.userId, req.user.id)));
-    const becameLow = input.mood <= 2 && a.mood > 2;
+    const words = input.words ? uniqueWords(input.words) : a.words;
+    // Newly waiting in someone's Needs you (low now, or a new alert word): it asks them again, even if seen before.
+    const watchers = await db
+      .select({ userId: memberships.userId, alertWords: memberships.moodAlertWords })
+      .from(memberships)
+      .where(eq(memberships.relationshipId, relationshipId));
+    const becameLow = watchers.some((w) => flaggedFor({ ...a, mood: input.mood, words }, w) && !flaggedFor(a, w));
     const [row] = await db
       .update(moodCheckins)
       .set({
         mood: input.mood,
         energy: setting?.energy === false || a.energy === null && !setting ? null : input.energy,
+        words,
         note: input.note || null,
         // Newly low: it asks the partner again, even if they'd seen the earlier answer.
         ...(becameLow && { seenAt: null }),

@@ -227,6 +227,12 @@ interface ObeyApi {
     suspend fun setMoodAlerts(@Path("id") relationshipId: String, @Body body: MoodAlertsInput): MoodAlertsInput
 
     /** Change my own answer, within an hour of sending it. */
+    @PUT("relationships/{id}/mood-checkins/words")
+    suspend fun setMoodWords(@Path("id") relationshipId: String, @Body body: MoodWordsInput): MoodWordsInput
+
+    @PUT("relationships/{id}/mood-checkins/alert-words")
+    suspend fun setMoodAlertWords(@Path("id") relationshipId: String, @Body body: MoodWordsInput): MoodWordsInput
+
     @PATCH("relationships/{id}/mood-checkins/{checkinId}")
     suspend fun changeMood(@Path("id") relationshipId: String, @Path("checkinId") checkinId: String, @Body body: MoodCheckinChange): MoodCheckin
 

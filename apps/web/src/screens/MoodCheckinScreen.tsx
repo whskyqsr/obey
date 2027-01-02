@@ -5,9 +5,9 @@
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { MOOD_CHANGE_MINUTES, type MoodAlerts } from "@obey/contracts";
+import { MOOD_CHANGE_MINUTES, MOOD_WORDS, feelingLine, uniqueWords, type MoodAlerts } from "@obey/contracts";
 import type { MoodCheckin, MoodCheckinSetting } from "../api/types";
-import { useAnswerMood, useChangeMood, useMoodAlerts, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useSetMoodCheckin } from "../api/hooks";
+import { useAnswerMood, useChangeMood, useMoodAlertWords, useMoodAlerts, useMoodCheckinSeen, useMoodCheckins, useMoodReply, useMoodWords, useSetMoodCheckin } from "../api/hooks";
 import { errorMessage } from "../api/client";
 import { Avatar } from "../components/Avatar";
 import { Icon, PageHeader, cx, useSnackbar } from "../components/ui";
@@ -93,16 +93,21 @@ function AnswerForm({
   onCancel,
 }: {
   askEnergy: boolean;
-  start?: { mood: number; energy: number | null; note: string | null };
+  start?: { mood: number; energy: number | null; words: string[]; note: string | null };
   action: string;
   busy: boolean;
-  onSend(v: { mood: number; energy: number | null; note: string | null }): void;
+  onSend(v: { mood: number; energy: number | null; words: string[]; note: string | null }): void;
   onCancel?(): void;
 }) {
   const { rel, me } = useRel();
   const [mood, setMood] = useState<number | null>(start?.mood ?? null);
   const [en, setEn] = useState<number | null>(start?.energy ?? null);
   const [note, setNote] = useState(start?.note ?? "");
+  const [words, setWords] = useState<string[]>(start?.words ?? []);
+  const q = useMoodCheckins(rel.id, 2);
+  // My own list, plus any word already on the answer being changed.
+  const offered = uniqueWords([...(q.data?.words[me.user.id] ?? MOOD_WORDS), ...words]);
+  const flip = (w: string) => setWords((ws) => (ws.includes(w) ? ws.filter((x) => x !== w) : [...ws, w]));
   const partner = rel.members.find((m) => m.userId !== me.user.id)?.displayName;
   const touched = mood != null || en != null;
   return (
@@ -115,13 +120,15 @@ function AnswerForm({
           <Scale kind="energy" value={en} onPick={setEn} size={44} />
         </Field>
       )}
+      {/* Feeling words (Jake, Jan 2 2027): optional, any number, all of them whatever the face. */}
+      {touched && offered.length > 0 && <WordChips label="Feeling" words={offered} on={words} onFlip={flip} />}
       {touched ? (
         <div className="flex flex-col gap-3">
-          <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A word for ${partner} (optional)` : "A word (optional)"} />
+          <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A note for ${partner} (optional)` : "A note (optional)"} />
           <PrimaryButton
             busy={busy}
             disabled={!mood || (askEnergy && !en)}
-            onClick={() => onSend({ mood: mood!, energy: askEnergy ? en : null, note: note.trim() || null })}
+            onClick={() => onSend({ mood: mood!, energy: askEnergy ? en : null, words, note: note.trim() || null })}
           >
             {action}
           </PrimaryButton>
@@ -140,6 +147,41 @@ function AnswerForm({
     </>
   );
 }
+
+/** Words to toggle, as chips that wrap. Not in a `Field`: a label would pass its taps to the first chip. */
+function WordChips({ label, words, on, onFlip }: { label: string; words: readonly string[]; on: readonly string[]; onFlip(w: string): void }) {
+  const has = (w: string) => on.some((x) => x.toLowerCase() === w.toLowerCase());
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5">
+      <span className="text-field-label text-on-surface-variant">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {words.map((w) => (
+          <ToggleChip key={w} on={has(w)} onClick={() => onFlip(w)}>
+            {w}
+          </ToggleChip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A face and a battery, each with its word under it, wide enough for "Energized". */
+function Badges({ mood, energy, quiet }: { mood: number; energy: number | null; quiet?: boolean }) {
+  const badge = (icon: string, label: string, filled?: boolean) => (
+    <span className="flex w-[60px] flex-col items-center gap-0.5">
+      <Icon name={icon} size={28} filled={filled} className={quiet ? "text-outline" : "text-primary"} />
+      <span className="text-row-sub text-outline">{label}</span>
+    </span>
+  );
+  return (
+    <span className={cx("flex shrink-0 items-center", BADGE_W)}>
+      {badge(FACE[mood - 1]!, MOODS[mood - 1]!)}
+      {energy != null && badge(BATTERY[energy - 1]!, ENERGIES[energy - 1]!, true)}
+    </span>
+  );
+}
+/** The badges' column, which the rows under them line up with. */
+const BADGE_W = "w-[120px]";
 
 /**
  * One answer as a single line: face and battery, "Good, but tired", who and when, and the note. My own (for an hour
@@ -163,20 +205,12 @@ function MoodLine({
   trailing?: ReactNode;
 }) {
   // Icons with their words under them (Jake, Jan 1 2027): a glance, and the word settles one-bar battery differences.
-  const badge = (icon: string, label: string, filled?: boolean) => (
-    <span className="flex w-12 flex-col items-center gap-0.5">
-      <Icon name={icon} size={28} filled={filled} className={quiet ? "text-outline" : "text-primary"} />
-      <span className="text-row-sub text-outline">{label}</span>
-    </span>
-  );
   return (
     <button type="button" onClick={onClick} aria-label={`${who}: ${moodWords(answer.mood, answer.energy)}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", divided && "border-t border-outline-variant")}>
-      <span className="flex w-[100px] shrink-0 items-center gap-1">
-        {badge(FACE[answer.mood - 1]!, MOODS[answer.mood - 1]!)}
-        {answer.energy != null && badge(BATTERY[answer.energy - 1]!, ENERGIES[answer.energy - 1]!, true)}
-      </span>
+      <Badges mood={answer.mood} energy={answer.energy} quiet={quiet} />
       <span className="min-w-0 flex-1">
         <span className={cx("block truncate text-row", quiet ? "text-on-surface-variant" : "text-on-surface")}>{who}</span>
+        {answer.words.length > 0 && <span className={cx("block text-row-sub", quiet ? "text-outline" : "text-on-surface-variant")}>{feelingLine(answer.words)}</span>}
         <span className="block text-row-sub text-outline">{[when(answer.createdAt), !hideNote && answer.note && `“${answer.note}”`].filter(Boolean).join(" · ")}</span>
       </span>
       {trailing ?? <Icon name="chevron_right" size={20} className="shrink-0 text-outline" />}
@@ -357,7 +391,7 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
           answer={latest}
           who={who}
           quiet={!answeredToday}
-          hideNote={isDom && latest.mood <= 2 && !latest.seen}
+          hideNote={latest.flagged && !latest.seen}
           onClick={open}
         />
       );
@@ -370,7 +404,7 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
         : "";
     return (
       <button key={m.userId} type="button" onClick={open} aria-label={`${who}: ${title}`} className={cx("state-layer flex w-full items-center gap-3 px-4 py-3 text-left", i > 0 && "border-t border-outline-variant")}>
-        <span className="flex w-[100px] shrink-0 justify-center">
+        <span className={cx("flex shrink-0 justify-center", BADGE_W)}>
           {/* Waiting, not a face: the neutral face is the "Okay" answer. */}
           <Icon name="hourglass_empty" size={28} className="text-outline" />
         </span>
@@ -388,7 +422,7 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
         {moods}
         {task && (
           <div className={cx("flex items-center gap-3 px-4 py-3", moods.length > 0 && "border-t border-outline-variant")}>
-            <span className="w-[100px] shrink-0 text-row-sub text-outline">Next task</span>
+            <span className={cx("shrink-0 text-row-sub text-outline", BADGE_W)}>Next task</span>
             <span className="min-w-0 flex-1 truncate text-row text-on-surface">{task === "none" ? "Nothing left today" : task.title}</span>
             <span className="shrink-0 text-row-sub text-outline">{task === "none" ? "All done" : task.at}</span>
           </div>
@@ -398,14 +432,17 @@ export function PartnerCard({ task }: { task?: { title: string; at: string } | "
   );
 }
 
-/** Board E, Needs you: a partner's low mood (1 or 2) until it's replied to or marked seen. Low energy alone isn't here. */
+/**
+ * Board E, Needs you: a partner's low mood (1 or 2), or one with a word I chose to be told about (Jake, Jan 2 2027),
+ * until it's replied to or marked seen. Low energy alone isn't here.
+ */
 export function MoodNeedsYou() {
   const { rel, me, memberName } = useRel();
   const q = useMoodCheckins(rel.id, 7);
   const seen = useMoodCheckinSeen(rel.id);
   const snack = useSnackbar();
   const [replying, setReplying] = useState<MoodCheckin | null>(null);
-  const low = (q.data?.recent ?? []).filter((a) => a.userId !== me.user.id && a.mood <= 2 && !a.seen);
+  const low = (q.data?.recent ?? []).filter((a) => a.userId !== me.user.id && a.flagged && !a.seen);
   if (!low.length) return null;
   return (
     <>
@@ -415,6 +452,7 @@ export function MoodNeedsYou() {
             <Avatar userId={a.userId} name={memberName(a.userId)} version={rel.members.find((m) => m.userId === a.userId)?.avatarVersion ?? null} size={28} />
             <div className="min-w-0 flex-1">
               <div className="text-row text-on-surface">Felt {moodWords(a.mood, a.energy).toLowerCase()}.</div>
+              {a.words.length > 0 && <div className="text-row-sub text-on-surface-variant">{feelingLine(a.words)}</div>}
               <div className="text-row-sub text-outline">{[checkinName(a.slot), when(a.createdAt), a.note && `“${a.note}”`].filter(Boolean).join(" · ")}</div>
             </div>
           </div>
@@ -495,7 +533,15 @@ export function MoodSettingsScreen() {
           </Group>
         );
       })}
-      {partners.length > 0 && q.data && <AlertsSetting value={q.data.alerts} names={partners.map((m) => m.displayName)} />}
+      {q.data && <WordsSetting words={q.data.words[me.user.id] ?? [...MOOD_WORDS]} />}
+      {partners.length > 0 && q.data && (
+        <AlertsSetting
+          value={q.data.alerts}
+          names={partners.map((m) => m.displayName)}
+          // Only a Dominant picks words that always tell them (Jake, Jan 2 2027); from the partners' own lists.
+          alertWords={isDom ? { on: q.data.alertWords, offered: uniqueWords([...partners.flatMap((m) => q.data!.words[m.userId] ?? MOOD_WORDS), ...q.data.alertWords]) } : null}
+        />
+      )}
       <p className="mx-5 flex items-center gap-2 text-row-sub text-outline md:mx-7">
         <Icon name="visibility" size={16} />
         Answers always show for both of you.
@@ -505,10 +551,12 @@ export function MoodSettingsScreen() {
 }
 
 /** My own setting: when I'm told a partner answered (Jake, Jan 1 2027). A low mood always tells me. */
-function AlertsSetting({ value, names }: { value: MoodAlerts; names: string[] }) {
+function AlertsSetting({ value, names, alertWords }: { value: MoodAlerts; names: string[]; alertWords: { on: string[]; offered: string[] } | null }) {
   const { rel } = useRel();
   const set = useMoodAlerts(rel.id);
+  const setWords = useMoodAlertWords(rel.id);
   const snack = useSnackbar();
+  const onWords = setWords.isPending && setWords.variables ? setWords.variables : (alertWords?.on ?? []);
   return (
     <Group title={`When ${names.join(" or ")} checks in`}>
       <div className="flex flex-col gap-2">
@@ -523,8 +571,80 @@ function AlertsSetting({ value, names }: { value: MoodAlerts; names: string[] })
           onChange={(v) => set.mutate(v, { onError: (e) => snack(errorMessage(e)) })}
         />
         <p className="px-1 text-row-sub text-outline">A low mood always notifies you.</p>
+        {alertWords && alertWords.offered.length > 0 && (
+          <div className="mt-2 px-1">
+            <WordChips
+              label="Always notify me for"
+              words={alertWords.offered}
+              on={onWords}
+              onFlip={(w) =>
+                setWords.mutate(onWords.some((x) => x.toLowerCase() === w.toLowerCase()) ? onWords.filter((x) => x.toLowerCase() !== w.toLowerCase()) : [...onWords, w], {
+                  onError: (e) => snack(errorMessage(e)),
+                })
+              }
+            />
+          </div>
+        )}
       </div>
     </Group>
+  );
+}
+
+/** My own feeling words (Jake, Jan 2 2027): hide any of the standard ones, add my own. */
+function WordsSetting({ words }: { words: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Group>
+      <Rows>
+        <ListRow title="Your feeling words" onClick={() => setOpen(true)} trailing={<RowValue>{words.length || "None"}</RowValue>} chevron />
+      </Rows>
+      {open && <WordsPanel words={words} onClose={() => setOpen(false)} />}
+    </Group>
+  );
+}
+
+function WordsPanel({ words, onClose }: { words: string[]; onClose(): void }) {
+  const { rel } = useRel();
+  const save = useMoodWords(rel.id);
+  const snack = useSnackbar();
+  const [on, setOn] = useState(words);
+  const [extra, setExtra] = useState<string[]>([]);
+  const [add, setAdd] = useState("");
+  const dirty = useDirty([on]);
+  // The standard words, then my own, so a hidden one can come back.
+  const all = uniqueWords([...MOOD_WORDS, ...words, ...extra]);
+  const picked = all.filter((w) => on.some((x) => x.toLowerCase() === w.toLowerCase()));
+  const addWord = () => {
+    const w = add.trim().replace(/^./, (c) => c.toUpperCase());
+    if (!w) return;
+    setExtra((x) => [...x, w]);
+    setOn((o) => uniqueWords([...o, w]));
+    setAdd("");
+  };
+  return (
+    <Panel
+      open
+      dirty={dirty}
+      onClose={onClose}
+      title="Feeling words"
+      footer={
+        <PrimaryButton busy={save.isPending} onClick={() => save.mutate(picked, { onSuccess: onClose, onError: (e) => snack(errorMessage(e)) })}>
+          Save
+        </PrimaryButton>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <WordChips label="Offer these" words={all} on={on} onFlip={(w) => setOn((o) => (o.some((x) => x.toLowerCase() === w.toLowerCase()) ? o.filter((x) => x.toLowerCase() !== w.toLowerCase()) : [...o, w]))} />
+        <div className="flex gap-2">
+          <div className="min-w-0 flex-1">
+            <TextInput value={add} maxLength={24} placeholder="Add a word" onChange={(e) => setAdd(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addWord())} />
+          </div>
+          <GhostButton disabled={!add.trim()} onClick={addWord}>
+            Add
+          </GhostButton>
+        </div>
+      </div>
+    </Panel>
   );
 }
 
@@ -633,7 +753,25 @@ const RANGE = [
   { value: "90", label: "3 months" },
 ];
 
-/** Mood (solid) and energy (dashed) for one person, then their check-ins. */
+/** Answers by the day they were given, newest first. */
+function days_(list: MoodCheckin[]): [string, MoodCheckin[]][] {
+  const by = new Map<string, MoodCheckin[]>();
+  for (const a of list) {
+    const d = localDateOf(new Date(a.createdAt));
+    by.set(d, [...(by.get(d) ?? []), a]);
+  }
+  return [...by];
+}
+
+/** "Today", "Yesterday", or "Thu, Dec 31". */
+function dayTitle(d: string) {
+  if (d === today()) return "Today";
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  return d === localDateOf(y) ? "Yesterday" : fmtDate(d);
+}
+
+/** Mood (solid) and energy (dashed) for one person, then their answers by day. */
 export function MoodChartScreen() {
   const { rel, me, memberName } = useRel();
   const partner = rel.members.find((m) => m.userId !== me.user.id);
@@ -705,20 +843,26 @@ export function MoodChartScreen() {
           )}
         </Tile>
       </div>
-      {list.length > 0 && (
-        <Group title="Check-ins">
-          <Rows>
-            {list.map((a) => (
-              <ListRow
-                key={a.id}
-                title={`${fmtDate(a.date, { weekday: "short" })} ${a.slot ? (a.slot < "12:00" ? "morning" : a.slot < "17:00" ? "afternoon" : "evening") : ""}`.trim()}
-                sub={[`Mood ${MOODS[a.mood - 1]!.toLowerCase()}`, a.energy != null && `energy ${ENERGIES[a.energy - 1]!.toLowerCase()}`, a.note && `“${a.note}”`].filter(Boolean).join(" · ")}
-                trailing={a.reply ? <RowValue>Replied</RowValue> : undefined}
-              />
-            ))}
-          </Rows>
+      {/* Mood and energy first, by day (Jake, Jan 2 2027: "the mood and energy are more important to me than the check-ins"). */}
+      {days_(list).map(([d, answers]) => (
+        <Group key={d} title={dayTitle(d)}>
+          <Tile className="overflow-hidden">
+            {answers.map((a, i) => {
+              const t = fmtClock(new Date(a.createdAt).toTimeString().slice(0, 5));
+              return (
+                <div key={a.id} className={cx("flex items-center gap-3 px-4 py-3", i > 0 && "border-t border-outline-variant")}>
+                  <Badges mood={a.mood} energy={a.energy} />
+                  <span className="min-w-0 flex-1">
+                    {a.words.length > 0 && <span className="block text-row text-on-surface">{feelingLine(a.words)}</span>}
+                    <span className={cx("block", a.words.length ? "text-row-sub text-outline" : "text-row text-on-surface-variant")}>{[t, a.note && `“${a.note}”`].filter(Boolean).join(" · ")}</span>
+                    {a.reply && <span className="block text-row-sub text-outline">Replied</span>}
+                  </span>
+                </div>
+              );
+            })}
+          </Tile>
         </Group>
-      )}
+      ))}
     </div>
   );
 }

@@ -188,7 +188,7 @@ export function registerUserTools(server: McpServer, call: Call, logged: Logged)
 
   server.registerTool(
     "get_moods",
-    { title: "Moods", description: "Mood check-ins (1 to 5, with any words) from the last N days.", inputSchema: { relationshipId, days: z.number().int().min(1).max(366).default(30) }, annotations: read },
+    { title: "Moods", description: "Mood check-ins (1 to 5, with energy, feeling words and any note) from the last N days.", inputSchema: { relationshipId, days: z.number().int().min(1).max(366).default(30) }, annotations: read },
     logged("get_moods", async ({ relationshipId: rel, days }: { relationshipId: string; days: number }) => {
       const r = await fetch(`/relationships/${rel}/moods?days=${days}`);
       return r.error ?? text(r.body);
