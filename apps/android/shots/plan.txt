@@ -5,19 +5,31 @@ tap All tasks
 wait 1
 tap Write three lines in the journal
 wait 1
-shot dom-task
+tap More options
 tap Edit
 wait 2
-shot dom-edit-form
 tap 9:00 PM
 wait 1
 shot dom-edit-time
 scroll
 shot dom-edit-time-chips
+user dom classic
+tapl Us
+tap All tasks
+wait 1
+tap Write three lines in the journal
+wait 1
+tap More options
+tap Edit
+wait 2
+tap 9:00 PM
+wait 1
+shot classic-edit-time
 user dom
 tap New
 wait 1
-shot dom-new
 tap Task
 wait 2
-shot dom-new-form
+tap 8:00 PM
+wait 1
+shot dom-new-time
