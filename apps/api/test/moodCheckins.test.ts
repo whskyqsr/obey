@@ -238,4 +238,44 @@ describe("mood check-ins", () => {
     ctx.clock.now = new Date("2026-12-30T03:00:00Z"); // 10 PM: the evening one, next is tomorrow morning
     expect(await theirs()).toMatchObject({ open: "21:00", openAnswered: false, nextAt: "2026-12-30T14:00:00.000Z" });
   });
+  it("feeling words: each picks from their own list; a Dominant's alert words tell them and wait in Needs you", async () => {
+    ctx.clock.now = new Date("2026-12-29T13:00:00Z");
+    const { dom, sub, relId, domId, subId } = await ctx.pair();
+    const path = `/relationships/${relId}/mood-checkins`;
+    const list = (await sub.get(path)).body;
+    expect(list.words[subId]).toContain("Restless");
+    expect(list.alertWords).toEqual([]);
+
+    // Each person edits their own list; duplicates go.
+    expect((await sub.put(`${path}/words`, { words: ["Calm", "Anxious", "calm", " Floaty "] })).body).toEqual({ words: ["Calm", "Anxious", "Floaty"] });
+    expect((await dom.get(path)).body.words[subId]).toEqual(["Calm", "Anxious", "Floaty"]);
+
+    // Only a Dominant picks alert words, and the submissive isn't told which.
+    expect((await sub.put(`${path}/alert-words`, { words: ["Anxious"] })).status).toBe(403);
+    expect((await dom.put(`${path}/alert-words`, { words: ["Overwhelmed", "anxious"] })).body).toEqual({ words: ["Overwhelmed", "anxious"] });
+    expect((await sub.get(path)).body.alertWords).toEqual([]);
+
+    // With "Off", an alert word still tells them, naming it with words on, and it waits in Needs you.
+    await dom.put(`${path}/alerts`, { alerts: "off" });
+    await ctx.db.update(users).set({ notifyDetails: true }).where(eq(users.id, domId));
+    let before = ctx.notifier.sent.length;
+    const calm = (await sub.post(path, { mood: 4, words: ["Calm"], timezone: "UTC" })).body;
+    expect(calm.words).toEqual(["Calm"]);
+    expect(pushesTo(domId, before)).toHaveLength(0);
+    const anxious = (await sub.post(path, { mood: 4, energy: 2, words: ["Anxious", "Calm"], timezone: "UTC" })).body;
+    expect(pushesTo(domId, before)).toEqual([expect.objectContaining({ body: "Sub is feeling anxious\nMood: Good · Energy: Tired\nAnxious, calm", data: expect.objectContaining({ type: "mood_answer" }) })]);
+    const seenByDom = (await dom.get(path)).body.recent as { id: string; flagged: boolean }[];
+    expect(seenByDom.find((a) => a.id === anxious.id)?.flagged).toBe(true);
+    expect(seenByDom.find((a) => a.id === calm.id)?.flagged).toBe(false);
+    expect(((await sub.get(path)).body.recent as { flagged: boolean }[]).every((a) => !a.flagged)).toBe(true);
+
+    // Marked seen, then changed to add another alert word: it asks again. The graph carries the words too.
+    await dom.post(`${path}/${calm.id}/seen`);
+    before = ctx.notifier.sent.length;
+    await sub.patch(`${path}/${calm.id}`, { mood: 4, words: ["Overwhelmed"] });
+    expect(((await dom.get(path)).body.recent as { id: string; seen: boolean; flagged: boolean }[]).find((a) => a.id === calm.id)).toMatchObject({ seen: false, flagged: true });
+    expect(pushesTo(domId, before)[0]?.body).toMatch(/^Sub is feeling overwhelmed/);
+    const moods = (await dom.get(`/relationships/${relId}/moods`)).body as { words: string[] }[];
+    expect(moods.map((m) => m.words)).toContainEqual(["Anxious", "Calm"]);
+  });
 });

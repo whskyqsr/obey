@@ -83,6 +83,10 @@ export const memberships = pgTable(
     aiAccess: boolean("ai_access").notNull().default(false),
     /** When this member is told a partner answered a mood check-in: "all", "low" or "off" (contracts moodAlerts). */
     moodAlerts: text("mood_alerts", { enum: ["all", "low", "off"] }).notNull().default("all"),
+    /** My feeling words to pick from on a mood check-in; null = the standard list (MOOD_WORDS). */
+    moodWords: text("mood_words").array(),
+    /** My partner's feeling words that always tell me and wait in my Needs you, like a low mood. */
+    moodAlertWords: text("mood_alert_words").array().notNull().default([]),
     /** This member deleted the ended dynamic from their list. Once every member has, the dynamic is deleted for good. */
     hiddenAt: ts("hidden_at"),
     createdAt: createdAt(),
@@ -1236,6 +1240,8 @@ export const moodCheckins = pgTable(
     date: text("date").notNull(),
     mood: integer("mood").notNull(),
     energy: integer("energy"),
+    /** Feeling words picked with it, in order. */
+    words: text("words").array().notNull().default([]),
     note: text("note"),
     createdAt: createdAt(),
     /** A partner replied to or marked seen a low one. */

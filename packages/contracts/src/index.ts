@@ -653,6 +653,8 @@ export const moodEntry = z.object({
   mood,
   /** From a mood check-in that also asked about energy: 1 (drained) to 5 (energized). */
   energy: mood.nullable().default(null),
+  /** Feeling words picked with a mood check-in ("Anxious"). */
+  words: z.array(z.string()).default([]),
   source: z.enum(["checkin", "journal"]),
   /** The check-in task's title, or the journal entry's. */
   title: z.string(),
@@ -702,9 +704,16 @@ export const moodCheckin = z.object({
   date: z.string(),
   mood,
   energy: mood.nullable(),
+  /** Feeling words picked with it ("Anxious", "Affectionate"), in the order they were picked. */
+  words: z.array(z.string()).default([]),
   note: z.string().nullable(),
   createdAt: z.string(),
   seen: z.boolean(),
+  /**
+   * Waits in my Needs you until I reply or mark it seen: a partner's low mood (1 or 2), or one with a word I chose to be
+   * told about. Always false for my own.
+   */
+  flagged: z.boolean().default(false),
   /** A partner's reply to it, and who. */
   reply: z.string().nullable().default(null),
   replyBy: id.nullable().default(null),
@@ -712,9 +721,38 @@ export const moodCheckin = z.object({
 export const moodReplyInput = z.object({ text: z.string().trim().min(1).max(300) });
 export type MoodCheckin = z.infer<typeof moodCheckin>;
 
+/**
+ * Feeling words (Jake, Jan 2 2027): optional, any number, offered with every face. Each person starts with these and
+ * can hide some or add their own.
+ */
+export const MOOD_WORDS = ["Overwhelmed", "Anxious", "Insecure", "Irritable", "Calm", "Excited", "Energetic", "Restless", "Content", "Worried", "Affectionate", "Silly"] as const;
+const moodWord = z.string().trim().min(1).max(24);
+export const moodWordList = z.array(moodWord).max(30);
+/** Words on one answer: from the person's list, at most 12. */
+const answerWords = z.array(moodWord).max(12).default([]);
+/** My own list of words to pick from. */
+export const moodWordsInput = z.object({ words: moodWordList });
+/** The partner's words that always tell me and wait in Needs you. */
+export const moodAlertWordsInput = z.object({ words: moodWordList });
+
+/** Case-insensitive, first spelling kept, blanks dropped. */
+export function uniqueWords(words: readonly string[]) {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const w of words.map((x) => x.trim()).filter(Boolean)) {
+    const k = w.toLowerCase();
+    if (!seen.has(k)) seen.add(k), out.push(w);
+  }
+  return out;
+}
+
+/** "Anxious, affectionate": the first word capitalised as given, the rest lower case. */
+export const feelingLine = (words: readonly string[]) => words.map((w, i) => (i ? w.toLowerCase() : w)).join(", ");
+
 export const moodCheckinInput = z.object({
   mood,
   energy: mood.nullable().default(null),
+  words: answerWords,
   note: z.string().trim().max(300).nullable().default(null),
   /** The time being answered, from the reminder; the latest one due is used when left out. */
   slot: hhmm.nullable().default(null),
@@ -726,6 +764,7 @@ export type MoodCheckinInput = z.input<typeof moodCheckinInput>;
 export const moodCheckinChange = z.object({
   mood,
   energy: mood.nullable().default(null),
+  words: answerWords,
   note: z.string().trim().max(300).nullable().default(null),
 });
 export type MoodCheckinChange = z.input<typeof moodCheckinChange>;
@@ -765,6 +804,10 @@ export const moodCheckins = z.object({
   /** My check-in that's due and not answered yet: "09:00", or null. */
   due: hhmm.nullable(),
   recent: z.array(moodCheckin),
+  /** Each member's words to pick from, by user id. */
+  words: z.record(z.string(), z.array(z.string())).default({}),
+  /** My partner's words that always tell me and wait in my Needs you. */
+  alertWords: z.array(z.string()).default([]),
 });
 export type MoodCheckins = z.infer<typeof moodCheckins>;
 export const tickStep = z.object({ stepId: z.string().min(1).max(40), done: z.boolean() });

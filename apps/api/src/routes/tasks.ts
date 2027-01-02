@@ -592,6 +592,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         userId: a.userId,
         mood: a.mood,
         energy: a.energy,
+        words: a.words,
         source: "checkin" as const,
         title: a.slot ? `${partOfDay(a.slot)} check-in` : "Check-in",
         note: a.note,
