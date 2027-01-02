@@ -1,0 +1,23 @@
+user dom
+shot 0-today
+tapc Write three lines
+shot 1-task-panel
+tap Edit
+shot 2-editor
+dumpwin
+tapc 9:00
+shot 3-time-chips
+tap Other…
+shot 4-time-picker
+tap OK
+shot 5-after-time
+scroll
+shot 6-scrolled
+tap Time zone
+type Chicago
+shot 7-zone-search
+tapl Chicago
+shot 8-after-zone
+dumpwin
+back
+shot 9-after-back
