@@ -1,32 +1,12 @@
 # Feeling words on mood check-ins (seed-mood.py). Temporary plan for this branch; the full plan comes back before merge.
+user sub
+tap Your mood: Good, but tired. Change it
+wait 1
+shot sub-mood-change-top
+scroll
+shot sub-mood-change
 user dom
-shot dom-today-mood
+scroll
 scroll
 scroll
 shot dom-today-needs
-tapl More
-tap Mood
-scroll
-shot dom-mood-history
-user sub
-tap Your mood: Good, but tired. Change it
-scroll
-shot sub-mood-change
-user sub classic
-tap Your mood: Good, but tired. Change it
-scroll
-shot sub-mood-change-classic
-user dom
-tapl More
-scroll
-scroll
-tap Settings
-tap Your dynamic
-scroll
-scroll
-tap Mood check-ins
-scroll
-scroll
-shot dom-mood-settings
-tap Your feeling words
-shot dom-words-panel
