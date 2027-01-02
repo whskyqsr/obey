@@ -323,14 +323,16 @@ private fun Badges(a: MoodCheckin, quiet: Boolean) {
 
 /** One answer as a line: the badges, who, when and the note. Mine for an hour after sending, and the partner's on Today. */
 @Composable
-private fun MoodLine(a: MoodCheckin, who: String, quiet: Boolean = false, hideNote: Boolean = false, onClick: () -> Unit, trailing: (@Composable RowScope.() -> Unit)? = null) {
-    val c = MaterialTheme.colorScheme
+private fun MoodLine(a: MoodCheckin, who: String, showName: Boolean = true, quiet: Boolean = false, hideNote: Boolean = false, onClick: () -> Unit, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    // The name leads only when it tells people apart (Jake, Jan 2 2027): with one partner, the next line moves up.
+    val lines = listOfNotNull(
+        who.takeIf { showName },
+        a.words.takeIf { it.isNotEmpty() }?.let(::feelingLine),
+        listOfNotNull(whenText(a.createdAt), a.note?.takeIf { !hideNote }?.let { "“$it”" }).joinToString(" · "),
+    )
     ListRow(
-        who,
-        listOfNotNull(
-            a.words.takeIf { it.isNotEmpty() }?.let(::feelingLine),
-            listOfNotNull(whenText(a.createdAt), a.note?.takeIf { !hideNote }?.let { "“$it”" }).joinToString(" · "),
-        ).joinToString("\n"),
+        lines.first(),
+        lines.drop(1).joinToString("\n").ifEmpty { null },
         lead = { Badges(a, quiet) },
         trailing = trailing,
         chevron = trailing == null,
@@ -506,7 +508,7 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
             val setting = d.settings.firstOrNull { it.userId == m.userId }
             val day = latest?.let { runCatching { Instant.parse(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() }
             if (latest != null && (day == today || setting == null)) {
-                MoodLine(latest, m.displayName, quiet = day != today, hideNote = latest.flagged && !latest.seen, onClick = onOpen)
+                MoodLine(latest, m.displayName, showName = people.size > 1, quiet = day != today, hideNote = latest.flagged && !latest.seen, onClick = onOpen)
             } else {
                 val waiting = setting?.open != null && !setting.openAnswered
                 val title = if (waiting) "No answer yet" else "Not checked in yet"
