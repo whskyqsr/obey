@@ -322,7 +322,6 @@ function Editor({
   const [howOften, setHowOften] = useState(false);
   const [showSteps, setShowSteps] = useState(form.steps.length > 0);
   const [showPlace, setShowPlace] = useState(!!form.placeId);
-  const [otherTime, setOtherTime] = useState(!form.allDay && !TIMES.includes(form.dueTime));
   const set = (patch: Partial<Form>) => {
     touched.current = true;
     setForm((f) => ({ ...f, ...patch }));
@@ -562,38 +561,39 @@ function Editor({
         {done}
       </div>
     ),
+    // The clock comes first, at the task's current time, so changing it is one step (Jake, Jan 2 2027: it took tap the
+    // time, tap Other, tap the time, then pick). Suggested times, All day and quick deadlines sit under it.
     time: () => (
       <div className="flex flex-col gap-4 py-3">
-        {!task && (
-          <div className="flex flex-wrap gap-2">
-            {QUICK.map((m) => (
-              <Chip key={m} plain selected={form.quick === m} onClick={() => (set(quickDeadline(m)), setPanel(null))}>
-                In {quickLabel(m)}
-              </Chip>
-            ))}
-          </div>
-        )}
+        <TextField
+          label="Due at"
+          type="time"
+          autoFocus
+          value={form.dueTime}
+          onChange={(e) => e.target.value && set({ quick: null, allDay: false, dueTime: e.target.value })}
+          className="w-40"
+        />
         <div className="flex flex-wrap gap-2">
           {TIMES.map((t) => (
             <Chip
               key={t}
               plain
-              selected={!form.quick && !form.allDay && !otherTime && form.dueTime === t}
-              onClick={() => (set({ quick: null, allDay: false, dueTime: t }), setOtherTime(false), setPanel(null))}
+              selected={!form.quick && !form.allDay && form.dueTime === t}
+              onClick={() => (set({ quick: null, allDay: false, dueTime: t }), setPanel(null))}
             >
               {fmtClock(t)}
             </Chip>
           ))}
-          <Chip plain selected={!form.quick && form.allDay} onClick={() => (set({ quick: null, allDay: true }), setOtherTime(false), setPanel(null))}>
+          <Chip plain selected={!form.quick && form.allDay} onClick={() => (set({ quick: null, allDay: true }), setPanel(null))}>
             All day
           </Chip>
-          <Chip plain selected={!form.quick && !form.allDay && otherTime} onClick={() => (set({ quick: null, allDay: false }), setOtherTime(true))}>
-            Other…
-          </Chip>
+          {!task &&
+            QUICK.map((m) => (
+              <Chip key={m} plain selected={form.quick === m} onClick={() => (set(quickDeadline(m)), setPanel(null))}>
+                In {quickLabel(m)}
+              </Chip>
+            ))}
         </div>
-        {!form.quick && !form.allDay && otherTime && (
-          <TextField label="Due at" type="time" value={form.dueTime} onChange={(e) => set({ dueTime: e.target.value })} className="w-40" />
-        )}
         {form.quick && !mine && <p className="text-body-small text-on-surface-variant">{who} gets a push right away and a countdown on Today.</p>}
         {done}
       </div>

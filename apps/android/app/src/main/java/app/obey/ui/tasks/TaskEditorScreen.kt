@@ -147,7 +147,6 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     var howOften by remember { mutableStateOf(false) }
     var pickDate by remember { mutableStateOf(false) }
-    var pickTime by remember { mutableStateOf(false) }
     var pickConsequenceTime by remember { mutableStateOf(false) }
     var pickZone by remember { mutableStateOf(false) }
     var showSteps by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -318,12 +317,16 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
                                     if (form.atMost) Note("\"At most\" is checked at the deadline, so it can't ask for a photo, a mood or an entry.")
                                     PanelDone(close)
                                 }
+                                // The clock comes first, at the task's current time, so changing it is one step (Jake,
+                                // Jan 2 2027: it took tap the time, tap Other, tap the time, then pick). Suggested times,
+                                // All day and quick deadlines sit under it, as on the web.
                                 Panel.Time -> Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (vm.isNew) {
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            QUICK.forEach { m -> LettersChip("In ${quickLabel(m)}", form.quick == m, { vm.update { it.quickDeadline(m) }; close() }) }
-                                        }
+                                    val clock = rememberTimePickerState(initialHour = form.dueTime.hour, initialMinute = form.dueTime.minute)
+                                    LaunchedEffect(clock.hour, clock.minute) {
+                                        val t = LocalTime.of(clock.hour, clock.minute)
+                                        if (t != form.dueTime) vm.update { it.copy(quick = null, allDay = false, dueTime = t) }
                                     }
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = clock) }
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TIMES.forEach { t ->
                                             LettersChip(t.format(timeFmt), form.quick == null && !form.allDay && form.dueTime == t, {
@@ -331,13 +334,12 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
                                             })
                                         }
                                         LettersChip("All day", form.quick == null && form.allDay, { vm.update { it.copy(quick = null, allDay = true) }; close() })
-                                        LettersChip(
-                                            if (form.quick == null && !form.allDay && form.dueTime !in TIMES) form.dueTime.format(timeFmt) else "Other…",
-                                            form.quick == null && !form.allDay && form.dueTime !in TIMES,
-                                            { vm.update { it.copy(quick = null, allDay = false) }; pickTime = true },
-                                        )
+                                        if (vm.isNew) {
+                                            QUICK.forEach { m -> LettersChip("In ${quickLabel(m)}", form.quick == m, { vm.update { it.quickDeadline(m) }; close() }) }
+                                        }
                                     }
                                     if (form.quick != null && !mine) Note("$who gets a push right away and a countdown on Today.")
+                                    PanelDone(close)
                                 }
                                 Panel.Start -> Column(Modifier.padding(vertical = 12.dp)) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -562,23 +564,6 @@ fun TaskEditorScreen(onDone: () -> Unit, onKits: (() -> Unit)? = null, onNew: ((
             },
             dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
         ) { DatePicker(state = state) }
-    }
-
-    if (pickTime) {
-        val state = rememberTimePickerState(initialHour = form.dueTime.hour, initialMinute = form.dueTime.minute)
-        Sheet(
-            onDismissRequest = { pickTime = false },
-            title = { Text("Due time") },
-            text = { TimePicker(state = state) },
-            confirmButton = {
-                Button(onClick = {
-                    vm.update { it.copy(dueTime = LocalTime.of(state.hour, state.minute)) }
-                    pickTime = false
-                    panel = null
-                }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Cancel") } },
-        )
     }
 
     if (pickConsequenceTime) {
