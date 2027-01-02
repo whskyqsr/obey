@@ -38,6 +38,11 @@ export { ENERGIES, MOODS, moodWords } from "@obey/contracts";
 import { ENERGIES, MOODS, moodWords } from "@obey/contracts";
 const FACE = ["sentiment_extremely_dissatisfied", "sentiment_dissatisfied", "sentiment_neutral", "sentiment_satisfied", "sentiment_very_satisfied"];
 const BATTERY = ["battery_0_bar", "battery_2_bar", "battery_4_bar", "battery_5_bar", "battery_full"];
+// MOCKUP ONLY: feeling words kept in localStorage by check-in id.
+export const FEELINGS = ["Overwhelmed", "Anxious", "Insecure", "Irritable", "Calm", "Excited", "Energetic", "Restless", "Content", "Worried", "Affectionate", "Silly"];
+const wordsOf = (id: string): string[] => JSON.parse(localStorage.getItem("mock.words") ?? "{}")[id] ?? [];
+const saveWords = (id: string, w: string[]) => { const m = JSON.parse(localStorage.getItem("mock.words") ?? "{}"); m[id] = w; localStorage.setItem("mock.words", JSON.stringify(m)); };
+const wordLine = (w: string[]) => w.map((x, i) => (i ? x.toLowerCase() : x)).join(", ");
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** "Morning check-in" for a time, or "Check-in". */
@@ -96,9 +101,11 @@ function AnswerForm({
   start?: { mood: number; energy: number | null; note: string | null };
   action: string;
   busy: boolean;
-  onSend(v: { mood: number; energy: number | null; note: string | null }): void;
+  onSend(v: { mood: number; energy: number | null; note: string | null; words?: string[] }): void;
   onCancel?(): void;
 }) {
+  const [words, setWords] = useState<string[]>((window as any).__mockWords ?? []);
+  const flip = (w: string) => setWords((ws) => (ws.includes(w) ? ws.filter((x) => x !== w) : [...ws, w]));
   const { rel, me } = useRel();
   const [mood, setMood] = useState<number | null>(start?.mood ?? null);
   const [en, setEn] = useState<number | null>(start?.energy ?? null);
@@ -115,9 +122,20 @@ function AnswerForm({
           <Scale kind="energy" value={en} onPick={setEn} size={44} />
         </Field>
       )}
+      {touched && (
+        <Field label="Feeling">
+          <div className="flex flex-wrap gap-2">
+            {FEELINGS.map((w) => (
+              <ToggleChip key={w} on={words.includes(w)} onClick={() => flip(w)}>
+                {w}
+              </ToggleChip>
+            ))}
+          </div>
+        </Field>
+      )}
       {touched ? (
         <div className="flex flex-col gap-3">
-          <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A word for ${partner} (optional)` : "A word (optional)"} />
+          <TextInput value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder={partner ? `A note for ${partner} (optional)` : "A note (optional)"} />
           <PrimaryButton
             busy={busy}
             disabled={!mood || (askEnergy && !en)}
@@ -177,6 +195,7 @@ function MoodLine({
       </span>
       <span className="min-w-0 flex-1">
         <span className={cx("block truncate text-row", quiet ? "text-on-surface-variant" : "text-on-surface")}>{who}</span>
+        {wordsOf(answer.id).length > 0 && <span className={cx("block text-row-sub", quiet ? "text-outline" : "text-on-surface-variant")}>{wordLine(wordsOf(answer.id))}</span>}
         <span className="block text-row-sub text-outline">{[when(answer.createdAt), !hideNote && answer.note && `“${answer.note}”`].filter(Boolean).join(" · ")}</span>
       </span>
       {trailing ?? <Icon name="chevron_right" size={20} className="shrink-0 text-outline" />}
@@ -415,6 +434,7 @@ export function MoodNeedsYou() {
             <Avatar userId={a.userId} name={memberName(a.userId)} version={rel.members.find((m) => m.userId === a.userId)?.avatarVersion ?? null} size={28} />
             <div className="min-w-0 flex-1">
               <div className="text-row text-on-surface">Felt {moodWords(a.mood, a.energy).toLowerCase()}.</div>
+              {wordsOf(a.id).length > 0 && <div className="text-row-sub text-on-surface-variant">{wordLine(wordsOf(a.id))}</div>}
               <div className="text-row-sub text-outline">{[checkinName(a.slot), when(a.createdAt), a.note && `“${a.note}”`].filter(Boolean).join(" · ")}</div>
             </div>
           </div>
@@ -496,6 +516,7 @@ export function MoodSettingsScreen() {
         );
       })}
       {partners.length > 0 && q.data && <AlertsSetting value={q.data.alerts} names={partners.map((m) => m.displayName)} />}
+      {!isDom && partners[0] && <AlertWordsNote dom={partners[0].displayName} />}
       <p className="mx-5 flex items-center gap-2 text-row-sub text-outline md:mx-7">
         <Icon name="visibility" size={16} />
         Answers always show for both of you.
@@ -506,7 +527,7 @@ export function MoodSettingsScreen() {
 
 /** My own setting: when I'm told a partner answered (Jake, Jan 1 2027). A low mood always tells me. */
 function AlertsSetting({ value, names }: { value: MoodAlerts; names: string[] }) {
-  const { rel } = useRel();
+  const { rel, isDom } = useRel();
   const set = useMoodAlerts(rel.id);
   const snack = useSnackbar();
   return (
@@ -524,7 +545,36 @@ function AlertsSetting({ value, names }: { value: MoodAlerts; names: string[] })
         />
         <p className="px-1 text-row-sub text-outline">A low mood always notifies you.</p>
       </div>
+      {isDom && <AlertWords />}
     </Group>
+  );
+}
+
+// MOCKUP ONLY: the Dominant's alert words, kept in localStorage.
+function AlertWords() {
+  const [on, setOn] = useState<string[]>(JSON.parse(localStorage.getItem("mock.alertWords") ?? '["Overwhelmed"]'));
+  const flip = (w: string) => setOn((ws) => { const n = ws.includes(w) ? ws.filter((x) => x !== w) : [...ws, w]; localStorage.setItem("mock.alertWords", JSON.stringify(n)); return n; });
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      <div className="px-1 text-row text-on-surface">Always notify me for</div>
+      <div className="flex flex-wrap gap-2">
+        {FEELINGS.map((w) => (
+          <ToggleChip key={w} on={on.includes(w)} onClick={() => flip(w)}>{w}</ToggleChip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// MOCKUP ONLY: what the submissive sees.
+export function AlertWordsNote({ dom }: { dom: string }) {
+  const on: string[] = JSON.parse(localStorage.getItem("mock.alertWords") ?? '["Overwhelmed"]');
+  if (!on.length) return null;
+  return (
+    <p className="mx-5 mb-3 flex items-center gap-2 text-row-sub text-outline md:mx-7">
+      <Icon name="notifications" size={16} />
+      {dom} is always notified when you pick {wordLine(on).toLowerCase().replace(/, ([^,]*)$/, " or $1")}.
+    </p>
   );
 }
 
@@ -712,7 +762,7 @@ export function MoodChartScreen() {
               <ListRow
                 key={a.id}
                 title={`${fmtDate(a.date, { weekday: "short" })} ${a.slot ? (a.slot < "12:00" ? "morning" : a.slot < "17:00" ? "afternoon" : "evening") : ""}`.trim()}
-                sub={[`Mood ${MOODS[a.mood - 1]!.toLowerCase()}`, a.energy != null && `energy ${ENERGIES[a.energy - 1]!.toLowerCase()}`, a.note && `“${a.note}”`].filter(Boolean).join(" · ")}
+                sub={[`Mood ${MOODS[a.mood - 1]!.toLowerCase()}`, a.energy != null && `energy ${ENERGIES[a.energy - 1]!.toLowerCase()}`, wordsOf(a.id).length > 0 && wordLine(wordsOf(a.id)).toLowerCase(), a.note && `“${a.note}”`].filter(Boolean).join(" · ")}
                 trailing={a.reply ? <RowValue>Replied</RowValue> : undefined}
               />
             ))}
