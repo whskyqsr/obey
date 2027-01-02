@@ -516,7 +516,6 @@ export function MoodSettingsScreen() {
         );
       })}
       {partners.length > 0 && q.data && <AlertsSetting value={q.data.alerts} names={partners.map((m) => m.displayName)} />}
-      {!isDom && partners[0] && <AlertWordsNote dom={partners[0].displayName} />}
       <p className="mx-5 flex items-center gap-2 text-row-sub text-outline md:mx-7">
         <Icon name="visibility" size={16} />
         Answers always show for both of you.
@@ -563,18 +562,6 @@ function AlertWords() {
         ))}
       </div>
     </div>
-  );
-}
-
-// MOCKUP ONLY: what the submissive sees.
-export function AlertWordsNote({ dom }: { dom: string }) {
-  const on: string[] = JSON.parse(localStorage.getItem("mock.alertWords") ?? '["Overwhelmed"]');
-  if (!on.length) return null;
-  return (
-    <p className="mx-5 mb-3 flex items-center gap-2 text-row-sub text-outline md:mx-7">
-      <Icon name="notifications" size={16} />
-      {dom} is always notified when you pick {wordLine(on).toLowerCase().replace(/, ([^,]*)$/, " or $1")}.
-    </p>
   );
 }
 
