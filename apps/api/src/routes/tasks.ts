@@ -52,7 +52,7 @@ import {
   undoCompletion,
   withdrawMissConsequence,
 } from "../services/scheduling.js";
-import { sendWithWords } from "../notify.js";
+import { doneWords, sendWithWords } from "../notify.js";
 
 /** A check-in at or below this asks a Dominant's attention. */
 export const LOW_MOOD = 2;
@@ -739,7 +739,7 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     if (req.user.id === series.assigneeId) {
       const submitted = updated.status === "submitted";
       const low = updated.mood !== null && updated.mood <= LOW_MOOD;
-      await notifier.send(await managers(db, series.relationshipId, req.user.id), {
+      const push = {
         title: "Fealty",
         // A low check-in is someone reaching out, so it says so instead of reading like any other task.
         body: low
@@ -749,7 +749,9 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
             : `${req.user.displayName} completed a task`,
         // A low check-in has its own type, so muting "Done and reviewed" never mutes someone reaching out.
         data: { type: low ? "mood_low" : submitted ? "occurrence_submitted" : "occurrence_completed", occurrenceId: occ.id },
-      });
+      };
+      // Someone who shows their partner's words sees which task it was.
+      await sendWithWords(db, notifier, await managers(db, series.relationshipId, req.user.id), push, low ? null : doneWords(push, req.user.displayName, series, submitted));
     }
     return occurrenceDto(updated, series);
   });
@@ -765,7 +767,13 @@ export const taskRoutes = (deps: Deps) => async (app: FastifyInstance) => {
         body: done ? `${req.user.displayName} completed a task` : `${req.user.displayName} went over on a task`,
         data: { type: done ? "occurrence_completed" : "occurrence_missed", occurrenceId: occ.id },
       };
-      await sendWithWords(db, notifier, await managers(db, series.relationshipId, req.user.id), push, done ? null : { ...push, body: `${req.user.displayName} went over on “${series.title}”` });
+      await sendWithWords(
+        db,
+        notifier,
+        await managers(db, series.relationshipId, req.user.id),
+        push,
+        done ? doneWords(push, req.user.displayName, series, false) : { ...push, body: `${req.user.displayName} went over on “${series.title}”` },
+      );
     }
     return occurrenceDto(updated, series);
   });

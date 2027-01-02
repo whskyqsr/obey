@@ -275,6 +275,21 @@ describe("tasks and occurrences", () => {
     expect(ctx.notifier.sent.at(-1)!.push.body).toBe("Sub completed a task");
   });
 
+  it("names the task in a done push only for someone who shows their partner's words", async () => {
+    const { dom, sub, relId, subId, domId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId));
+    await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Lines", approvalRequired: true }));
+    const occs = (await sub.get(`/relationships/${relId}/occurrences?from=2026-10-16&to=2026-10-16`)).body as { id: string; title: string }[];
+    const plain = occs.find((o) => o.title !== "Lines")!;
+    const lines = occs.find((o) => o.title === "Lines")!;
+    await dom.patch("/me", { notifyDetails: true });
+    await sub.post(`/occurrences/${plain.id}/complete`);
+    expect(ctx.notifier.sent.at(-1)).toMatchObject({ userIds: [domId], push: { body: `Sub completed “${plain.title}”` } });
+    await sub.post(`/occurrences/${lines.id}/complete`);
+    expect(ctx.notifier.sent.at(-1)).toMatchObject({ userIds: [domId], push: { body: "Sub submitted “Lines” for review" } });
+    await dom.patch("/me", { notifyDetails: false });
+  });
+
   it("holds points until a Dominant approves when approval is required", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     await dom.post(`/relationships/${relId}/tasks`, task(subId, { approvalRequired: true }));

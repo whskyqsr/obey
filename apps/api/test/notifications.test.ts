@@ -53,6 +53,16 @@ describe("grouped notifications", () => {
     expect(to(domId, mark).filter((s) => s.push.data?.type === "occurrence_missed").map((s) => s.push.body)).toEqual(["Sub missed 3 tasks"]);
   });
 
+  it("name a single missed task for someone who shows their partner's words", async () => {
+    const { dom, relId, subId, domId } = await ctx.pair();
+    await dom.post(`/relationships/${relId}/tasks`, task(subId, { title: "Water", dueTime: null }));
+    await dom.patch("/me", { notifyDetails: true });
+    const mark = ctx.notifier.sent.length;
+    await at("2026-10-17T04:01:00Z", () => runJobs(ctx.db, ctx.notifier, ctx.clock.now, opts).then(() => {}));
+    expect(to(subId, mark).filter((s) => s.push.data?.type === "occurrence_missed").map((s) => s.push.body)).toEqual(["You missed a task"]);
+    expect(to(domId, mark).filter((s) => s.push.data?.type === "occurrence_missed").map((s) => s.push.body)).toEqual(["Sub missed “Water”"]);
+  });
+
   it("remind about untimed tasks at the time a Dominant sets for the dynamic", async () => {
     const { dom, sub, relId, subId } = await ctx.pair();
     expect((await dom.get("/me")).body.relationships.find((r: { id: string }) => r.id === relId).anytimeReminder).toBe("20:00");
