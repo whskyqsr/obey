@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.obey.api.MoodCheckin
@@ -366,7 +367,11 @@ private fun isToday(iso: String) = runCatching { Instant.parse(iso).atZone(ZoneI
  */
 @Composable
 fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) {
-    LaunchedEffect(Unit) { vm.load(2) }
+    // Again whenever the app comes back (say, from a check-in's notification): a check-in that opened meanwhile shows.
+    LifecycleResumeEffect(Unit) {
+        vm.load(2)
+        onPauseOrDispose { }
+    }
     val data by vm.data.collectAsStateWithLifecycle()
     val open by moodOpen.collectAsStateWithLifecycle()
     val s = vm.session ?: return
@@ -409,7 +414,11 @@ fun WarmMoodHeaderButton(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TOD
  */
 @Composable
 fun WarmMoodAskCard(vm: MoodCheckinViewModel = hiltViewModel(key = MOOD_TODAY)) {
-    LaunchedEffect(Unit) { vm.load(2) }
+    // Again whenever the app comes back (say, from a check-in's notification): a check-in that opened meanwhile shows.
+    LifecycleResumeEffect(Unit) {
+        vm.load(2)
+        onPauseOrDispose { }
+    }
     val data by vm.data.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val open by moodOpen.collectAsStateWithLifecycle()
@@ -470,7 +479,11 @@ data class PartnerTask(val title: String?, val at: String?)
  */
 @Composable
 fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheckinViewModel = hiltViewModel(key = "mood-partner")) {
-    LaunchedEffect(Unit) { vm.load(30) }
+    // Again whenever the app comes back (say, from a check-in's notification): a check-in that opened meanwhile shows.
+    LifecycleResumeEffect(Unit) {
+        vm.load(30)
+        onPauseOrDispose { }
+    }
     val data by vm.data.collectAsStateWithLifecycle()
     val s = vm.session ?: return
     val rel = s.relationship ?: return
@@ -527,7 +540,11 @@ fun WarmPartnerCard(onOpen: () -> Unit, task: PartnerTask? = null, vm: MoodCheck
  */
 @Composable
 fun WarmMoodNeedsYou(vm: MoodCheckinViewModel = hiltViewModel(key = "mood-needs")) {
-    LaunchedEffect(Unit) { vm.load(7) }
+    // Again whenever the app comes back (say, from a check-in's notification): a check-in that opened meanwhile shows.
+    LifecycleResumeEffect(Unit) {
+        vm.load(7)
+        onPauseOrDispose { }
+    }
     val data by vm.data.collectAsStateWithLifecycle()
     val s = vm.session ?: return
     val low = data?.recent.orEmpty().filter { it.userId != s.userId && it.flagged && !it.seen }

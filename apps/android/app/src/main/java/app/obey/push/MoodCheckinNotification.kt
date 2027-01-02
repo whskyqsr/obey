@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
  * The mood check-in reminder (mockups redesign-2026-12c/mood-energy, board B), drawn in Android's own style: the app
  * sets only the icon, the words and the buttons. Low / Okay / Good answers the mood; when energy is asked too, the same
  * notification then asks "And your energy?" with Drained / Okay / Energized, and the answer goes without opening the app.
- * Tapping the notification itself opens Today, where all five of each and a word for the partner are.
+ * Tapping the notification itself opens Today in its own dynamic, where all five of each and a word for the partner are.
  */
 object MoodCheckinNotification {
     /** The three quick answers, on the 1 to 5 scale the app uses. */
@@ -67,7 +67,7 @@ object MoodCheckinNotification {
         ) return
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(PendingNav.EXTRA, PendingNav.LINK + "/")
+            .putExtra(PendingNav.EXTRA, PendingNav.LINK + "/?rel=" + java.net.URLEncoder.encode(rel, "UTF-8"))
         val tap = PendingIntent.getActivity(context, tag(rel).hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val energyStep = mood != null
         val builder = NotificationCompat.Builder(context, context.getString(R.string.notification_channel_default))

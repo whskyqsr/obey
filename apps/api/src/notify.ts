@@ -115,6 +115,15 @@ export async function sendWithWords(db: Db | Tx, notifier: Notifier, userIds: st
   if (plain.length) await notifier.send(plain, push);
 }
 
+/**
+ * The detailed side of a "done" push: the task's name in place of "a task", for people who show their partner's words.
+ * A curfew's name is just "Curfew", so it keeps the plain line.
+ */
+export function doneWords(push: Push, name: string, series: { title: string; curfewUntil: string | null }, submitted: boolean): Push | null {
+  if (series.curfewUntil) return null;
+  return { ...push, body: submitted ? `${name} submitted “${series.title}” for review` : `${name} completed “${series.title}”` };
+}
+
 /** Whether [userId] lets notifications carry a partner's words (Settings, "Show your partner's words"). */
 export async function wantsDetails(db: Db | Tx, userId: string): Promise<boolean> {
   const [row] = await db.select({ on: users.notifyDetails }).from(users).where(eq(users.id, userId));

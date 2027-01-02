@@ -5,7 +5,7 @@ import type { Deps } from "../app.js";
 import { memberships, places, taskSeries, users } from "../db/schema.js";
 import { HttpError, notFound, parsePatch } from "../errors.js";
 import { occurrenceDto } from "../serialize.js";
-import { sendWithWords } from "../notify.js";
+import { doneWords, sendWithWords } from "../notify.js";
 import { managers, requireManager, requireMember } from "../services/access.js";
 import { addressSearch } from "../services/geocode.js";
 import { reportsHome } from "../services/curfew.js";
@@ -110,11 +110,12 @@ export const locationRoutes = (deps: Deps) => async (app: FastifyInstance) => {
     }
     if (updated.status === "completed" || updated.status === "submitted") {
       const submitted = updated.status === "submitted";
-      await notifier.send(await managers(db, series.relationshipId, req.user.id), {
+      const push = {
         title: "Fealty",
         body: submitted ? `${req.user.displayName} submitted a task for review` : `${req.user.displayName} completed a task`,
         data: { type: submitted ? "occurrence_submitted" : "occurrence_completed", occurrenceId: occ.id },
-      });
+      };
+      await sendWithWords(db, notifier, await managers(db, series.relationshipId, req.user.id), push, doneWords(push, req.user.displayName, series, submitted));
     }
     return occurrenceDto(updated, series);
   });
@@ -143,11 +144,8 @@ export const locationRoutes = (deps: Deps) => async (app: FastifyInstance) => {
       };
       await sendWithWords(db, notifier, await managers(db, series.relationshipId, req.user.id), push, curfew ? null : { ...push, body: `${req.user.displayName} left “${series.title}” early` });
     } else if (result.occ.status === "completed" && occ.status === "pending") {
-      await notifier.send(await managers(db, series.relationshipId, req.user.id), {
-        title: "Fealty",
-        body: `${req.user.displayName} completed a task`,
-        data: { type: "occurrence_completed", occurrenceId: occ.id },
-      });
+      const push = { title: "Fealty", body: `${req.user.displayName} completed a task`, data: { type: "occurrence_completed", occurrenceId: occ.id } };
+      await sendWithWords(db, notifier, await managers(db, series.relationshipId, req.user.id), push, doneWords(push, req.user.displayName, series, false));
     }
     return occurrenceDto(result.occ, series);
   });
